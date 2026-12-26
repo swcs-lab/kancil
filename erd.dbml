@@ -1,0 +1,2 @@
+// Kancil (SWCS Foundation) — Database Schema
+// Keep in sync with GORM models in server/modules/*/model/*.model.go
