@@ -15,10 +15,10 @@ else
 fi
 
 echo "==> [3/4] Running Go tests..."
-CGO_ENABLED=1 go test ./...
+CGO_ENABLED=1 go test -tags ORT ./...
 
 echo "==> [4/4] Building binary (CGO_ENABLED=1 for ONNX Runtime; SQLite remains Pure-Go)..."
 mkdir -p bin
-CGO_ENABLED=1 go build -ldflags="-s -w" -o bin/kancil .
+CGO_ENABLED=1 go build -tags ORT -ldflags="-s -w" -o bin/kancil .
 
 echo "✅ All checks passed! Binary ready at bin/kancil"

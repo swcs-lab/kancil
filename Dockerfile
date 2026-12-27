@@ -26,7 +26,7 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 COPY --from=fe-builder /app/web/dist ./web/dist
-RUN CGO_ENABLED=1 go build -ldflags="-s -w -X main.Version=${VERSION}" -o /app/bin/kancil .
+RUN CGO_ENABLED=1 go build -tags ORT -ldflags="-s -w -X main.Version=${VERSION}" -o /app/bin/kancil .
 
 # Stage 3: Minimal Debian Runtime with libonnxruntime
 FROM debian:bookworm-slim
