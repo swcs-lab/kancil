@@ -77,7 +77,6 @@ export const testConnectionResponseSchema = z.object({
     connected: z.boolean(),
     message: z.string(),
     reply: z.string().optional(),
-    models: z.array(z.string()).nullable().transform((v) => v ?? []),
   }),
 })
 
