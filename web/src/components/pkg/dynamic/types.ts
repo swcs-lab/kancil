@@ -25,6 +25,8 @@ export interface DynamicFormFieldNormal {
   defaultValue?: unknown
   booleanDefault?: boolean
   selectOptions?: DynamicFormFieldOption[]
+  selectLoading?: boolean
+  onSelectOpen?: () => void | Promise<void>
   buttonLabel?: string
   buttonLoading?: boolean
   buttonStatusText?: string

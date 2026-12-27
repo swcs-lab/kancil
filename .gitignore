@@ -54,3 +54,6 @@ credential.txt
 
 # Design Files
 design
+
+# Secrets
+credential.md

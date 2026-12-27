@@ -51,7 +51,9 @@ function handleSelect(val: string) {
     :options="selectOptions"
     :placeholder="field.placeholder || 'Select option...'"
     :disabled="disabled || field.disabled"
+    :loading="field.selectLoading"
     :error-message="errorMessage"
+    @open="field.onSelectOpen?.()"
     @change="handleSelect"
   />
 </template>

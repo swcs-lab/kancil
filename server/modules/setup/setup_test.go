@@ -143,9 +143,21 @@ func TestProviderConnectionValidation(t *testing.T) {
 	ctx := context.Background()
 	svc := newTestService(t)
 
+	// Missing model_name must fail.
+	resNoModel := svc.TestConnection(ctx, model.TestConnectionRequest{
+		ProviderType: "command_code",
+		APIKey:       "test-key",
+		ModelName:    "",
+	})
+	if resNoModel.Connected {
+		t.Fatalf("expected connected=false when model_name is empty")
+	}
+
+	// Missing api_key for non-local provider must fail.
 	res := svc.TestConnection(ctx, model.TestConnectionRequest{
 		ProviderType: "command_code",
 		APIKey:       "",
+		ModelName:    "claude-sonnet-4",
 	})
 	if res.Connected {
 		t.Fatalf("expected connected=false when api_key is empty for command_code")

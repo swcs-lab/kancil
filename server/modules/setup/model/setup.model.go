@@ -64,11 +64,12 @@ type SetupStatusDTO struct {
 	Summary          string              `json:"summary,omitempty"`
 }
 
-// TestConnectionRequest carries provider credentials for testing connectivity and loading models.
+// TestConnectionRequest carries provider credentials and selected model for a short prompt test.
 type TestConnectionRequest struct {
 	ProviderType string `json:"provider_type" validate:"required"`
 	APIKey       string `json:"api_key"`
 	BaseURL      string `json:"base_url"`
+	ModelName    string `json:"model_name"`
 }
 
 // GenerateSummaryRequest holds onboarding selections to summarize with AI.

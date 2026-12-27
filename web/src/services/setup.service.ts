@@ -57,6 +57,14 @@ export const testConnectionResponseSchema = z.object({
   data: z.object({
     connected: z.boolean(),
     message: z.string(),
+    reply: z.string().optional(),
+    models: z.array(z.string()).nullable().transform((v) => v ?? []),
+  }),
+})
+
+export const modelsResponseSchema = z.object({
+  success: z.boolean(),
+  data: z.object({
     models: z.array(z.string()).nullable().transform((v) => v ?? []),
   }),
 })
@@ -95,12 +103,25 @@ export const setupService = {
     provider_type: string
     api_key: string
     base_url: string
+    model_name: string
   }): Promise<TestConnectionResult> {
     const res = await parseResponse(
       http.post('setup/test-connection', { json: payload }).json(),
       testConnectionResponseSchema,
     )
     return res.data
+  },
+
+  async listModels(payload: {
+    provider_type: string
+    api_key: string
+    base_url: string
+  }): Promise<string[]> {
+    const res = await parseResponse(
+      http.post('setup/models', { json: payload }).json(),
+      modelsResponseSchema,
+    )
+    return res.data.models
   },
 
   async importFiles(files: File[]): Promise<ImportedItem[]> {

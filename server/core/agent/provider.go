@@ -43,10 +43,11 @@ type ProviderConfig struct {
 	ModelName    string
 }
 
-// ConnectionTestResult reports the outcome of testing a provider connection and fetching models.
+// ConnectionTestResult reports the outcome of testing a provider with a short prompt.
 type ConnectionTestResult struct {
 	Connected bool     `json:"connected"`
 	Message   string   `json:"message"`
+	Reply     string   `json:"reply,omitempty"`
 	Models    []string `json:"models"`
 }
 
@@ -121,14 +122,14 @@ func DefaultBaseURLForProvider(providerType string) string {
 	}
 }
 
-// ResolveBaseURL returns the custom BaseURL for OpenAI Compatible, or the built-in URL otherwise.
+// ResolveBaseURL returns the custom BaseURL if provided, or the built-in default URL otherwise.
 func ResolveBaseURL(providerType, customBaseURL string) string {
+	if trimmed := strings.TrimRight(strings.TrimSpace(customBaseURL), "/"); trimmed != "" {
+		return trimmed
+	}
 	pType := ProviderType(strings.ToLower(strings.TrimSpace(providerType)))
 	if pType == ProviderOpenAICompatible {
-		if trimmed := strings.TrimRight(strings.TrimSpace(customBaseURL), "/"); trimmed != "" {
-			return trimmed
-		}
-		return "http://localhost:11434/v1"
+		return ""
 	}
 	return DefaultBaseURLForProvider(providerType)
 }
@@ -141,7 +142,7 @@ func NewLLM(ctx context.Context, cfg ProviderConfig) (llms.Model, error) {
 		return nil, fmt.Errorf("api_key is required for provider %s", pType)
 	}
 	if apiKey == "" {
-		apiKey = "ollama"
+		apiKey = "local"
 	}
 
 	modelName := strings.TrimSpace(cfg.ModelName)
@@ -150,13 +151,20 @@ func NewLLM(ctx context.Context, cfg ProviderConfig) (llms.Model, error) {
 	}
 
 	baseURL := ResolveBaseURL(string(pType), cfg.BaseURL)
+	if pType == ProviderOpenAICompatible && baseURL == "" {
+		return nil, fmt.Errorf("base_url is required for openai_compatible")
+	}
 
 	switch pType {
 	case ProviderAnthropic:
-		return anthropic.New(
+		opts := []anthropic.Option{
 			anthropic.WithToken(apiKey),
 			anthropic.WithModel(modelName),
-		)
+		}
+		if baseURL != "" {
+			opts = append(opts, anthropic.WithBaseURL(baseURL))
+		}
+		return anthropic.New(opts...)
 
 	case ProviderGemini:
 		return googleai.New(
@@ -190,41 +198,88 @@ func NewLLM(ctx context.Context, cfg ProviderConfig) (llms.Model, error) {
 	}
 }
 
-// TestProviderConnection verifies provider credentials/endpoint and fetches available models when supported.
+// TestProviderConnection sends a short prompt to the selected model via LangChainGo and verifies a reply.
 func TestProviderConnection(ctx context.Context, cfg ProviderConfig) ConnectionTestResult {
 	pType := ProviderType(strings.ToLower(strings.TrimSpace(cfg.ProviderType)))
 	curated := CuratedModelsForProvider(string(pType))
-	apiKey := strings.TrimSpace(cfg.APIKey)
 
-	if apiKey == "" && pType != ProviderOllama && pType != ProviderOpenAICompatible {
+	if strings.TrimSpace(cfg.ModelName) == "" {
 		return ConnectionTestResult{
 			Connected: false,
-			Message:   "API key is required to test this provider.",
+			Message:   "Please select a model before testing.",
 			Models:    curated,
 		}
 	}
 
-	testCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	testCtx, cancel := context.WithTimeout(ctx, 12*time.Second)
+	defer cancel()
+
+	llm, err := NewLLM(testCtx, cfg)
+	if err != nil {
+		return ConnectionTestResult{
+			Connected: false,
+			Message:   err.Error(),
+			Models:    curated,
+		}
+	}
+
+	started := time.Now()
+	reply, err := llms.GenerateFromSinglePrompt(testCtx, llm, "Reply with OK.")
+	if err != nil {
+		return ConnectionTestResult{
+			Connected: false,
+			Message:   fmt.Sprintf("Prompt test failed: %v", err),
+			Models:    curated,
+		}
+	}
+
+	trimmed := strings.TrimSpace(reply)
+	if trimmed == "" {
+		return ConnectionTestResult{
+			Connected: false,
+			Message:   "Model returned an empty response.",
+			Models:    curated,
+		}
+	}
+	if len(trimmed) > 60 {
+		trimmed = trimmed[:60] + "..."
+	}
+
+	elapsedMs := time.Since(started).Milliseconds()
+	return ConnectionTestResult{
+		Connected: true,
+		Message:   fmt.Sprintf("Connection OK (%d ms) — reply: %q", elapsedMs, trimmed),
+		Reply:     trimmed,
+		Models:    curated,
+	}
+}
+
+// ListProviderModels fetches live models from the provider endpoint and falls back to curated models.
+func ListProviderModels(ctx context.Context, cfg ProviderConfig) []string {
+	pType := ProviderType(strings.ToLower(strings.TrimSpace(cfg.ProviderType)))
+	curated := CuratedModelsForProvider(string(pType))
+	apiKey := strings.TrimSpace(cfg.APIKey)
+
+	fetchCtx, cancel := context.WithTimeout(ctx, 6*time.Second)
 	defer cancel()
 
 	switch pType {
 	case ProviderGemini:
+		if apiKey == "" {
+			return curated
+		}
 		url := fmt.Sprintf("https://generativelanguage.googleapis.com/v1beta/models?key=%s", apiKey)
-		req, err := http.NewRequestWithContext(testCtx, http.MethodGet, url, nil)
+		req, err := http.NewRequestWithContext(fetchCtx, http.MethodGet, url, nil)
 		if err != nil {
-			return ConnectionTestResult{Connected: false, Message: err.Error(), Models: curated}
+			return curated
 		}
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
-			return ConnectionTestResult{Connected: false, Message: err.Error(), Models: curated}
+			return curated
 		}
 		defer func() { _ = resp.Body.Close() }()
 		if resp.StatusCode >= 400 {
-			return ConnectionTestResult{
-				Connected: false,
-				Message:   fmt.Sprintf("Gemini returned HTTP %d", resp.StatusCode),
-				Models:    curated,
-			}
+			return curated
 		}
 		var payload struct {
 			Models []struct {
@@ -240,79 +295,78 @@ func TestProviderConnection(ctx context.Context, cfg ProviderConfig) ConnectionT
 				}
 			}
 			if len(list) > 0 {
-				return ConnectionTestResult{
-					Connected: true,
-					Message:   fmt.Sprintf("Connected to Gemini (%d models loaded)", len(list)),
-					Models:    list,
-				}
+				return mergeModels(curated, list)
 			}
 		}
-		return ConnectionTestResult{Connected: true, Message: "Connected to Gemini", Models: curated}
+		return curated
 
 	case ProviderAnthropic:
-		req, err := http.NewRequestWithContext(testCtx, http.MethodGet, "https://api.anthropic.com/v1/models", nil)
+		if apiKey == "" {
+			return curated
+		}
+		req, err := http.NewRequestWithContext(fetchCtx, http.MethodGet, "https://api.anthropic.com/v1/models", nil)
 		if err != nil {
-			return ConnectionTestResult{Connected: false, Message: err.Error(), Models: curated}
+			return curated
 		}
 		req.Header.Set("x-api-key", apiKey)
 		req.Header.Set("anthropic-version", "2023-06-01")
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
-			return ConnectionTestResult{Connected: false, Message: err.Error(), Models: curated}
+			return curated
 		}
 		defer func() { _ = resp.Body.Close() }()
 		if resp.StatusCode >= 400 {
-			return ConnectionTestResult{
-				Connected: false,
-				Message:   fmt.Sprintf("Anthropic returned HTTP %d", resp.StatusCode),
-				Models:    curated,
-			}
+			return curated
 		}
-		list := parseOpenAIModelList(resp.Body)
-		if len(list) == 0 {
-			list = curated
+		if list := parseOpenAIModelList(resp.Body); len(list) > 0 {
+			return mergeModels(curated, list)
 		}
-		return ConnectionTestResult{
-			Connected: true,
-			Message:   fmt.Sprintf("Connected to Anthropic (%d models loaded)", len(list)),
-			Models:    list,
-		}
+		return curated
 
 	default:
 		baseURL := ResolveBaseURL(string(pType), cfg.BaseURL)
 		if baseURL == "" {
-			return ConnectionTestResult{Connected: false, Message: "Base URL is required.", Models: curated}
+			return curated
 		}
 		url := strings.TrimRight(baseURL, "/") + "/models"
-		req, err := http.NewRequestWithContext(testCtx, http.MethodGet, url, nil)
+		req, err := http.NewRequestWithContext(fetchCtx, http.MethodGet, url, nil)
 		if err != nil {
-			return ConnectionTestResult{Connected: false, Message: err.Error(), Models: curated}
+			return curated
 		}
 		if apiKey != "" {
 			req.Header.Set("Authorization", "Bearer "+apiKey)
 		}
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
-			return ConnectionTestResult{Connected: false, Message: err.Error(), Models: curated}
+			return curated
 		}
 		defer func() { _ = resp.Body.Close() }()
 		if resp.StatusCode >= 400 {
-			return ConnectionTestResult{
-				Connected: false,
-				Message:   fmt.Sprintf("Provider returned HTTP %d", resp.StatusCode),
-				Models:    curated,
-			}
+			return curated
 		}
-		list := parseOpenAIModelList(resp.Body)
-		if len(list) == 0 {
-			list = curated
+		if list := parseOpenAIModelList(resp.Body); len(list) > 0 {
+			return mergeModels(curated, list)
 		}
-		return ConnectionTestResult{
-			Connected: true,
-			Message:   fmt.Sprintf("Connection successful (%d models loaded)", len(list)),
-			Models:    list,
+		return curated
+	}
+}
+
+func mergeModels(primary, extra []string) []string {
+	seen := make(map[string]struct{}, len(primary)+len(extra))
+	out := make([]string, 0, len(primary)+len(extra))
+	for _, m := range primary {
+		if _, ok := seen[m]; !ok {
+			seen[m] = struct{}{}
+			out = append(out, m)
 		}
 	}
+	for _, m := range extra {
+		if _, ok := seen[m]; !ok {
+			seen[m] = struct{}{}
+			out = append(out, m)
+		}
+	}
+	return out
 }
 
 func parseOpenAIModelList(body io.Reader) []string {

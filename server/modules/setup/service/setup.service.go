@@ -84,9 +84,19 @@ func (s *Service) GetStatus(ctx context.Context) (model.SetupStatusDTO, error) {
 	return dto, nil
 }
 
-// TestConnection tests connectivity to the selected AI provider and fetches available models.
+// TestConnection sends a short prompt to the selected model and verifies a reply.
 func (s *Service) TestConnection(ctx context.Context, req model.TestConnectionRequest) agent.ConnectionTestResult {
 	return agent.TestProviderConnection(ctx, agent.ProviderConfig{
+		ProviderType: req.ProviderType,
+		APIKey:       req.APIKey,
+		BaseURL:      req.BaseURL,
+		ModelName:    req.ModelName,
+	})
+}
+
+// ListModels fetches available models for the selected provider (falling back to curated models).
+func (s *Service) ListModels(ctx context.Context, req model.TestConnectionRequest) []string {
+	return agent.ListProviderModels(ctx, agent.ProviderConfig{
 		ProviderType: req.ProviderType,
 		APIKey:       req.APIKey,
 		BaseURL:      req.BaseURL,

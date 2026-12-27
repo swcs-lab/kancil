@@ -171,8 +171,8 @@ const isTransitioning = ref(false)
 // Unified DynamicForm reactive state across steps
 const formData = reactive<Record<string, unknown>>({
   provider_type: 'openai',
+  base_url: '',
   api_key: '',
-  base_url: 'http://localhost:11434/v1',
   model_name: '',
   persona_name: '',
   persona_prompt: '',
@@ -183,49 +183,73 @@ const formData = reactive<Record<string, unknown>>({
 
 function updateFormField(key: string, value: unknown) {
   formData[key] = value
+  if (key === 'base_url' || key === 'api_key' || key === 'model_name') {
+    connectionSuccess.value = false
+    connectionStatusText.value = ''
+  }
 }
 
-// Step 2: Connection test & model dropdown options (populated only after successful Test Connection)
+// Step 2: Model loading & prompt-based connection test
+const loadingModels = ref(false)
 const testingConnection = ref(false)
 const connectionStatusText = ref('')
 const connectionSuccess = ref(false)
-const modelList = ref<string[]>([])
+const modelList = ref<string[]>([...PROVIDERS[0]!.defaultModels])
 
 const selectedProvider = computed(
   () => PROVIDERS.find((p) => p.id === String(formData.provider_type)) ?? PROVIDERS[0]!,
 )
 
+const isModelEnabled = computed(() => {
+  if (selectedProvider.value.needsBaseUrl) {
+    return String(formData.base_url || '').trim().length > 0
+  }
+  return String(formData.api_key || '').trim().length > 0
+})
+
 function selectProvider(p: ProviderOption) {
   formData.provider_type = p.id
-  modelList.value = []
+  modelList.value = [...p.defaultModels]
   formData.model_name = ''
-  if (p.needsBaseUrl) {
-    formData.base_url = 'http://localhost:11434/v1'
-  } else {
-    formData.base_url = ''
-  }
+  formData.base_url = ''
   connectionStatusText.value = ''
   connectionSuccess.value = false
 }
 
+async function handleOpenModelDropdown() {
+  if (!isModelEnabled.value || loadingModels.value) return
+  loadingModels.value = true
+  try {
+    const models = await setupService.listModels({
+      provider_type: String(formData.provider_type || 'openai'),
+      api_key: String(formData.api_key || '').trim(),
+      base_url: String(formData.base_url || '').trim(),
+    })
+    if (models.length > 0) {
+      modelList.value = models
+    }
+  } catch {
+    // Keep curated default models on failure
+  } finally {
+    loadingModels.value = false
+  }
+}
+
 async function handleTestConnection() {
+  const chosenModel = String(formData.model_name || '').trim()
+  if (!chosenModel) return
   testingConnection.value = true
   connectionStatusText.value = ''
   connectionSuccess.value = false
-  modelList.value = []
-  formData.model_name = ''
   try {
     const res = await setupService.testConnection({
       provider_type: String(formData.provider_type || 'openai'),
       api_key: String(formData.api_key || '').trim(),
       base_url: String(formData.base_url || '').trim(),
+      model_name: chosenModel,
     })
     connectionSuccess.value = res.connected
     connectionStatusText.value = res.message
-    if (res.connected && res.models.length > 0) {
-      modelList.value = res.models
-      formData.model_name = res.models[0] ?? ''
-    }
   } catch (err) {
     connectionSuccess.value = false
     connectionStatusText.value = err instanceof Error ? err.message : 'Connection test failed'
@@ -240,42 +264,51 @@ const modelOptions = computed<DynamicFormFieldOption[]>(() =>
 
 const providerFields = computed<DynamicFormField[]>(() => [
   {
-    key: 'api_key',
-    label: 'API Key',
-    type: 'password',
-    col: 12,
-    placeholder:
-      selectedProvider.value.id === 'ollama'
-        ? 'Optional for local Ollama'
-        : 'Enter provider API key...',
-  },
-  {
     key: 'base_url',
     label: 'Base URL',
     type: 'url',
     col: 12,
-    required: true,
-    placeholder: 'http://localhost:11434/v1',
-    hiddenFn: (fd) => fd.provider_type !== 'openai_compatible',
+    required: selectedProvider.value.needsBaseUrl,
+    placeholder: selectedProvider.value.needsBaseUrl
+      ? 'http://localhost:11434/v1 (required)'
+      : 'Optional override (uses built-in endpoint)',
   },
   {
-    key: 'test_connection',
-    type: 'button',
+    key: 'api_key',
+    label: 'API Key',
+    type: 'password',
     col: 12,
-    buttonLabel: 'Test Connection & Load Models',
-    buttonLoading: testingConnection.value,
-    buttonStatusText: connectionStatusText.value,
-    buttonStatusSuccess: connectionSuccess.value,
-    onButtonClick: handleTestConnection,
+    required: !selectedProvider.value.needsBaseUrl,
+    placeholder: selectedProvider.value.needsBaseUrl
+      ? 'Optional for local OpenAI Compatible endpoint'
+      : 'Enter provider API key...',
   },
   {
     key: 'model_name',
     label: 'Model',
     type: 'select',
     col: 12,
-    placeholder: 'Search & select model...',
+    required: true,
+    disabled: !isModelEnabled.value,
+    selectLoading: loadingModels.value,
+    placeholder: isModelEnabled.value
+      ? 'Search & select model...'
+      : selectedProvider.value.needsBaseUrl
+        ? 'Enter Base URL first to select a model...'
+        : 'Enter API Key first to select a model...',
     selectOptions: modelOptions.value,
-    hiddenFn: () => !connectionSuccess.value || modelList.value.length === 0,
+    onSelectOpen: handleOpenModelDropdown,
+  },
+  {
+    key: 'test_connection',
+    type: 'button',
+    col: 12,
+    disabled: !String(formData.model_name || '').trim(),
+    buttonLabel: 'Test Connection',
+    buttonLoading: testingConnection.value,
+    buttonStatusText: connectionStatusText.value,
+    buttonStatusSuccess: connectionSuccess.value,
+    onButtonClick: handleTestConnection,
   },
 ])
 
@@ -413,7 +446,7 @@ async function loadAISummary() {
       provider_type: selectedProvider.value.id,
       provider_label: selectedProvider.value.label,
       api_key: String(formData.api_key || '').trim(),
-      base_url: selectedProvider.value.needsBaseUrl ? String(formData.base_url || '').trim() : '',
+      base_url: String(formData.base_url || '').trim(),
       model_name: chosenModel,
       persona_name: String(formData.persona_name || '').trim(),
       persona_prompt: String(formData.persona_prompt || '').trim(),
@@ -504,7 +537,7 @@ async function finishSetup() {
       provider_type: selectedProvider.value.id,
       provider_label: selectedProvider.value.label,
       api_key: String(formData.api_key || '').trim(),
-      base_url: selectedProvider.value.needsBaseUrl ? String(formData.base_url || '').trim() : '',
+      base_url: String(formData.base_url || '').trim(),
       model_name: chosenModel,
       persona_name: String(formData.persona_name || '').trim(),
       persona_prompt: String(formData.persona_prompt || '').trim(),
