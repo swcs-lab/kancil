@@ -173,7 +173,7 @@ const formData = reactive<Record<string, unknown>>({
   provider_type: 'openai',
   api_key: '',
   base_url: 'http://localhost:11434/v1',
-  model_name: 'gpt-4o-mini',
+  model_name: '',
   persona_name: '',
   persona_prompt: '',
   password_enabled: false,
@@ -185,11 +185,11 @@ function updateFormField(key: string, value: unknown) {
   formData[key] = value
 }
 
-// Step 2: Connection test & model dropdown options
+// Step 2: Connection test & model dropdown options (populated only after successful Test Connection)
 const testingConnection = ref(false)
 const connectionStatusText = ref('')
 const connectionSuccess = ref(false)
-const modelList = ref<string[]>([...PROVIDERS[0]!.defaultModels])
+const modelList = ref<string[]>([])
 
 const selectedProvider = computed(
   () => PROVIDERS.find((p) => p.id === String(formData.provider_type)) ?? PROVIDERS[0]!,
@@ -197,8 +197,8 @@ const selectedProvider = computed(
 
 function selectProvider(p: ProviderOption) {
   formData.provider_type = p.id
-  modelList.value = [...p.defaultModels]
-  formData.model_name = p.defaultModels[0] ?? ''
+  modelList.value = []
+  formData.model_name = ''
   if (p.needsBaseUrl) {
     formData.base_url = 'http://localhost:11434/v1'
   } else {
@@ -211,6 +211,9 @@ function selectProvider(p: ProviderOption) {
 async function handleTestConnection() {
   testingConnection.value = true
   connectionStatusText.value = ''
+  connectionSuccess.value = false
+  modelList.value = []
+  formData.model_name = ''
   try {
     const res = await setupService.testConnection({
       provider_type: String(formData.provider_type || 'openai'),
@@ -219,11 +222,9 @@ async function handleTestConnection() {
     })
     connectionSuccess.value = res.connected
     connectionStatusText.value = res.message
-    if (res.models.length > 0) {
+    if (res.connected && res.models.length > 0) {
       modelList.value = res.models
-      if (!res.models.includes(String(formData.model_name || ''))) {
-        formData.model_name = res.models[0]
-      }
+      formData.model_name = res.models[0] ?? ''
     }
   } catch (err) {
     connectionSuccess.value = false
@@ -274,6 +275,7 @@ const providerFields = computed<DynamicFormField[]>(() => [
     col: 12,
     placeholder: 'Search & select model...',
     selectOptions: modelOptions.value,
+    hiddenFn: () => !connectionSuccess.value || modelList.value.length === 0,
   },
 ])
 
@@ -355,7 +357,7 @@ const canProceed = computed(() => {
     if (selectedProvider.value.needsBaseUrl && !String(formData.base_url || '').trim()) {
       return false
     }
-    return Boolean(formData.provider_type)
+    return connectionSuccess.value && Boolean(String(formData.model_name || '').trim())
   }
   if (currentStep.value === 5 && formData.password_enabled) {
     const newPwd = String(formData.new_password || '')
