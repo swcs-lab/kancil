@@ -32,6 +32,7 @@ import SplashScreen from '@/components/onboarding/SplashScreen.vue'
 import { http, parseResponse } from '@/services/http'
 import { useChatStore } from '@/stores/chatStore'
 import { useSetupStore } from '@/stores/setupStore'
+import kancilLogoUrl from '@/assets/kancil-logo.svg'
 
 const healthSchema = z.object({
   success: z.boolean(),
@@ -233,13 +234,9 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
           class="flex items-center gap-2 text-left"
           @click="handleNewChat"
         >
-          <span
-            class="flex size-7 items-center justify-center rounded-lg bg-[#1d63dc] text-white"
-          >
-            <Bot class="size-4" />
-          </span>
-          <span class="text-base font-black tracking-tight text-[#1d63dc]">
-            Kancil<span class="text-slate-800">.AI</span>
+          <img :src="kancilLogoUrl" alt="Kancil Agent AI" class="size-7" />
+          <span class="text-base font-black tracking-tight text-slate-900">
+            Kancil <span class="text-[#1d63dc]">AI</span>
           </span>
         </button>
 
