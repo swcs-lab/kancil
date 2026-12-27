@@ -13,9 +13,11 @@ import kancilLogoUrl from '@/assets/kancil-logo.svg'
     />
 
     <div class="relative z-10 flex flex-col items-center text-center">
-      <div class="mb-4 rounded-2xl p-1 shadow-lg shadow-[#1d63dc]/15">
-        <img :src="kancilLogoUrl" alt="Kancil Agent AI" class="size-18" />
-      </div>
+      <img
+        :src="kancilLogoUrl"
+        alt="Kancil Agent AI"
+        class="mb-4 size-20 drop-shadow-md"
+      />
 
       <div class="flex items-center gap-2">
         <h1 class="text-2xl font-black tracking-tight text-slate-900">Kancil</h1>
@@ -30,8 +32,8 @@ import kancilLogoUrl from '@/assets/kancil-logo.svg'
         <div class="splash-bar h-full w-1/2 rounded-full bg-[#1d63dc]" />
       </div>
 
-      <p class="mt-3 font-mono text-[10px] font-medium tracking-[0.18em] text-slate-400 uppercase">
-        PURE-GO · LANGCHAINGO · SQLITE WAL
+      <p class="mt-3 text-xs font-medium text-slate-500">
+        Preparing your intelligent workspace...
       </p>
     </div>
   </div>
