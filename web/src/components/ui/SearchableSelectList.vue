@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch, type CSSProperties } from 'vue'
 import { Check, Search } from 'lucide-vue-next'
 import { cn } from '@/lib/utils'
 
@@ -16,13 +16,13 @@ const props = withDefaults(
     searchPlaceholder?: string
     emptyText?: string
     hideSearch?: boolean
-    openUpward?: boolean
+    fixedStyle?: CSSProperties
   }>(),
   {
     searchPlaceholder: 'Search model...',
     emptyText: 'No matching options found',
     hideSearch: false,
-    openUpward: false,
+    fixedStyle: undefined,
   },
 )
 
@@ -30,8 +30,11 @@ const emit = defineEmits<{
   (e: 'select', val: string): void
 }>()
 
+const rootRef = ref<HTMLDivElement | null>(null)
 const searchQuery = ref('')
 const searchInputRef = ref<HTMLInputElement | null>(null)
+
+defineExpose({ rootRef })
 
 const filteredOptions = computed(() => {
   const q = searchQuery.value.trim().toLowerCase()
@@ -55,10 +58,11 @@ watch(
 
 <template>
   <div
+    ref="rootRef"
+    :style="fixedStyle"
     :class="
       cn(
-        'absolute left-0 z-50 w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-900',
-        openUpward ? 'bottom-full mb-1.5' : 'top-full mt-1.5',
+        'fixed z-[9999] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-900',
       )
     "
   >
@@ -95,7 +99,10 @@ watch(
         @click="emit('select', opt.value)"
       >
         <span class="truncate font-mono">{{ opt.label }}</span>
-        <Check v-if="opt.value === value" class="size-3.5 shrink-0 text-[#1d63dc] dark:text-sky-400" />
+        <Check
+          v-if="opt.value === value"
+          class="size-3.5 shrink-0 text-[#1d63dc] dark:text-sky-400"
+        />
       </button>
 
       <div
