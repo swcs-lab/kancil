@@ -233,8 +233,11 @@ func hasONNXModelFiles(dir string) bool {
 
 func detectONNXLibraryPath() string {
 	if envPath := strings.TrimSpace(os.Getenv("ONNX_RUNTIME_PATH")); envPath != "" {
-		if _, err := os.Stat(envPath); err == nil {
-			return envPath
+		if info, err := os.Stat(envPath); err == nil {
+			if info.IsDir() {
+				return envPath
+			}
+			return filepath.Dir(envPath)
 		}
 	}
 
@@ -256,7 +259,7 @@ func detectONNXLibraryPath() string {
 
 	for _, p := range candidates {
 		if _, err := os.Stat(p); err == nil {
-			return p
+			return filepath.Dir(p)
 		}
 	}
 	return ""
