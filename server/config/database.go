@@ -11,6 +11,8 @@ import (
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
+
+	"kancil/server/modules/setup"
 )
 
 // BuildSQLiteDSN builds a Pure-Go SQLite DSN tuned for low-spec environments.
@@ -74,6 +76,9 @@ func NewDatabase(dbPath string) (*gorm.DB, error) {
 		return nil, err
 	}
 
-	// Register module migrations here as modules are added.
+	if err := setup.Migrate(db); err != nil {
+		return nil, fmt.Errorf("auto-migrate setup: %w", err)
+	}
+
 	return db, nil
 }

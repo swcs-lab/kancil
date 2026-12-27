@@ -1,0 +1,92 @@
+package handler
+
+import (
+	"github.com/gofiber/fiber/v2"
+
+	"kancil/server/core/response"
+	"kancil/server/modules/setup/model"
+	"kancil/server/modules/setup/service"
+)
+
+// Handler handles HTTP requests for onboarding and setup.
+type Handler struct {
+	svc *service.Service
+}
+
+// New creates a new setup Handler.
+func New(svc *service.Service) *Handler {
+	return &Handler{svc: svc}
+}
+
+// Status returns the current onboarding and password lock status.
+func (h *Handler) Status(c *fiber.Ctx) error {
+	status, err := h.svc.GetStatus(c.UserContext())
+	if err != nil {
+		return response.Error(c, fiber.StatusInternalServerError, err.Error(), "setup_status_failed")
+	}
+	return response.Success(c, status)
+}
+
+// Import parses uploaded .zip or .md files into skills, workflows, and rules.
+func (h *Handler) Import(c *fiber.Ctx) error {
+	form, err := c.MultipartForm()
+	if err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "invalid multipart form", "invalid_form")
+	}
+	files := form.File["files"]
+	if len(files) == 0 {
+		files = form.File["file"]
+	}
+
+	items, err := h.svc.ImportFiles(files)
+	if err != nil {
+		return response.Error(c, fiber.StatusBadRequest, err.Error(), "import_failed")
+	}
+	return response.Success(c, fiber.Map{
+		"items": items,
+	})
+}
+
+// GenerateSummary produces an AI-generated summary of the onboarding choices.
+func (h *Handler) GenerateSummary(c *fiber.Ctx) error {
+	var req model.GenerateSummaryRequest
+	if err := c.BodyParser(&req); err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "invalid request body", "invalid_body")
+	}
+	if req.ProviderType == "" {
+		return response.Error(c, fiber.StatusUnprocessableEntity, "provider_type is required", "validation_error")
+	}
+
+	res := h.svc.GenerateSummary(c.UserContext(), req)
+	return response.Success(c, res)
+}
+
+// Complete persists onboarding settings and marks Kancil as initialized.
+func (h *Handler) Complete(c *fiber.Ctx) error {
+	var req model.CompleteSetupRequest
+	if err := c.BodyParser(&req); err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "invalid request body", "invalid_body")
+	}
+
+	status, err := h.svc.CompleteSetup(c.UserContext(), req)
+	if err != nil {
+		return response.Error(c, fiber.StatusUnprocessableEntity, err.Error(), "setup_complete_failed")
+	}
+	return response.Created(c, status, "Setup completed")
+}
+
+// Unlock verifies the access password for a password-protected instance.
+func (h *Handler) Unlock(c *fiber.Ctx) error {
+	var req model.UnlockRequest
+	if err := c.BodyParser(&req); err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "invalid request body", "invalid_body")
+	}
+	ok, err := h.svc.VerifyPassword(c.UserContext(), req.Password)
+	if err != nil {
+		return response.Error(c, fiber.StatusInternalServerError, err.Error(), "unlock_failed")
+	}
+	if !ok {
+		return response.Error(c, fiber.StatusUnauthorized, "Invalid password", "invalid_password")
+	}
+	return response.Success(c, fiber.Map{"unlocked": true})
+}

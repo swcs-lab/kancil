@@ -1,0 +1,120 @@
+package model
+
+import "time"
+
+// AppSetting stores key-value configuration and onboarding state.
+type AppSetting struct {
+	ID        uint      `gorm:"primaryKey" json:"id"`
+	Key       string    `gorm:"size:128;uniqueIndex;not null" json:"key"`
+	Value     string    `gorm:"type:text" json:"value"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// TableName sets the SQLite table name.
+func (AppSetting) TableName() string {
+	return "app_settings"
+}
+
+// AIProvider stores configured LLM providers.
+type AIProvider struct {
+	ID           uint      `gorm:"primaryKey" json:"id"`
+	ProviderType string    `gorm:"size:64;not null" json:"provider_type"`
+	Label        string    `gorm:"size:128;not null" json:"label"`
+	APIKey       string    `gorm:"type:text" json:"-"`
+	BaseURL      string    `gorm:"size:512" json:"base_url"`
+	ModelName    string    `gorm:"size:128" json:"model_name"`
+	IsActive     bool      `gorm:"default:true" json:"is_active"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
+}
+
+// TableName sets the SQLite table name.
+func (AIProvider) TableName() string {
+	return "ai_providers"
+}
+
+// AgentCustomization stores imported skills, workflows, and rules.
+type AgentCustomization struct {
+	ID        uint      `gorm:"primaryKey" json:"id"`
+	Kind      string    `gorm:"size:32;not null" json:"kind"` // skill | workflow | rule
+	Name      string    `gorm:"size:255;not null" json:"name"`
+	Filename  string    `gorm:"size:512;not null" json:"filename"`
+	Content   string    `gorm:"type:text" json:"content"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// TableName sets the SQLite table name.
+func (AgentCustomization) TableName() string {
+	return "agent_customizations"
+}
+
+// ProviderSummaryDTO exposes active provider info without leaking API secrets.
+type ProviderSummaryDTO struct {
+	ProviderType string `json:"provider_type"`
+	Label        string `json:"label"`
+	ModelName    string `json:"model_name"`
+	BaseURL      string `json:"base_url,omitempty"`
+	HasAPIKey    bool   `json:"has_api_key"`
+}
+
+// ImportedItemDTO represents a parsed skill, workflow, or rule markdown file.
+type ImportedItemDTO struct {
+	Kind     string `json:"kind"`
+	Name     string `json:"name"`
+	Filename string `json:"filename"`
+	Content  string `json:"content"`
+}
+
+// SetupStatusDTO represents the current onboarding and lock status.
+type SetupStatusDTO struct {
+	Initialized      bool                `json:"initialized"`
+	PasswordRequired bool                `json:"password_required"`
+	ActiveProvider   *ProviderSummaryDTO `json:"active_provider,omitempty"`
+	PersonaName      string              `json:"persona_name,omitempty"`
+	PersonaPrompt    string              `json:"persona_prompt,omitempty"`
+	ImportedCount    int64               `json:"imported_count"`
+	Summary          string              `json:"summary,omitempty"`
+}
+
+// GenerateSummaryRequest holds onboarding selections to summarize with AI.
+type GenerateSummaryRequest struct {
+	ProviderType    string            `json:"provider_type" validate:"required"`
+	ProviderLabel   string            `json:"provider_label"`
+	APIKey          string            `json:"api_key"`
+	BaseURL         string            `json:"base_url"`
+	ModelName       string            `json:"model_name"`
+	PersonaName     string            `json:"persona_name"`
+	PersonaPrompt   string            `json:"persona_prompt"`
+	ImportedItems   []ImportedItemDTO `json:"imported_items"`
+	PasswordEnabled bool              `json:"password_enabled"`
+}
+
+// GenerateSummaryResponse returns the generated summary and whether live AI was used.
+type GenerateSummaryResponse struct {
+	Summary     string `json:"summary"`
+	GeneratedBy string `json:"generated_by"` // "ai" | "fallback"
+	Warning     string `json:"warning,omitempty"`
+}
+
+// CompleteSetupRequest persists all onboarding configuration into SQLite.
+type CompleteSetupRequest struct {
+	ProviderType    string            `json:"provider_type" validate:"required"`
+	ProviderLabel   string            `json:"provider_label"`
+	APIKey          string            `json:"api_key"`
+	BaseURL         string            `json:"base_url"`
+	ModelName       string            `json:"model_name"`
+	PersonaName     string            `json:"persona_name"`
+	PersonaPrompt   string            `json:"persona_prompt"`
+	ImportedItems   []ImportedItemDTO `json:"imported_items"`
+	PasswordEnabled bool              `json:"password_enabled"`
+	NewPassword     string            `json:"new_password"`
+	ConfirmPassword string            `json:"confirm_password"`
+	Summary         string            `json:"summary"`
+}
+
+// UnlockRequest carries the access password to unlock a protected instance.
+type UnlockRequest struct {
+	Password string `json:"password" validate:"required"`
+}

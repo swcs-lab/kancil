@@ -21,6 +21,7 @@ import (
 
 	"kancil/server/core/realtime"
 	"kancil/server/core/response"
+	"kancil/server/modules/setup"
 )
 
 type htmlTemplateData struct {
@@ -79,6 +80,8 @@ func NewApp(db *gorm.DB, webFS fs.FS, version string, hotReload bool) *fiber.App
 			"database": dbOK,
 		})
 	})
+
+	setup.Routes(v1, db)
 
 	// Never fall back to SPA index.html for unknown API routes.
 	app.Use("/api/*", func(c *fiber.Ctx) error {

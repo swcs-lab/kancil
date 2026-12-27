@@ -1,0 +1,435 @@
+package service
+
+import (
+	"archive/zip"
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"mime/multipart"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/tmc/langchaingo/llms"
+	"golang.org/x/crypto/bcrypt"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+
+	"kancil/server/core/agent"
+	"kancil/server/modules/setup/model"
+)
+
+const (
+	settingOnboardingCompleted = "onboarding_completed"
+	settingPasswordEnabled     = "password_enabled"
+	settingPasswordHash        = "password_hash"
+	settingPersonaName         = "persona_name"
+	settingPersonaPrompt       = "persona_prompt"
+	settingOnboardingSummary   = "onboarding_summary"
+	maxImportFileBytes         = 2 << 20 // 2 MiB per file
+)
+
+// Service encapsulates onboarding, import parsing, AI summary generation, and setup persistence.
+type Service struct {
+	db *gorm.DB
+}
+
+// New creates a new setup Service.
+func New(db *gorm.DB) *Service {
+	return &Service{db: db}
+}
+
+// GetStatus returns the current onboarding and access-protection state.
+func (s *Service) GetStatus(ctx context.Context) (model.SetupStatusDTO, error) {
+	settingsMap, err := s.loadSettingsMap(ctx)
+	if err != nil {
+		return model.SetupStatusDTO{}, err
+	}
+
+	initialized := settingsMap[settingOnboardingCompleted] == "true"
+	passwordRequired := settingsMap[settingPasswordEnabled] == "true" && settingsMap[settingPasswordHash] != ""
+
+	var count int64
+	if err := s.db.WithContext(ctx).Model(&model.AgentCustomization{}).Count(&count).Error; err != nil {
+		return model.SetupStatusDTO{}, err
+	}
+
+	dto := model.SetupStatusDTO{
+		Initialized:      initialized,
+		PasswordRequired: passwordRequired,
+		PersonaName:      settingsMap[settingPersonaName],
+		PersonaPrompt:    settingsMap[settingPersonaPrompt],
+		ImportedCount:    count,
+		Summary:          settingsMap[settingOnboardingSummary],
+	}
+
+	var provider model.AIProvider
+	if err := s.db.WithContext(ctx).Where("is_active = ?", true).Order("id desc").First(&provider).Error; err == nil {
+		dto.ActiveProvider = &model.ProviderSummaryDTO{
+			ProviderType: provider.ProviderType,
+			Label:        provider.Label,
+			ModelName:    provider.ModelName,
+			BaseURL:      provider.BaseURL,
+			HasAPIKey:    strings.TrimSpace(provider.APIKey) != "",
+		}
+	}
+
+	return dto, nil
+}
+
+// ImportFiles parses uploaded .md or .zip files into skills, workflows, and rules.
+func (s *Service) ImportFiles(files []*multipart.FileHeader) ([]model.ImportedItemDTO, error) {
+	if len(files) == 0 {
+		return nil, errors.New("no files uploaded")
+	}
+
+	var items []model.ImportedItemDTO
+	for _, fh := range files {
+		ext := strings.ToLower(filepath.Ext(fh.Filename))
+		f, err := fh.Open()
+		if err != nil {
+			return nil, fmt.Errorf("open uploaded file %s: %w", fh.Filename, err)
+		}
+		raw, readErr := io.ReadAll(io.LimitReader(f, maxImportFileBytes*4))
+		_ = f.Close()
+		if readErr != nil {
+			return nil, fmt.Errorf("read uploaded file %s: %w", fh.Filename, readErr)
+		}
+
+		switch ext {
+		case ".md", ".markdown":
+			items = append(items, buildImportedItem(fh.Filename, string(raw)))
+		case ".zip":
+			zipItems, err := parseZipBytes(raw)
+			if err != nil {
+				return nil, fmt.Errorf("parse zip %s: %w", fh.Filename, err)
+			}
+			items = append(items, zipItems...)
+		default:
+			return nil, fmt.Errorf("unsupported file type %s (allowed: .zip, .md)", fh.Filename)
+		}
+	}
+
+	return items, nil
+}
+
+// GenerateSummary uses LangChainGo with the selected AI provider to summarize the user's setup.
+// Falls back to a structured local summary if no API key is provided or the live call fails.
+func (s *Service) GenerateSummary(ctx context.Context, req model.GenerateSummaryRequest) model.GenerateSummaryResponse {
+	modelName := strings.TrimSpace(req.ModelName)
+	if modelName == "" {
+		modelName = agent.DefaultModelForProvider(req.ProviderType)
+	}
+
+	fallback := buildFallbackSummary(req, modelName)
+	if strings.TrimSpace(req.APIKey) == "" {
+		return model.GenerateSummaryResponse{
+			Summary:     fallback,
+			GeneratedBy: "fallback",
+			Warning:     "No API key provided; generated summary locally.",
+		}
+	}
+
+	llmCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+
+	llm, err := agent.NewLLM(llmCtx, agent.ProviderConfig{
+		ProviderType: req.ProviderType,
+		APIKey:       req.APIKey,
+		BaseURL:      req.BaseURL,
+		ModelName:    modelName,
+	})
+	if err != nil {
+		return model.GenerateSummaryResponse{
+			Summary:     fallback,
+			GeneratedBy: "fallback",
+			Warning:     fmt.Sprintf("Provider initialization fallback: %v", err),
+		}
+	}
+
+	prompt := buildSummaryPrompt(req, modelName)
+	reply, err := llms.GenerateFromSinglePrompt(llmCtx, llm, prompt)
+	if err != nil || strings.TrimSpace(reply) == "" {
+		warn := "Live AI call unavailable; generated summary locally."
+		if err != nil {
+			warn = fmt.Sprintf("Live AI call fallback: %v", err)
+		}
+		return model.GenerateSummaryResponse{
+			Summary:     fallback,
+			GeneratedBy: "fallback",
+			Warning:     warn,
+		}
+	}
+
+	return model.GenerateSummaryResponse{
+		Summary:     strings.TrimSpace(reply),
+		GeneratedBy: "ai",
+	}
+}
+
+// CompleteSetup validates and persists onboarding configuration into SQLite.
+func (s *Service) CompleteSetup(ctx context.Context, req model.CompleteSetupRequest) (model.SetupStatusDTO, error) {
+	if strings.TrimSpace(req.ProviderType) == "" {
+		return model.SetupStatusDTO{}, errors.New("provider_type is required")
+	}
+
+	var passwordHash string
+	if req.PasswordEnabled {
+		if len(req.NewPassword) < 6 {
+			return model.SetupStatusDTO{}, errors.New("password must be at least 6 characters")
+		}
+		if req.NewPassword != req.ConfirmPassword {
+			return model.SetupStatusDTO{}, errors.New("new password and confirm password do not match")
+		}
+		hashed, err := bcrypt.GenerateFromPassword([]byte(req.NewPassword), bcrypt.DefaultCost)
+		if err != nil {
+			return model.SetupStatusDTO{}, fmt.Errorf("hash password: %w", err)
+		}
+		passwordHash = string(hashed)
+	}
+
+	modelName := strings.TrimSpace(req.ModelName)
+	if modelName == "" {
+		modelName = agent.DefaultModelForProvider(req.ProviderType)
+	}
+	label := strings.TrimSpace(req.ProviderLabel)
+	if label == "" {
+		label = req.ProviderType
+	}
+	summary := strings.TrimSpace(req.Summary)
+	if summary == "" {
+		summary = buildFallbackSummary(model.GenerateSummaryRequest{
+			ProviderType:    req.ProviderType,
+			ProviderLabel:   label,
+			ModelName:       modelName,
+			PersonaName:     req.PersonaName,
+			PersonaPrompt:   req.PersonaPrompt,
+			ImportedItems:   req.ImportedItems,
+			PasswordEnabled: req.PasswordEnabled,
+		}, modelName)
+	}
+
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&model.AIProvider{}).Where("is_active = ?", true).Update("is_active", false).Error; err != nil {
+			return err
+		}
+
+		provider := model.AIProvider{
+			ProviderType: strings.ToLower(strings.TrimSpace(req.ProviderType)),
+			Label:        label,
+			APIKey:       strings.TrimSpace(req.APIKey),
+			BaseURL:      strings.TrimSpace(req.BaseURL),
+			ModelName:    modelName,
+			IsActive:     true,
+		}
+		if err := tx.Create(&provider).Error; err != nil {
+			return err
+		}
+
+		if err := tx.Where("1 = 1").Delete(&model.AgentCustomization{}).Error; err != nil {
+			return err
+		}
+		for _, item := range req.ImportedItems {
+			rec := model.AgentCustomization{
+				Kind:     normalizeKind(item.Kind),
+				Name:     strings.TrimSpace(item.Name),
+				Filename: strings.TrimSpace(item.Filename),
+				Content:  item.Content,
+			}
+			if rec.Name == "" {
+				rec.Name = strings.TrimSuffix(filepath.Base(rec.Filename), filepath.Ext(rec.Filename))
+			}
+			if err := tx.Create(&rec).Error; err != nil {
+				return err
+			}
+		}
+
+		pwdFlag := "false"
+		if req.PasswordEnabled {
+			pwdFlag = "true"
+		}
+
+		pairs := map[string]string{
+			settingOnboardingCompleted: "true",
+			settingPasswordEnabled:     pwdFlag,
+			settingPasswordHash:        passwordHash,
+			settingPersonaName:         strings.TrimSpace(req.PersonaName),
+			settingPersonaPrompt:       strings.TrimSpace(req.PersonaPrompt),
+			settingOnboardingSummary:   summary,
+		}
+		for k, v := range pairs {
+			setting := model.AppSetting{Key: k, Value: v}
+			if err := tx.Clauses(clause.OnConflict{
+				Columns:   []clause.Column{{Name: "key"}},
+				DoUpdates: clause.AssignmentColumns([]string{"value", "updated_at"}),
+			}).Create(&setting).Error; err != nil {
+				return err
+			}
+		}
+
+		return nil
+	})
+	if err != nil {
+		return model.SetupStatusDTO{}, err
+	}
+
+	return s.GetStatus(ctx)
+}
+
+// VerifyPassword checks the user-provided password against the stored bcrypt hash.
+func (s *Service) VerifyPassword(ctx context.Context, password string) (bool, error) {
+	settingsMap, err := s.loadSettingsMap(ctx)
+	if err != nil {
+		return false, err
+	}
+	if settingsMap[settingPasswordEnabled] != "true" || settingsMap[settingPasswordHash] == "" {
+		return true, nil
+	}
+	if err := bcrypt.CompareHashAndPassword([]byte(settingsMap[settingPasswordHash]), []byte(password)); err != nil {
+		return false, nil
+	}
+	return true, nil
+}
+
+func (s *Service) loadSettingsMap(ctx context.Context) (map[string]string, error) {
+	var rows []model.AppSetting
+	if err := s.db.WithContext(ctx).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	out := make(map[string]string, len(rows))
+	for _, r := range rows {
+		out[r.Key] = r.Value
+	}
+	return out, nil
+}
+
+func parseZipBytes(raw []byte) ([]model.ImportedItemDTO, error) {
+	zr, err := zip.NewReader(bytes.NewReader(raw), int64(len(raw)))
+	if err != nil {
+		return nil, err
+	}
+
+	var items []model.ImportedItemDTO
+	for _, zf := range zr.File {
+		if zf.FileInfo().IsDir() {
+			continue
+		}
+		clean := filepath.ToSlash(zf.Name)
+		if strings.HasPrefix(clean, "__MACOSX/") || strings.HasPrefix(filepath.Base(clean), ".") {
+			continue
+		}
+		ext := strings.ToLower(filepath.Ext(clean))
+		if ext != ".md" && ext != ".markdown" {
+			continue
+		}
+		rc, err := zf.Open()
+		if err != nil {
+			return nil, err
+		}
+		content, readErr := io.ReadAll(io.LimitReader(rc, maxImportFileBytes))
+		_ = rc.Close()
+		if readErr != nil {
+			return nil, readErr
+		}
+		items = append(items, buildImportedItem(clean, string(content)))
+	}
+	return items, nil
+}
+
+func buildImportedItem(pathStr, content string) model.ImportedItemDTO {
+	lower := strings.ToLower(filepath.ToSlash(pathStr))
+	kind := "rule"
+	switch {
+	case strings.Contains(lower, "skill"):
+		kind = "skill"
+	case strings.Contains(lower, "workflow"):
+		kind = "workflow"
+	case strings.Contains(lower, "rule"):
+		kind = "rule"
+	}
+
+	base := filepath.Base(pathStr)
+	name := strings.TrimSuffix(base, filepath.Ext(base))
+	if strings.EqualFold(name, "SKILL") {
+		parent := filepath.Base(filepath.Dir(pathStr))
+		if parent != "." && parent != "/" && parent != "" {
+			name = parent
+		}
+	}
+
+	return model.ImportedItemDTO{
+		Kind:     kind,
+		Name:     name,
+		Filename: pathStr,
+		Content:  content,
+	}
+}
+
+func normalizeKind(kind string) string {
+	switch strings.ToLower(strings.TrimSpace(kind)) {
+	case "skill", "workflow", "rule":
+		return strings.ToLower(strings.TrimSpace(kind))
+	default:
+		return "rule"
+	}
+}
+
+func buildSummaryPrompt(req model.GenerateSummaryRequest, modelName string) string {
+	providerLabel := req.ProviderLabel
+	if providerLabel == "" {
+		providerLabel = req.ProviderType
+	}
+	persona := strings.TrimSpace(req.PersonaName)
+	if persona == "" {
+		persona = "Default Kancil Assistant"
+	}
+	access := "Open access (no password)"
+	if req.PasswordEnabled {
+		access = "Password protected"
+	}
+
+	importNames := make([]string, 0, len(req.ImportedItems))
+	for _, it := range req.ImportedItems {
+		importNames = append(importNames, fmt.Sprintf("%s (%s)", it.Name, it.Kind))
+	}
+	importsLine := "None"
+	if len(importNames) > 0 {
+		importsLine = strings.Join(importNames, ", ")
+	}
+
+	return fmt.Sprintf(
+		"You are Kancil AI. Write a concise, friendly 2-3 sentence onboarding completion summary confirming the user's configuration:\n"+
+			"- AI Provider: %s (model: %s)\n"+
+			"- Persona: %s\n"+
+			"- Imported Skills/Workflows/Rules: %s\n"+
+			"- Access Security: %s\n"+
+			"Keep it clear, accurate, and ready to launch.",
+		providerLabel, modelName, persona, importsLine, access,
+	)
+}
+
+func buildFallbackSummary(req model.GenerateSummaryRequest, modelName string) string {
+	providerLabel := req.ProviderLabel
+	if providerLabel == "" {
+		providerLabel = req.ProviderType
+	}
+	persona := strings.TrimSpace(req.PersonaName)
+	if persona == "" {
+		persona = "Default Kancil Assistant"
+	}
+	access := "open access (no password)"
+	if req.PasswordEnabled {
+		access = "password-protected access"
+	}
+	importDesc := "no custom skills, workflows, or rules imported"
+	if len(req.ImportedItems) > 0 {
+		importDesc = fmt.Sprintf("%d imported customization(s)", len(req.ImportedItems))
+	}
+
+	return fmt.Sprintf(
+		"Kancil is configured with %s (%s) using the \"%s\" persona, %s, and %s. Everything is stored locally in Pure-Go SQLite and ready for tool orchestration.",
+		providerLabel, modelName, persona, importDesc, access,
+	)
+}

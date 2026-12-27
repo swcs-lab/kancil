@@ -10,6 +10,7 @@ import {
   Cpu,
   Database,
   Globe,
+  Lock,
   Menu,
   MessageSquarePlus,
   Mic,
@@ -26,8 +27,11 @@ import {
 } from 'lucide-vue-next'
 import AgentTraceBlock from '@/components/chat/AgentTraceBlock.vue'
 import ChatResultListBlock from '@/components/chat/ChatResultListBlock.vue'
+import OnboardingStepper from '@/components/onboarding/OnboardingStepper.vue'
+import SplashScreen from '@/components/onboarding/SplashScreen.vue'
 import { http, parseResponse } from '@/services/http'
 import { useChatStore } from '@/stores/chatStore'
+import { useSetupStore } from '@/stores/setupStore'
 
 const healthSchema = z.object({
   success: z.boolean(),
@@ -39,7 +43,10 @@ const healthSchema = z.object({
 })
 
 const chatStore = useChatStore()
+const setupStore = useSetupStore()
 const promptInput = ref('')
+const unlockPassword = ref('')
+const unlocking = ref(false)
 const sidebarOpen = ref(true)
 const mobileDrawerOpen = ref(false)
 const chatScrollRef = ref<HTMLDivElement | null>(null)
@@ -69,6 +76,7 @@ const suggestions = [
 ]
 
 onMounted(async () => {
+  void setupStore.initBoot()
   try {
     const res = await parseResponse(http.get('health').json(), healthSchema)
     backendStatus.value = res.data.status === 'ok' ? 'ok' : 'error'
@@ -78,6 +86,13 @@ onMounted(async () => {
     backendStatus.value = 'error'
   }
 })
+
+async function handleUnlock() {
+  if (!unlockPassword.value) return
+  unlocking.value = true
+  await setupStore.submitUnlock(unlockPassword.value)
+  unlocking.value = false
+}
 
 function handleChatScroll() {
   const el = chatScrollRef.value
@@ -147,7 +162,56 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
 </script>
 
 <template>
-  <div class="flex h-screen overflow-hidden bg-[#f4f7fb] text-slate-900">
+  <!-- 1. Boot Splash Screen -->
+  <SplashScreen v-if="setupStore.showSplash" />
+
+  <!-- 2. First-Time Onboarding Stepper -->
+  <OnboardingStepper
+    v-else-if="!setupStore.initialized"
+    @completed="setupStore.markCompleted"
+  />
+
+  <!-- 3. Access Password Gate -->
+  <div
+    v-else-if="setupStore.needsUnlock"
+    class="flex min-h-screen items-center justify-center bg-[#f4f7fb] px-4 text-slate-900"
+  >
+    <form
+      class="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+      @submit.prevent="handleUnlock"
+    >
+      <div class="mb-4 flex items-center gap-3">
+        <div class="flex size-10 items-center justify-center rounded-xl bg-sky-50 text-[#1d63dc]">
+          <Lock class="size-5" />
+        </div>
+        <div>
+          <h2 class="text-base font-extrabold text-slate-900">Kancil is Locked</h2>
+          <p class="text-xs text-slate-500">Enter your workspace password to continue.</p>
+        </div>
+      </div>
+
+      <input
+        v-model="unlockPassword"
+        type="password"
+        placeholder="Enter password..."
+        class="w-full rounded-xl border border-slate-200 bg-[#f4f7fb] px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-[#1d63dc] focus:bg-white focus:ring-2 focus:ring-[#1d63dc]/15"
+      />
+      <p v-if="setupStore.errorMessage" class="mt-2 text-xs font-semibold text-red-600">
+        {{ setupStore.errorMessage }}
+      </p>
+
+      <button
+        type="submit"
+        :disabled="unlocking || !unlockPassword"
+        class="mt-4 w-full rounded-xl bg-[#1d63dc] py-2.5 text-xs font-bold text-white transition hover:bg-[#1552bc] disabled:opacity-50"
+      >
+        {{ unlocking ? 'Unlocking...' : 'Unlock Kancil' }}
+      </button>
+    </form>
+  </div>
+
+  <!-- 4. Main Chat Workspace -->
+  <div v-else class="flex h-screen overflow-hidden bg-[#f4f7fb] text-slate-900">
     <!-- Mobile Drawer Overlay -->
     <div
       v-if="mobileDrawerOpen"
@@ -264,7 +328,7 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
           <p class="px-3 pb-2 text-[11px] font-bold tracking-wider text-slate-400 uppercase">
             Recent Chats
           </p>
-          <div class="space-y-0.5">
+          <div v-if="chatStore.sessions.length" class="space-y-0.5">
             <button
               v-for="session in chatStore.sessions"
               :key="session.id"
@@ -280,6 +344,9 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
               <span class="truncate">{{ session.title }}</span>
             </button>
           </div>
+          <p v-else class="px-3 py-2 text-[11px] text-slate-400">
+            No conversations yet
+          </p>
         </div>
       </div>
 
@@ -291,8 +358,16 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
             KN
           </div>
           <div class="min-w-0 flex-1">
-            <p class="truncate text-xs font-bold text-slate-900">SWCS Foundation</p>
-            <p class="text-[11px] text-slate-400">Pure-Go + LangChainGo</p>
+            <p class="truncate text-xs font-bold text-slate-900">
+              {{ setupStore.status?.persona_name || 'SWCS Foundation' }}
+            </p>
+            <p class="truncate text-[11px] text-slate-400">
+              {{
+                setupStore.status?.active_provider
+                  ? `${setupStore.status.active_provider.label} · ${setupStore.status.active_provider.model_name}`
+                  : 'Pure-Go + LangChainGo'
+              }}
+            </p>
           </div>
         </div>
         <div

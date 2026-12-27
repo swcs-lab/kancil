@@ -1,0 +1,128 @@
+import { z } from 'zod'
+import { http, parseResponse } from '@/services/http'
+
+export const providerSummarySchema = z.object({
+  provider_type: z.string(),
+  label: z.string(),
+  model_name: z.string(),
+  base_url: z.string().optional(),
+  has_api_key: z.boolean(),
+})
+
+export const importedItemSchema = z.object({
+  kind: z.enum(['skill', 'workflow', 'rule']),
+  name: z.string(),
+  filename: z.string(),
+  content: z.string(),
+})
+
+export const setupStatusSchema = z.object({
+  success: z.boolean(),
+  data: z.object({
+    initialized: z.boolean(),
+    password_required: z.boolean(),
+    active_provider: providerSummarySchema.optional(),
+    persona_name: z.string().optional(),
+    persona_prompt: z.string().optional(),
+    imported_count: z.number(),
+    summary: z.string().optional(),
+  }),
+})
+
+export const importResponseSchema = z.object({
+  success: z.boolean(),
+  data: z.object({
+    items: z.array(importedItemSchema).nullable().transform((v) => v ?? []),
+  }),
+})
+
+export const generateSummaryResponseSchema = z.object({
+  success: z.boolean(),
+  data: z.object({
+    summary: z.string(),
+    generated_by: z.enum(['ai', 'fallback']),
+    warning: z.string().optional(),
+  }),
+})
+
+export const unlockResponseSchema = z.object({
+  success: z.boolean(),
+  data: z.object({
+    unlocked: z.boolean(),
+  }),
+})
+
+export type ProviderSummary = z.infer<typeof providerSummarySchema>
+export type ImportedItem = z.infer<typeof importedItemSchema>
+export type SetupStatus = z.infer<typeof setupStatusSchema>['data']
+export type GenerateSummaryResult = z.infer<typeof generateSummaryResponseSchema>['data']
+
+export interface GenerateSummaryPayload {
+  provider_type: string
+  provider_label: string
+  api_key: string
+  base_url: string
+  model_name: string
+  persona_name: string
+  persona_prompt: string
+  imported_items: ImportedItem[]
+  password_enabled: boolean
+}
+
+export interface CompleteSetupPayload extends GenerateSummaryPayload {
+  new_password: string
+  confirm_password: string
+  summary: string
+}
+
+export const setupService = {
+  async getStatus(): Promise<SetupStatus> {
+    const res = await parseResponse(http.get('setup/status').json(), setupStatusSchema)
+    return res.data
+  },
+
+  async importFiles(files: File[]): Promise<ImportedItem[]> {
+    const formData = new FormData()
+    for (const f of files) {
+      formData.append('files', f)
+    }
+    const resp = await fetch('/api/v1/setup/import', {
+      method: 'POST',
+      body: formData,
+    })
+    const json: unknown = await resp.json()
+    if (!resp.ok) {
+      const errMsg =
+        typeof json === 'object' && json !== null && 'message' in json
+          ? String((json as { message: unknown }).message)
+          : 'Failed to import files'
+      throw new Error(errMsg)
+    }
+    const parsed = importResponseSchema.parse(json)
+    return parsed.data.items
+  },
+
+  async generateSummary(payload: GenerateSummaryPayload): Promise<GenerateSummaryResult> {
+    const res = await parseResponse(
+      http.post('setup/generate-summary', { json: payload }).json(),
+      generateSummaryResponseSchema,
+    )
+    return res.data
+  },
+
+  async completeSetup(payload: CompleteSetupPayload): Promise<SetupStatus> {
+    const res = await parseResponse(
+      http.post('setup/complete', { json: payload }).json(),
+      setupStatusSchema,
+    )
+    return res.data
+  },
+
+  async unlock(password: string): Promise<boolean> {
+    const res = await parseResponse(
+      http.post('setup/unlock', { json: { password } }).json(),
+      unlockResponseSchema,
+    )
+    return res.data.unlocked
+  },
+}

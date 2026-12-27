@@ -1,2 +1,32 @@
 // Kancil (SWCS Foundation) — Database Schema
 // Keep in sync with GORM models in server/modules/*/model/*.model.go
+
+Table app_settings {
+  id integer [pk, increment]
+  key varchar(128) [unique, not null]
+  value text
+  created_at datetime
+  updated_at datetime
+}
+
+Table ai_providers {
+  id integer [pk, increment]
+  provider_type varchar(64) [not null]
+  label varchar(128) [not null]
+  api_key text
+  base_url varchar(512)
+  model_name varchar(128)
+  is_active boolean [default: true]
+  created_at datetime
+  updated_at datetime
+}
+
+Table agent_customizations {
+  id integer [pk, increment]
+  kind varchar(32) [not null] // skill | workflow | rule
+  name varchar(255) [not null]
+  filename varchar(512) [not null]
+  content text
+  created_at datetime
+  updated_at datetime
+}
