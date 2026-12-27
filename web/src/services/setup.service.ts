@@ -151,11 +151,19 @@ export const setupService = {
   },
 
   async downloadEmbeddingModel(): Promise<EmbeddingStatus> {
-    const res = await parseResponse(
-      http.post('setup/embedding/download', { timeout: 300000 }).json(),
-      embeddingStatusSchema,
-    )
-    return res.data
+    const resp = await fetch('/api/v1/setup/embedding/download', {
+      method: 'POST',
+    })
+    const json: unknown = await resp.json()
+    if (!resp.ok) {
+      const errMsg =
+        typeof json === 'object' && json !== null && 'message' in json
+          ? String((json as { message: unknown }).message)
+          : 'Failed to download embedding model'
+      throw new Error(errMsg)
+    }
+    const parsed = embeddingStatusSchema.parse(json)
+    return parsed.data
   },
 
   async testEmbedding(text: string): Promise<{ dimensions: number; sample: number[] }> {

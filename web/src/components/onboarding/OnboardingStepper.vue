@@ -912,6 +912,19 @@ async function finishSetup() {
                 </button>
               </div>
 
+              <div
+                v-if="downloadingEmbedding"
+                class="space-y-2 rounded-xl border border-sky-200/80 bg-sky-50/60 p-3.5 dark:border-sky-900/60 dark:bg-sky-950/30"
+              >
+                <div class="flex items-center justify-between text-[11px] font-semibold text-[#1d63dc] dark:text-sky-400">
+                  <span>Downloading ONNX model &amp; tokenizer from Hugging Face...</span>
+                  <span class="font-mono">all-MiniLM-L6-v2</span>
+                </div>
+                <div class="h-1.5 w-full overflow-hidden rounded-full bg-sky-200/70 dark:bg-sky-900/60">
+                  <div class="download-loader-bar h-full w-2/5 rounded-full bg-[#1d63dc]" />
+                </div>
+              </div>
+
               <p
                 v-if="embeddingTestResult"
                 class="rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2 font-mono text-[11px] text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-400"
@@ -1299,6 +1312,19 @@ async function finishSetup() {
   }
   100% {
     background-position: -200% 0;
+  }
+}
+
+.download-loader-bar {
+  animation: download-bar-slide 1.2s ease-in-out infinite;
+}
+
+@keyframes download-bar-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(260%);
   }
 }
 </style>

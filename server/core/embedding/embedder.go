@@ -94,6 +94,7 @@ func (s *Service) DownloadAndInit(ctx context.Context) error {
 	}
 
 	dlOpts := hugot.NewDownloadOptions()
+	dlOpts.OnnxFilePath = "onnx/model.onnx"
 	downloadedPath, err := hugot.DownloadModel(ctx, DefaultModelID, destParent, dlOpts)
 	if err != nil {
 		return fmt.Errorf("download %s: %w", DefaultModelID, err)
@@ -175,9 +176,15 @@ func (s *Service) initPipeline(ctx context.Context, resolvedDir string) error {
 		return fmt.Errorf("initialize ONNX Runtime session: %w", err)
 	}
 
+	onnxFilename := "model.onnx"
+	if _, err := os.Stat(filepath.Join(resolvedDir, "onnx", "model.onnx")); err == nil {
+		onnxFilename = filepath.Join("onnx", "model.onnx")
+	}
+
 	cfg := hugot.FeatureExtractionConfig{
-		ModelPath: resolvedDir,
-		Name:      "kancil-all-MiniLM-L6-v2",
+		ModelPath:    resolvedDir,
+		Name:         "kancil-all-MiniLM-L6-v2",
+		OnnxFilename: onnxFilename,
 	}
 	pipeline, err := session.NewPipeline(cfg)
 	if err != nil {
