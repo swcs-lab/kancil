@@ -149,7 +149,6 @@ func (s *Service) GenerateSummary(ctx context.Context, req model.GenerateSummary
 
 	fallback := buildFallbackSummary(req, modelName)
 	if strings.TrimSpace(req.APIKey) == "" &&
-		!strings.EqualFold(req.ProviderType, string(agent.ProviderOllama)) &&
 		!strings.EqualFold(req.ProviderType, string(agent.ProviderOpenAICompatible)) {
 		return model.GenerateSummaryResponse{
 			Summary:     fallback,

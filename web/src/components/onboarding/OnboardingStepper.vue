@@ -121,16 +121,9 @@ const PROVIDERS: ProviderOption[] = [
     needsBaseUrl: false,
   },
   {
-    id: 'ollama',
-    label: 'Ollama',
-    description: 'Local models running on your machine',
-    defaultModels: ['llama3.2', 'qwen2.5-coder', 'deepseek-r1'],
-    needsBaseUrl: false,
-  },
-  {
     id: 'openai_compatible',
     label: 'OpenAI Compatible',
-    description: 'Custom vLLM, LM Studio, or proxy endpoint',
+    description: 'Custom Ollama, vLLM, LM Studio, or proxy endpoint',
     defaultModels: ['llama3.2', 'gpt-4o-mini', 'qwen2.5'],
     needsBaseUrl: true,
   },

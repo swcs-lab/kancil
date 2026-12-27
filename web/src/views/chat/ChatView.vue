@@ -331,7 +331,7 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
           <button
             type="button"
             class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-            @click="triggerWorkspacePrompt('Configure OpenAI and Ollama LLM providers')"
+            @click="triggerWorkspacePrompt('Configure OpenAI and Anthropic LLM providers')"
           >
             <Cpu class="size-4" />
             <span>LLM Providers</span>

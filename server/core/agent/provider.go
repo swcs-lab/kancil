@@ -31,7 +31,6 @@ const (
 	ProviderOpenRouter       ProviderType = "openrouter"
 	ProviderTogether         ProviderType = "together"
 	ProviderPerplexity       ProviderType = "perplexity"
-	ProviderOllama           ProviderType = "ollama"
 	ProviderOpenAICompatible ProviderType = "openai_compatible"
 )
 
@@ -85,8 +84,6 @@ func CuratedModelsForProvider(providerType string) []string {
 		return []string{"meta-llama/Llama-3.3-70B-Instruct-Turbo", "Qwen/Qwen2.5-72B-Instruct-Turbo"}
 	case ProviderPerplexity:
 		return []string{"sonar", "sonar-pro", "sonar-reasoning"}
-	case ProviderOllama:
-		return []string{"llama3.2", "qwen2.5-coder", "deepseek-r1"}
 	case ProviderOpenAICompatible:
 		return []string{"llama3.2", "gpt-4o-mini", "qwen2.5"}
 	default:
@@ -115,8 +112,6 @@ func DefaultBaseURLForProvider(providerType string) string {
 		return "https://api.together.xyz/v1"
 	case ProviderPerplexity:
 		return "https://api.perplexity.ai"
-	case ProviderOllama:
-		return "http://localhost:11434/v1"
 	default:
 		return ""
 	}
@@ -138,7 +133,7 @@ func ResolveBaseURL(providerType, customBaseURL string) string {
 func NewLLM(ctx context.Context, cfg ProviderConfig) (llms.Model, error) {
 	pType := ProviderType(strings.ToLower(strings.TrimSpace(cfg.ProviderType)))
 	apiKey := strings.TrimSpace(cfg.APIKey)
-	if apiKey == "" && pType != ProviderOllama && pType != ProviderOpenAICompatible {
+	if apiKey == "" && pType != ProviderOpenAICompatible {
 		return nil, fmt.Errorf("api_key is required for provider %s", pType)
 	}
 	if apiKey == "" {
@@ -182,7 +177,6 @@ func NewLLM(ctx context.Context, cfg ProviderConfig) (llms.Model, error) {
 		ProviderOpenRouter,
 		ProviderTogether,
 		ProviderPerplexity,
-		ProviderOllama,
 		ProviderOpenAICompatible:
 		opts := []openai.Option{
 			openai.WithToken(apiKey),
