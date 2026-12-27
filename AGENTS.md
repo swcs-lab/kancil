@@ -9,7 +9,7 @@ Project guidelines and architecture rules for AI agents and contributors working
 ## Tech Stack
 
 - **Backend (`server/` & `main.go`)**:
-  - **Go** (`CGO_ENABLED=0` mandatory)
+  - **Go** (Pure-Go SQLite & HTTP/agent core; `CGO_ENABLED=1` solely for `hugot` ONNX Runtime)
   - **GoFiber v2** (`github.com/gofiber/fiber/v2`, `github.com/gofiber/websocket/v2`) — HTTP API, SSE/WebSocket streaming, static SPA serving
   - **LangChainGo** (`github.com/tmc/langchaingo`) — LLM provider abstraction, agent chains, and tool orchestration
   - **GORM** (`gorm.io/gorm`) + **Pure-Go SQLite** (`github.com/glebarez/sqlite`) — WAL mode enabled
@@ -39,7 +39,7 @@ Project guidelines and architecture rules for AI agents and contributors working
 - All compiled binaries **MUST** be placed in `bin/` (e.g., `bin/kancil`), never in the repository root or `tmp/`.
 
 ### 2. Pure-Go SQLite & Storage Discipline
-- **NEVER** introduce CGO dependencies (such as `mattn/go-sqlite3`). Every build **MUST** succeed with `CGO_ENABLED=0`.
+- **NEVER** introduce CGO dependencies for SQLite (such as `mattn/go-sqlite3`). All non-ONNX components MUST remain Pure Go (`CGO_ENABLED=1` is permitted solely for `hugot` ONNX Runtime).
 - Use `github.com/glebarez/sqlite` with WAL mode (`_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(ON)`).
 - All SQLite `.db` files **MUST** live inside `storage/` (default: `storage/kancil.db`; in Docker: `/app/storage/kancil.db`). Unit tests may use `:memory:`.
 - On graceful shutdown (`SIGINT` / `SIGTERM`), `main.go` **MUST** cancel active agent workers cleanly, shut down Fiber, execute `PRAGMA wal_checkpoint(TRUNCATE);`, and close the SQL connection.

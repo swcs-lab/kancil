@@ -61,7 +61,16 @@ type SetupStatusDTO struct {
 	PersonaName      string              `json:"persona_name,omitempty"`
 	PersonaPrompt    string              `json:"persona_prompt,omitempty"`
 	ImportedCount    int64               `json:"imported_count"`
+	EmbeddingReady   bool                `json:"embedding_ready"`
 	Summary          string              `json:"summary,omitempty"`
+}
+
+// EmbeddingStatusDTO describes the local offline ONNX embedding model state.
+type EmbeddingStatusDTO struct {
+	Ready      bool   `json:"ready"`
+	ModelID    string `json:"model_id"`
+	ModelPath  string `json:"model_path"`
+	Dimensions int    `json:"dimensions"`
 }
 
 // TestConnectionRequest carries provider credentials and selected model for a short prompt test.

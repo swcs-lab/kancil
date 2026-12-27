@@ -7,8 +7,8 @@ cd "$ROOT_DIR"
 echo "==> Building frontend (web/dist)..."
 (cd web && npm run build)
 
-echo "==> Building Pure-Go single binary (bin/kancil)..."
+echo "==> Building single binary (bin/kancil, CGO_ENABLED=1 for ONNX Runtime)..."
 mkdir -p bin
-CGO_ENABLED=0 go build -ldflags="-s -w" -o bin/kancil .
+CGO_ENABLED=1 go build -ldflags="-s -w" -o bin/kancil .
 
 echo "✅ Built bin/kancil ($(du -h bin/kancil | cut -f1))"

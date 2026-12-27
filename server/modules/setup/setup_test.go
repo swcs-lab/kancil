@@ -162,7 +162,13 @@ func TestProviderConnectionValidation(t *testing.T) {
 	if res.Connected {
 		t.Fatalf("expected connected=false when api_key is empty for command_code")
 	}
-	if len(res.Models) == 0 {
-		t.Fatalf("expected curated fallback models for command_code")
+
+	// OpenAI Compatible without Base URL must return empty models and an error.
+	models, errMsg := svc.ListModels(ctx, model.TestConnectionRequest{
+		ProviderType: "openai_compatible",
+		BaseURL:      "",
+	})
+	if len(models) != 0 || errMsg == "" {
+		t.Fatalf("expected empty models and error for openai_compatible without base_url, got models=%v err=%q", models, errMsg)
 	}
 }

@@ -25,7 +25,26 @@ export const setupStatusSchema = z.object({
     persona_name: z.string().optional(),
     persona_prompt: z.string().optional(),
     imported_count: z.number(),
+    embedding_ready: z.boolean().optional(),
     summary: z.string().optional(),
+  }),
+})
+
+export const embeddingStatusSchema = z.object({
+  success: z.boolean(),
+  data: z.object({
+    ready: z.boolean(),
+    model_id: z.string(),
+    model_path: z.string(),
+    dimensions: z.number(),
+  }),
+})
+
+export const embedResponseSchema = z.object({
+  success: z.boolean(),
+  data: z.object({
+    embeddings: z.array(z.array(z.number())),
+    dimensions: z.number(),
   }),
 })
 
@@ -66,6 +85,7 @@ export const modelsResponseSchema = z.object({
   success: z.boolean(),
   data: z.object({
     models: z.array(z.string()).nullable().transform((v) => v ?? []),
+    error: z.string().optional(),
   }),
 })
 
@@ -74,6 +94,8 @@ export type ImportedItem = z.infer<typeof importedItemSchema>
 export type SetupStatus = z.infer<typeof setupStatusSchema>['data']
 export type GenerateSummaryResult = z.infer<typeof generateSummaryResponseSchema>['data']
 export type TestConnectionResult = z.infer<typeof testConnectionResponseSchema>['data']
+export type EmbeddingStatus = z.infer<typeof embeddingStatusSchema>['data']
+export type ListModelsResult = z.infer<typeof modelsResponseSchema>['data']
 
 export interface GenerateSummaryPayload {
   provider_type: string
@@ -116,12 +138,37 @@ export const setupService = {
     provider_type: string
     api_key: string
     base_url: string
-  }): Promise<string[]> {
+  }): Promise<ListModelsResult> {
     const res = await parseResponse(
       http.post('setup/models', { json: payload }).json(),
       modelsResponseSchema,
     )
-    return res.data.models
+    return res.data
+  },
+
+  async getEmbeddingStatus(): Promise<EmbeddingStatus> {
+    const res = await parseResponse(http.get('setup/embedding/status').json(), embeddingStatusSchema)
+    return res.data
+  },
+
+  async downloadEmbeddingModel(): Promise<EmbeddingStatus> {
+    const res = await parseResponse(
+      http.post('setup/embedding/download', { timeout: 300000 }).json(),
+      embeddingStatusSchema,
+    )
+    return res.data
+  },
+
+  async testEmbedding(text: string): Promise<{ dimensions: number; sample: number[] }> {
+    const res = await parseResponse(
+      http.post('embed', { json: { texts: [text] } }).json(),
+      embedResponseSchema,
+    )
+    const first = res.data.embeddings[0] ?? []
+    return {
+      dimensions: first.length || res.data.dimensions,
+      sample: first.slice(0, 4),
+    }
   },
 
   async importFiles(files: File[]): Promise<ImportedItem[]> {

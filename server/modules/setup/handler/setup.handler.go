@@ -41,7 +41,7 @@ func (h *Handler) TestConnection(c *fiber.Ctx) error {
 	return response.Success(c, res)
 }
 
-// Models returns available models for the selected provider.
+// Models returns live available models for the selected provider.
 func (h *Handler) Models(c *fiber.Ctx) error {
 	var req model.TestConnectionRequest
 	if err := c.BodyParser(&req); err != nil {
@@ -51,8 +51,25 @@ func (h *Handler) Models(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusUnprocessableEntity, "provider_type is required", "validation_error")
 	}
 
-	models := h.svc.ListModels(c.UserContext(), req)
-	return response.Success(c, fiber.Map{"models": models})
+	models, errMsg := h.svc.ListModels(c.UserContext(), req)
+	return response.Success(c, fiber.Map{
+		"models": models,
+		"error":  errMsg,
+	})
+}
+
+// EmbeddingStatus reports whether the local offline ONNX embedding model is ready.
+func (h *Handler) EmbeddingStatus(c *fiber.Ctx) error {
+	return response.Success(c, h.svc.GetEmbeddingStatus())
+}
+
+// DownloadEmbedding downloads and initializes the offline ONNX embedding model.
+func (h *Handler) DownloadEmbedding(c *fiber.Ctx) error {
+	st, err := h.svc.DownloadEmbeddingModel(c.UserContext())
+	if err != nil {
+		return response.Error(c, fiber.StatusUnprocessableEntity, err.Error(), "embedding_download_failed")
+	}
+	return response.Success(c, st, "Embedding model ready")
 }
 
 // Import parses uploaded .zip or .md files into skills, workflows, and rules.

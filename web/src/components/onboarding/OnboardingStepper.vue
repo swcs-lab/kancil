@@ -7,8 +7,10 @@ import {
   Check,
   CheckCircle2,
   Cpu,
+  Download,
   FileCode2,
   FileUp,
+  HardDrive,
   Layers,
   Loader2,
   Lock,
@@ -25,6 +27,7 @@ import type {
 } from '@/components/pkg/dynamic/types'
 import {
   setupService,
+  type EmbeddingStatus,
   type ImportedItem,
   type SetupStatus,
 } from '@/services/setup.service'
@@ -38,7 +41,6 @@ interface ProviderOption {
   id: string
   label: string
   description: string
-  defaultModels: string[]
   needsBaseUrl: boolean
 }
 
@@ -47,84 +49,72 @@ const PROVIDERS: ProviderOption[] = [
     id: 'openai',
     label: 'OpenAI',
     description: 'GPT-4o, GPT-4.1, and o3 reasoning models',
-    defaultModels: ['gpt-4o-mini', 'gpt-4o', 'gpt-4.1', 'o3-mini'],
     needsBaseUrl: false,
   },
   {
     id: 'anthropic',
     label: 'Anthropic',
     description: 'Claude 3.5 & 3.7 Sonnet and Haiku models',
-    defaultModels: ['claude-3-5-sonnet-latest', 'claude-3-7-sonnet-latest', 'claude-3-5-haiku-latest'],
     needsBaseUrl: false,
   },
   {
     id: 'gemini',
     label: 'Gemini',
     description: 'Google Gemini 2.0 & 2.5 Flash / Pro models',
-    defaultModels: ['gemini-2.0-flash', 'gemini-2.5-pro', 'gemini-2.5-flash'],
     needsBaseUrl: false,
   },
   {
     id: 'deepseek',
     label: 'DeepSeek',
     description: 'DeepSeek Chat & Reasoner models',
-    defaultModels: ['deepseek-chat', 'deepseek-reasoner'],
     needsBaseUrl: false,
   },
   {
     id: 'command_code',
     label: 'Command Code',
     description: 'Unified coding & agent gateway (commandcode.ai)',
-    defaultModels: ['claude-sonnet-4', 'deepseek/deepseek-chat', 'openai/gpt-4o-mini'],
     needsBaseUrl: false,
   },
   {
     id: 'groq',
     label: 'Groq',
     description: 'Ultra-fast LPU inference for Llama & Mixtral',
-    defaultModels: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'mixtral-8x7b-32768'],
     needsBaseUrl: false,
   },
   {
     id: 'mistral',
     label: 'Mistral',
     description: 'Mistral Large, Small & Codestral models',
-    defaultModels: ['mistral-small-latest', 'mistral-large-latest', 'codestral-latest'],
     needsBaseUrl: false,
   },
   {
     id: 'xai',
     label: 'xAI (Grok)',
     description: 'Grok 2 & Grok reasoning models',
-    defaultModels: ['grok-2-latest', 'grok-2-mini'],
     needsBaseUrl: false,
   },
   {
     id: 'openrouter',
     label: 'OpenRouter',
     description: 'Unified router across 100+ hosted models',
-    defaultModels: ['openai/gpt-4o-mini', 'anthropic/claude-3.5-sonnet', 'google/gemini-2.0-flash-001'],
     needsBaseUrl: false,
   },
   {
     id: 'together',
     label: 'Together AI',
     description: 'Open-weights Llama & Qwen inference cloud',
-    defaultModels: ['meta-llama/Llama-3.3-70B-Instruct-Turbo', 'Qwen/Qwen2.5-72B-Instruct-Turbo'],
     needsBaseUrl: false,
   },
   {
     id: 'perplexity',
     label: 'Perplexity',
     description: 'Sonar search-grounded reasoning models',
-    defaultModels: ['sonar', 'sonar-pro', 'sonar-reasoning'],
     needsBaseUrl: false,
   },
   {
     id: 'openai_compatible',
     label: 'OpenAI Compatible',
     description: 'Custom Ollama, vLLM, LM Studio, or proxy endpoint',
-    defaultModels: ['llama3.2', 'gpt-4o-mini', 'qwen2.5'],
     needsBaseUrl: true,
   },
 ]
@@ -150,10 +140,11 @@ const PERSONA_PRESETS = [
 const STEPS = [
   { id: 1, title: 'Welcome' },
   { id: 2, title: 'AI Provider' },
-  { id: 3, title: 'Persona' },
-  { id: 4, title: 'Import Skills & Rules' },
-  { id: 5, title: 'Access Security' },
-  { id: 6, title: 'AI Summary' },
+  { id: 3, title: 'Embedding Model' },
+  { id: 4, title: 'Persona' },
+  { id: 5, title: 'Import Skills & Rules' },
+  { id: 6, title: 'Access Security' },
+  { id: 7, title: 'AI Summary' },
 ]
 
 const cardRef = ref<HTMLDivElement | null>(null)
@@ -174,20 +165,27 @@ const formData = reactive<Record<string, unknown>>({
   confirm_password: '',
 })
 
+// Step 2: Live model loading & prompt-based connection test
+const loadingModels = ref(false)
+const modelError = ref('')
+const testingConnection = ref(false)
+const connectionStatusText = ref('')
+const connectionSuccess = ref(false)
+const modelList = ref<string[]>([])
+
 function updateFormField(key: string, value: unknown) {
   formData[key] = value
-  if (key === 'base_url' || key === 'api_key' || key === 'model_name') {
+  if (key === 'base_url' || key === 'api_key') {
+    modelList.value = []
+    formData.model_name = ''
+    modelError.value = ''
+    connectionSuccess.value = false
+    connectionStatusText.value = ''
+  } else if (key === 'model_name') {
     connectionSuccess.value = false
     connectionStatusText.value = ''
   }
 }
-
-// Step 2: Model loading & prompt-based connection test
-const loadingModels = ref(false)
-const testingConnection = ref(false)
-const connectionStatusText = ref('')
-const connectionSuccess = ref(false)
-const modelList = ref<string[]>([...PROVIDERS[0]!.defaultModels])
 
 const selectedProvider = computed(
   () => PROVIDERS.find((p) => p.id === String(formData.provider_type)) ?? PROVIDERS[0]!,
@@ -195,14 +193,15 @@ const selectedProvider = computed(
 
 const isModelEnabled = computed(() => {
   if (selectedProvider.value.needsBaseUrl) {
-    return true
+    return String(formData.base_url || '').trim().length > 0
   }
   return String(formData.api_key || '').trim().length > 0
 })
 
 function selectProvider(p: ProviderOption) {
   formData.provider_type = p.id
-  modelList.value = [...p.defaultModels]
+  modelList.value = []
+  modelError.value = ''
   formData.model_name = ''
   formData.base_url = ''
   connectionStatusText.value = ''
@@ -212,17 +211,18 @@ function selectProvider(p: ProviderOption) {
 async function handleOpenModelDropdown() {
   if (!isModelEnabled.value || loadingModels.value) return
   loadingModels.value = true
+  modelError.value = ''
   try {
-    const models = await setupService.listModels({
+    const res = await setupService.listModels({
       provider_type: String(formData.provider_type || 'openai'),
       api_key: String(formData.api_key || '').trim(),
       base_url: String(formData.base_url || '').trim(),
     })
-    if (models.length > 0) {
-      modelList.value = models
-    }
-  } catch {
-    // Keep curated default models on failure
+    modelList.value = res.models
+    modelError.value = res.error ?? ''
+  } catch (err) {
+    modelList.value = []
+    modelError.value = err instanceof Error ? err.message : 'Failed to load models'
   } finally {
     loadingModels.value = false
   }
@@ -286,7 +286,9 @@ const providerFields = computed<DynamicFormField[]>(() => [
     selectLoading: loadingModels.value,
     placeholder: isModelEnabled.value
       ? 'Search & select model...'
-      : 'Enter API Key first to select a model...',
+      : selectedProvider.value.needsBaseUrl
+        ? 'Enter Base URL first to load models...'
+        : 'Enter API Key first to load models...',
     selectOptions: modelOptions.value,
     onSelectOpen: handleOpenModelDropdown,
   },
@@ -303,6 +305,58 @@ const providerFields = computed<DynamicFormField[]>(() => [
   },
 ])
 
+const providerFieldErrors = computed<Record<string, string | null>>(() => ({
+  model_name: modelError.value || null,
+}))
+
+// Step 3: Offline Embedding Model (hugot ONNX)
+const embeddingStatus = ref<EmbeddingStatus>({
+  ready: false,
+  model_id: 'sentence-transformers/all-MiniLM-L6-v2',
+  model_path: 'models/all-MiniLM-L6-v2',
+  dimensions: 384,
+})
+const downloadingEmbedding = ref(false)
+const embeddingError = ref('')
+const testingEmbedding = ref(false)
+const embeddingTestResult = ref('')
+
+async function refreshEmbeddingStatus() {
+  try {
+    embeddingStatus.value = await setupService.getEmbeddingStatus()
+  } catch {
+    // keep defaults
+  }
+}
+
+async function handleDownloadEmbedding() {
+  downloadingEmbedding.value = true
+  embeddingError.value = ''
+  embeddingTestResult.value = ''
+  try {
+    embeddingStatus.value = await setupService.downloadEmbeddingModel()
+  } catch (err) {
+    embeddingError.value =
+      err instanceof Error ? err.message : 'Failed to download embedding model'
+  } finally {
+    downloadingEmbedding.value = false
+  }
+}
+
+async function handleTestEmbedding() {
+  testingEmbedding.value = true
+  embeddingError.value = ''
+  try {
+    const res = await setupService.testEmbedding('Kancil offline ONNX embedding check')
+    embeddingTestResult.value = `Verified ${res.dimensions}-dim vector offline: [${res.sample.map((n) => n.toFixed(4)).join(', ')}, ...]`
+  } catch (err) {
+    embeddingError.value = err instanceof Error ? err.message : 'Offline embedding test failed'
+  } finally {
+    testingEmbedding.value = false
+  }
+}
+
+// Step 4: Persona
 const personaFields: DynamicFormField[] = [
   {
     key: 'persona_name',
@@ -321,6 +375,7 @@ const personaFields: DynamicFormField[] = [
   },
 ]
 
+// Step 6: Access Security
 const passwordFields: DynamicFormField[] = [
   {
     key: 'password_enabled',
@@ -362,13 +417,13 @@ const passwordFieldErrors = computed<Record<string, string | null>>(() => {
   return errs
 })
 
-// Step 4: Imports (optional)
+// Step 5: Imports (optional)
 const importedItems = ref<ImportedItem[]>([])
 const importing = ref(false)
 const importError = ref('')
 const fileInputRef = ref<HTMLInputElement | null>(null)
 
-// Step 6: Summary & Completion
+// Step 7: Summary & Completion
 const generatingSummary = ref(false)
 const generatedSummary = ref('')
 const summarySource = ref<'ai' | 'fallback'>('fallback')
@@ -383,7 +438,10 @@ const canProceed = computed(() => {
     }
     return connectionSuccess.value && Boolean(String(formData.model_name || '').trim())
   }
-  if (currentStep.value === 5 && formData.password_enabled) {
+  if (currentStep.value === 3) {
+    return embeddingStatus.value.ready
+  }
+  if (currentStep.value === 6 && formData.password_enabled) {
     const newPwd = String(formData.new_password || '')
     const confirmPwd = String(formData.confirm_password || '')
     return newPwd.length >= 6 && newPwd === confirmPwd
@@ -430,8 +488,7 @@ function applyPreset(preset: { name: string; prompt: string }) {
 async function loadAISummary() {
   generatingSummary.value = true
   summaryWarning.value = ''
-  const chosenModel =
-    String(formData.model_name || '').trim() || selectedProvider.value.defaultModels[0] || ''
+  const chosenModel = String(formData.model_name || '').trim()
   try {
     const res = await setupService.generateSummary({
       provider_type: selectedProvider.value.id,
@@ -456,12 +513,16 @@ async function loadAISummary() {
 }
 
 watch(currentStep, (step) => {
-  if (step === 6) {
+  if (step === 3) {
+    void refreshEmbeddingStatus()
+  }
+  if (step === 7) {
     void loadAISummary()
   }
 })
 
 onMounted(() => {
+  void refreshEmbeddingStatus()
   if (cardRef.value) {
     gsap.fromTo(
       cardRef.value,
@@ -509,7 +570,12 @@ function goToStep(targetStep: number) {
 }
 
 function nextStep() {
-  if (!canProceed.value || currentStep.value >= 6) return
+  if (!canProceed.value || currentStep.value >= STEPS.length) return
+  goToStep(currentStep.value + 1)
+}
+
+function skipStep() {
+  if (currentStep.value >= STEPS.length) return
   goToStep(currentStep.value + 1)
 }
 
@@ -521,8 +587,7 @@ function prevStep() {
 async function finishSetup() {
   completing.value = true
   submitError.value = ''
-  const chosenModel =
-    String(formData.model_name || '').trim() || selectedProvider.value.defaultModels[0] || ''
+  const chosenModel = String(formData.model_name || '').trim()
   try {
     const status = await setupService.completeSetup({
       provider_type: selectedProvider.value.id,
@@ -569,7 +634,7 @@ async function finishSetup() {
 
     <div
       ref="cardRef"
-      class="flex w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm lg:min-h-[560px] lg:flex-row dark:border-slate-800 dark:bg-slate-900"
+      class="flex w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm lg:min-h-[580px] lg:flex-row dark:border-slate-800 dark:bg-slate-900"
     >
       <!-- Left Rail (Desktop Vertical Stepper) -->
       <aside
@@ -645,7 +710,7 @@ async function finishSetup() {
                 Welcome to Kancil
               </h1>
               <p class="mt-1.5 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
-                Configure your personal AI agent workspace, tools, and preferences in under a
+                Configure your personal AI agent workspace, tools, and offline embeddings in under a
                 minute.
               </p>
             </div>
@@ -680,10 +745,10 @@ async function finishSetup() {
                 </div>
                 <div>
                   <p class="text-xs font-extrabold text-slate-900 dark:text-white">
-                    Skills, Workflows & Rules
+                    Offline Embeddings & Custom Rules
                   </p>
                   <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                    Import ZIP archives or Markdown customizations to tailor how your agent works.
+                    Run local text embeddings offline and import ZIP or Markdown customizations.
                   </p>
                 </div>
               </div>
@@ -757,20 +822,111 @@ async function finishSetup() {
               </div>
             </div>
 
-            <!-- col-12 DynamicForm: API Key -> Base URL (OpenAI Compatible only) -> Test Connection -> Model Searchable Dropdown -->
+            <!-- col-12 DynamicForm: Base URL (OpenAI Compatible only) -> API Key -> Model -> Test -->
             <div
               class="rounded-xl border border-slate-200 bg-[#f8fafc] p-4 dark:border-slate-800 dark:bg-slate-950/40"
             >
               <DynamicForm
                 :fields="providerFields"
                 :form-data="formData"
+                :field-errors="providerFieldErrors"
                 :on-change="updateFormField"
               />
             </div>
           </section>
 
-          <!-- STEP 3: Setup Persona (Optional) -->
+          <!-- STEP 3: Download Offline Embedding Model -->
           <section v-else-if="currentStep === 3" class="space-y-4">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <h2 class="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+                  Download Embedding Model
+                </h2>
+                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  Download the local embedding model for completely offline vector search and memory.
+                </p>
+              </div>
+              <span
+                class="rounded-full px-2.5 py-1 text-[11px] font-bold"
+                :class="
+                  embeddingStatus.ready
+                    ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400'
+                    : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+                "
+              >
+                {{ embeddingStatus.ready ? 'Ready' : 'Not Downloaded' }}
+              </span>
+            </div>
+
+            <div
+              class="space-y-4 rounded-xl border border-slate-200 bg-[#f8fafc] p-5 dark:border-slate-800 dark:bg-slate-950/40"
+            >
+              <div class="flex items-start gap-3.5">
+                <div
+                  class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-[#1d63dc] dark:bg-sky-950/60 dark:text-sky-400"
+                >
+                  <HardDrive class="size-5" />
+                </div>
+                <div class="min-w-0 flex-1">
+                  <p class="text-sm font-extrabold text-slate-900 dark:text-white">
+                    {{ embeddingStatus.model_id }}
+                  </p>
+                  <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                    Local offline {{ embeddingStatus.dimensions }}-dimensional sentence embeddings
+                    stored at <span class="font-mono">{{ embeddingStatus.model_path }}</span>.
+                  </p>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  :disabled="downloadingEmbedding || embeddingStatus.ready"
+                  class="inline-flex items-center gap-2 rounded-xl bg-[#1d63dc] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#1552bc] disabled:cursor-not-allowed disabled:opacity-55"
+                  @click="handleDownloadEmbedding"
+                >
+                  <Loader2 v-if="downloadingEmbedding" class="size-3.5 animate-spin" />
+                  <CheckCircle2 v-else-if="embeddingStatus.ready" class="size-3.5" />
+                  <Download v-else class="size-3.5" />
+                  <span>
+                    {{
+                      downloadingEmbedding
+                        ? 'Downloading model...'
+                        : embeddingStatus.ready
+                          ? 'Model Ready Offline'
+                          : 'Download Model'
+                    }}
+                  </span>
+                </button>
+
+                <button
+                  v-if="embeddingStatus.ready"
+                  type="button"
+                  :disabled="testingEmbedding"
+                  class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 transition hover:border-[#1d63dc]/40 hover:bg-sky-50 hover:text-[#1d63dc] disabled:opacity-55 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                  @click="handleTestEmbedding"
+                >
+                  <Loader2 v-if="testingEmbedding" class="size-3.5 animate-spin" />
+                  <Sparkles v-else class="size-3.5 text-[#1d63dc] dark:text-sky-400" />
+                  <span>{{ testingEmbedding ? 'Testing...' : 'Test Offline Embedding' }}</span>
+                </button>
+              </div>
+
+              <p
+                v-if="embeddingTestResult"
+                class="rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2 font-mono text-[11px] text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-400"
+              >
+                {{ embeddingTestResult }}
+              </p>
+
+              <p v-if="embeddingError" class="text-xs font-semibold text-red-600 dark:text-red-400">
+                {{ embeddingError }}
+              </p>
+            </div>
+          </section>
+
+          <!-- STEP 4: Setup Persona (Optional) -->
+          <section v-else-if="currentStep === 4" class="space-y-4">
             <div class="flex items-start justify-between gap-2">
               <div>
                 <h2 class="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
@@ -811,8 +967,8 @@ async function finishSetup() {
             </div>
           </section>
 
-          <!-- STEP 4: Import Skills / Workflows / Rules (Optional) -->
-          <section v-else-if="currentStep === 4" class="space-y-4">
+          <!-- STEP 5: Import Skills / Workflows / Rules (Optional) -->
+          <section v-else-if="currentStep === 5" class="space-y-4">
             <div class="flex items-start justify-between gap-2">
               <div>
                 <h2 class="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
@@ -894,8 +1050,8 @@ async function finishSetup() {
             </div>
           </section>
 
-          <!-- STEP 5: Access Password (via DynamicForm) -->
-          <section v-else-if="currentStep === 5" class="space-y-4">
+          <!-- STEP 6: Access Password (via DynamicForm) -->
+          <section v-else-if="currentStep === 6" class="space-y-4">
             <div>
               <h2 class="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
                 Access Security
@@ -917,7 +1073,7 @@ async function finishSetup() {
             </div>
           </section>
 
-          <!-- STEP 6: Setup Done & AI-Generated Summary -->
+          <!-- STEP 7: Setup Done & AI-Generated Summary -->
           <section v-else class="space-y-4">
             <div class="flex items-center gap-3">
               <div
@@ -984,7 +1140,22 @@ async function finishSetup() {
                   {{ selectedProvider.label }}
                 </p>
                 <p class="mt-0.5 font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                  {{ String(formData.model_name || '') || selectedProvider.defaultModels[0] }}
+                  {{ String(formData.model_name || '') || 'Not selected' }}
+                </p>
+              </div>
+
+              <div
+                class="rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-950/40"
+              >
+                <div class="flex items-center gap-2 text-xs font-bold text-slate-500 dark:text-slate-400">
+                  <HardDrive class="size-3.5 text-[#1d63dc] dark:text-sky-400" />
+                  <span>Offline Embedding</span>
+                </div>
+                <p class="mt-1 text-sm font-extrabold text-slate-900 dark:text-white">
+                  {{ embeddingStatus.ready ? 'Ready Offline' : 'Skipped' }}
+                </p>
+                <p class="mt-0.5 truncate font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                  {{ embeddingStatus.model_id }} ({{ embeddingStatus.dimensions }}-dim)
                 </p>
               </div>
 
@@ -1023,7 +1194,7 @@ async function finishSetup() {
               </div>
 
               <div
-                class="rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-950/40"
+                class="rounded-xl border border-slate-200 bg-white p-3.5 sm:col-span-2 dark:border-slate-800 dark:bg-slate-950/40"
               >
                 <div class="flex items-center gap-2 text-xs font-bold text-slate-500 dark:text-slate-400">
                   <Lock class="size-3.5 text-[#1d63dc] dark:text-sky-400" />
@@ -1069,16 +1240,16 @@ async function finishSetup() {
 
           <div class="flex items-center gap-2">
             <button
-              v-if="currentStep === 3 || currentStep === 4"
+              v-if="currentStep === 3 || currentStep === 4 || currentStep === 5"
               type="button"
               class="rounded-xl px-3.5 py-2 text-xs font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-              @click="nextStep"
+              @click="skipStep"
             >
               Skip
             </button>
 
             <button
-              v-if="currentStep < 6"
+              v-if="currentStep < STEPS.length"
               type="button"
               :disabled="!canProceed || isTransitioning"
               class="inline-flex items-center gap-1.5 rounded-xl bg-[#1d63dc] px-5 py-2 text-xs font-bold text-white transition hover:bg-[#1552bc] disabled:cursor-not-allowed disabled:opacity-45"

@@ -6,6 +6,7 @@
 # Go binaries, Air hot-reload, and databases
 bin/
 storage/
+models/
 tmp/
 temp/
 hot-reload.key

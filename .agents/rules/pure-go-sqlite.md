@@ -1,9 +1,9 @@
 # Rule: Pure-Go SQLite & Storage Discipline
 
-1. **Zero CGO**:
-   - **NEVER** import `github.com/mattn/go-sqlite3` or any CGO-dependent package.
+1. **Pure-Go SQLite (`glebarez/sqlite`)**:
+   - **NEVER** import `github.com/mattn/go-sqlite3` or any CGO SQLite driver.
    - Always use `github.com/glebarez/sqlite` (Pure-Go SQLite driver for GORM).
-   - Every `go build` and CI/release build **MUST** pass with `CGO_ENABLED=0`.
+   - `CGO_ENABLED=1` is used solely for `hugot` ONNX Runtime embeddings; SQLite and all other modules remain Pure Go.
 
 2. **Storage Location**:
    - All persistent SQLite files **MUST** live in `storage/` (default: `storage/kancil.db`, configurable via `KANCIL_DB_PATH`).

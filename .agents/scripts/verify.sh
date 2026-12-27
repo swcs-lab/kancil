@@ -15,10 +15,10 @@ else
 fi
 
 echo "==> [3/4] Running Go tests..."
-CGO_ENABLED=0 go test ./...
+CGO_ENABLED=1 go test ./...
 
-echo "==> [4/4] Building single binary (CGO_ENABLED=0)..."
+echo "==> [4/4] Building binary (CGO_ENABLED=1 for ONNX Runtime; SQLite remains Pure-Go)..."
 mkdir -p bin
-CGO_ENABLED=0 go build -ldflags="-s -w" -o bin/kancil .
+CGO_ENABLED=1 go build -ldflags="-s -w" -o bin/kancil .
 
-echo "✅ All checks passed! Single binary ready at bin/kancil"
+echo "✅ All checks passed! Binary ready at bin/kancil"

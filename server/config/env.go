@@ -9,10 +9,11 @@ import (
 
 // Config holds runtime configuration for Kancil.
 type Config struct {
-	Port      string
-	DBPath    string
-	JWTSecret string
-	HotReload bool
+	Port               string
+	DBPath             string
+	JWTSecret          string
+	HotReload          bool
+	EmbeddingModelPath string
 }
 
 // Load reads environment variables (with optional .env) and applies safe defaults.
@@ -25,10 +26,11 @@ func Load() Config {
 	}
 
 	return Config{
-		Port:      getEnv("PORT", "3000"),
-		DBPath:    getEnv("KANCIL_DB_PATH", "storage/kancil.db"),
-		JWTSecret: getEnv("JWT_SECRET", "kancil-dev-secret-change-me"),
-		HotReload: hotReload,
+		Port:               getEnv("PORT", "3000"),
+		DBPath:             getEnv("KANCIL_DB_PATH", "storage/kancil.db"),
+		JWTSecret:          getEnv("JWT_SECRET", "kancil-dev-secret-change-me"),
+		HotReload:          hotReload,
+		EmbeddingModelPath: getEnv("EMBEDDING_MODEL_PATH", "models/all-MiniLM-L6-v2"),
 	}
 }
 

@@ -14,7 +14,7 @@ lint:
 	@if command -v golangci-lint >/dev/null 2>&1; then golangci-lint run; fi
 
 test:
-	CGO_ENABLED=0 go test ./...
+	CGO_ENABLED=1 go test ./...
 
 verify:
 	./.agents/scripts/verify.sh

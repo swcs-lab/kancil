@@ -9,4 +9,4 @@ mkdir -p ./bin
 
 (cd web && npm run build)
 
-CGO_ENABLED=0 go build -buildvcs=false -o ./bin/kancil-air .
+CGO_ENABLED=1 go build -buildvcs=false -o ./bin/kancil-air .

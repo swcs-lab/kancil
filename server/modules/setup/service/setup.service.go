@@ -17,6 +17,7 @@ import (
 	"gorm.io/gorm"
 
 	"kancil/server/core/agent"
+	"kancil/server/core/embedding"
 	settingsModel "kancil/server/modules/settings/model"
 	settingsService "kancil/server/modules/settings/service"
 	"kancil/server/modules/setup/model"
@@ -36,13 +37,19 @@ const (
 type Service struct {
 	db       *gorm.DB
 	settings *settingsService.Service
+	embedder embedding.Embedder
 }
 
 // New creates a new setup Service.
-func New(db *gorm.DB) *Service {
+func New(db *gorm.DB, embedder ...embedding.Embedder) *Service {
+	var emb embedding.Embedder
+	if len(embedder) > 0 {
+		emb = embedder[0]
+	}
 	return &Service{
 		db:       db,
 		settings: settingsService.New(db),
+		embedder: emb,
 	}
 }
 
@@ -67,6 +74,7 @@ func (s *Service) GetStatus(ctx context.Context) (model.SetupStatusDTO, error) {
 		PersonaName:      settingsMap[settingPersonaName],
 		PersonaPrompt:    settingsMap[settingPersonaPrompt],
 		ImportedCount:    count,
+		EmbeddingReady:   s.embedder != nil && s.embedder.IsReady(),
 		Summary:          settingsMap[settingOnboardingSummary],
 	}
 
@@ -94,13 +102,42 @@ func (s *Service) TestConnection(ctx context.Context, req model.TestConnectionRe
 	})
 }
 
-// ListModels fetches available models for the selected provider (falling back to curated models).
-func (s *Service) ListModels(ctx context.Context, req model.TestConnectionRequest) []string {
+// ListModels fetches live available models for the selected provider.
+func (s *Service) ListModels(ctx context.Context, req model.TestConnectionRequest) ([]string, string) {
 	return agent.ListProviderModels(ctx, agent.ProviderConfig{
 		ProviderType: req.ProviderType,
 		APIKey:       req.APIKey,
 		BaseURL:      req.BaseURL,
 	})
+}
+
+// GetEmbeddingStatus returns the current offline embedding model status.
+func (s *Service) GetEmbeddingStatus() model.EmbeddingStatusDTO {
+	if s.embedder == nil {
+		return model.EmbeddingStatusDTO{
+			Ready:      false,
+			ModelID:    embedding.DefaultModelID,
+			ModelPath:  "models/all-MiniLM-L6-v2",
+			Dimensions: embedding.DefaultDim,
+		}
+	}
+	return model.EmbeddingStatusDTO{
+		Ready:      s.embedder.IsReady(),
+		ModelID:    s.embedder.ModelID(),
+		ModelPath:  s.embedder.ModelPath(),
+		Dimensions: embedding.DefaultDim,
+	}
+}
+
+// DownloadEmbeddingModel downloads and initializes the offline ONNX embedding model.
+func (s *Service) DownloadEmbeddingModel(ctx context.Context) (model.EmbeddingStatusDTO, error) {
+	if s.embedder == nil {
+		return model.EmbeddingStatusDTO{}, errors.New("embedding service is not configured")
+	}
+	if err := s.embedder.DownloadAndInit(ctx); err != nil {
+		return s.GetEmbeddingStatus(), err
+	}
+	return s.GetEmbeddingStatus(), nil
 }
 
 // ImportFiles parses uploaded .md or .zip files into skills, workflows, and rules.
@@ -143,9 +180,6 @@ func (s *Service) ImportFiles(files []*multipart.FileHeader) ([]model.ImportedIt
 // Falls back to a structured local summary if no API key is provided or the live call fails.
 func (s *Service) GenerateSummary(ctx context.Context, req model.GenerateSummaryRequest) model.GenerateSummaryResponse {
 	modelName := strings.TrimSpace(req.ModelName)
-	if modelName == "" {
-		modelName = agent.DefaultModelForProvider(req.ProviderType)
-	}
 
 	fallback := buildFallbackSummary(req, modelName)
 	if strings.TrimSpace(req.APIKey) == "" &&
@@ -216,9 +250,6 @@ func (s *Service) CompleteSetup(ctx context.Context, req model.CompleteSetupRequ
 	}
 
 	modelName := strings.TrimSpace(req.ModelName)
-	if modelName == "" {
-		modelName = agent.DefaultModelForProvider(req.ProviderType)
-	}
 	label := strings.TrimSpace(req.ProviderLabel)
 	if label == "" {
 		label = req.ProviderType

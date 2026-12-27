@@ -11,6 +11,7 @@ import (
 	"syscall"
 
 	"kancil/server/config"
+	"kancil/server/core/embedding"
 	"kancil/server/router"
 	"kancil/server/version"
 )
@@ -34,12 +35,19 @@ func main() {
 		log.Fatalf("failed to initialize database: %v", err)
 	}
 
+	embedder, err := embedding.NewService(cfg.EmbeddingModelPath)
+	if err != nil {
+		log.Printf("Embedding model not loaded yet (%v); available for download in onboarding.", err)
+	} else if embedder.IsReady() {
+		log.Printf("Offline Embedding (ONNX): %s ready", embedder.ModelPath())
+	}
+
 	webFS, err := fs.Sub(embeddedFrontend, "web/dist")
 	if err != nil {
 		log.Fatalf("failed to load embedded frontend: %v", err)
 	}
 
-	app := router.NewApp(db, webFS, Version, cfg.HotReload)
+	app := router.NewApp(db, embedder, webFS, Version, cfg.HotReload)
 
 	fmt.Printf("Kancil v%s (SWCS Foundation)\n", Version)
 	log.Printf("Main SQLite (Pure Go): %s", cfg.DBPath)
@@ -55,6 +63,12 @@ func main() {
 
 	if err := app.Listen(":" + cfg.Port); err != nil {
 		log.Fatalf("server exited: %v", err)
+	}
+
+	if embedder != nil {
+		if err := embedder.Close(); err != nil {
+			log.Printf("warning: failed to close embedding session: %v", err)
+		}
 	}
 
 	db.Exec("PRAGMA wal_checkpoint(TRUNCATE);")

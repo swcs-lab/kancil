@@ -34,6 +34,123 @@ const (
 	ProviderOpenAICompatible ProviderType = "openai_compatible"
 )
 
+// ProviderSpec defines the Models and Chat endpoints for a supported AI provider.
+// Offline embeddings are handled locally by hugot (ONNX), so external embedding URLs are not mapped here.
+type ProviderSpec struct {
+	Type           ProviderType `json:"type"`
+	Label          string       `json:"label"`
+	BaseURL        string       `json:"base_url"`
+	ModelsEndpoint string       `json:"models_endpoint"`
+	ChatEndpoint   string       `json:"chat_endpoint"`
+	AuthStyle      string       `json:"auth_style"` // bearer | x-api-key | query-key
+}
+
+// ProviderCatalog maps every supported provider to its explicit Models and Chat endpoints.
+var ProviderCatalog = map[ProviderType]ProviderSpec{
+	ProviderOpenAI: {
+		Type:           ProviderOpenAI,
+		Label:          "OpenAI",
+		BaseURL:        "https://api.openai.com/v1",
+		ModelsEndpoint: "https://api.openai.com/v1/models",
+		ChatEndpoint:   "https://api.openai.com/v1/chat/completions",
+		AuthStyle:      "bearer",
+	},
+	ProviderAnthropic: {
+		Type:           ProviderAnthropic,
+		Label:          "Anthropic",
+		BaseURL:        "https://api.anthropic.com/v1",
+		ModelsEndpoint: "https://api.anthropic.com/v1/models",
+		ChatEndpoint:   "https://api.anthropic.com/v1/messages",
+		AuthStyle:      "x-api-key",
+	},
+	ProviderGemini: {
+		Type:           ProviderGemini,
+		Label:          "Gemini",
+		BaseURL:        "https://generativelanguage.googleapis.com/v1beta",
+		ModelsEndpoint: "https://generativelanguage.googleapis.com/v1beta/models",
+		ChatEndpoint:   "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+		AuthStyle:      "query-key",
+	},
+	ProviderDeepSeek: {
+		Type:           ProviderDeepSeek,
+		Label:          "DeepSeek",
+		BaseURL:        "https://api.deepseek.com/v1",
+		ModelsEndpoint: "https://api.deepseek.com/v1/models",
+		ChatEndpoint:   "https://api.deepseek.com/v1/chat/completions",
+		AuthStyle:      "bearer",
+	},
+	ProviderCommandCode: {
+		Type:           ProviderCommandCode,
+		Label:          "Command Code",
+		BaseURL:        "https://api.commandcode.ai/provider/v1",
+		ModelsEndpoint: "https://api.commandcode.ai/provider/v1/models",
+		ChatEndpoint:   "https://api.commandcode.ai/provider/v1/chat/completions",
+		AuthStyle:      "bearer",
+	},
+	ProviderGroq: {
+		Type:           ProviderGroq,
+		Label:          "Groq",
+		BaseURL:        "https://api.groq.com/openai/v1",
+		ModelsEndpoint: "https://api.groq.com/openai/v1/models",
+		ChatEndpoint:   "https://api.groq.com/openai/v1/chat/completions",
+		AuthStyle:      "bearer",
+	},
+	ProviderMistral: {
+		Type:           ProviderMistral,
+		Label:          "Mistral",
+		BaseURL:        "https://api.mistral.ai/v1",
+		ModelsEndpoint: "https://api.mistral.ai/v1/models",
+		ChatEndpoint:   "https://api.mistral.ai/v1/chat/completions",
+		AuthStyle:      "bearer",
+	},
+	ProviderXAI: {
+		Type:           ProviderXAI,
+		Label:          "xAI (Grok)",
+		BaseURL:        "https://api.x.ai/v1",
+		ModelsEndpoint: "https://api.x.ai/v1/models",
+		ChatEndpoint:   "https://api.x.ai/v1/chat/completions",
+		AuthStyle:      "bearer",
+	},
+	ProviderOpenRouter: {
+		Type:           ProviderOpenRouter,
+		Label:          "OpenRouter",
+		BaseURL:        "https://openrouter.ai/api/v1",
+		ModelsEndpoint: "https://openrouter.ai/api/v1/models",
+		ChatEndpoint:   "https://openrouter.ai/api/v1/chat/completions",
+		AuthStyle:      "bearer",
+	},
+	ProviderTogether: {
+		Type:           ProviderTogether,
+		Label:          "Together AI",
+		BaseURL:        "https://api.together.xyz/v1",
+		ModelsEndpoint: "https://api.together.xyz/v1/models",
+		ChatEndpoint:   "https://api.together.xyz/v1/chat/completions",
+		AuthStyle:      "bearer",
+	},
+	ProviderPerplexity: {
+		Type:           ProviderPerplexity,
+		Label:          "Perplexity",
+		BaseURL:        "https://api.perplexity.ai",
+		ModelsEndpoint: "", // Perplexity does not expose a public /models endpoint
+		ChatEndpoint:   "https://api.perplexity.ai/chat/completions",
+		AuthStyle:      "bearer",
+	},
+	ProviderOpenAICompatible: {
+		Type:           ProviderOpenAICompatible,
+		Label:          "OpenAI Compatible",
+		BaseURL:        "",
+		ModelsEndpoint: "{base_url}/models",
+		ChatEndpoint:   "{base_url}/chat/completions",
+		AuthStyle:      "bearer",
+	},
+}
+
+// GetProviderSpec returns the registered ProviderSpec for a given provider type.
+func GetProviderSpec(providerType string) (ProviderSpec, bool) {
+	spec, ok := ProviderCatalog[ProviderType(strings.ToLower(strings.TrimSpace(providerType)))]
+	return spec, ok
+}
+
 // ProviderConfig holds credentials and endpoint settings for creating a LangChainGo llms.Model.
 type ProviderConfig struct {
 	ProviderType string
@@ -44,87 +161,27 @@ type ProviderConfig struct {
 
 // ConnectionTestResult reports the outcome of testing a provider with a short prompt.
 type ConnectionTestResult struct {
-	Connected bool     `json:"connected"`
-	Message   string   `json:"message"`
-	Reply     string   `json:"reply,omitempty"`
-	Models    []string `json:"models"`
-}
-
-// DefaultModelForProvider returns a sensible default model ID for each supported provider.
-func DefaultModelForProvider(providerType string) string {
-	models := CuratedModelsForProvider(providerType)
-	if len(models) > 0 {
-		return models[0]
-	}
-	return "gpt-4o-mini"
-}
-
-// CuratedModelsForProvider returns curated default models for each supported provider.
-func CuratedModelsForProvider(providerType string) []string {
-	switch ProviderType(strings.ToLower(strings.TrimSpace(providerType))) {
-	case ProviderOpenAI:
-		return []string{"gpt-4o-mini", "gpt-4o", "gpt-4.1", "o3-mini"}
-	case ProviderAnthropic:
-		return []string{"claude-3-5-sonnet-latest", "claude-3-7-sonnet-latest", "claude-3-5-haiku-latest"}
-	case ProviderGemini:
-		return []string{"gemini-2.0-flash", "gemini-2.5-pro", "gemini-2.5-flash"}
-	case ProviderDeepSeek:
-		return []string{"deepseek-chat", "deepseek-reasoner"}
-	case ProviderCommandCode:
-		return []string{"claude-sonnet-4", "deepseek/deepseek-chat", "openai/gpt-4o-mini"}
-	case ProviderGroq:
-		return []string{"llama-3.3-70b-versatile", "llama-3.1-8b-instant", "mixtral-8x7b-32768"}
-	case ProviderMistral:
-		return []string{"mistral-small-latest", "mistral-large-latest", "codestral-latest"}
-	case ProviderXAI:
-		return []string{"grok-2-latest", "grok-2-mini"}
-	case ProviderOpenRouter:
-		return []string{"openai/gpt-4o-mini", "anthropic/claude-3.5-sonnet", "google/gemini-2.0-flash-001"}
-	case ProviderTogether:
-		return []string{"meta-llama/Llama-3.3-70B-Instruct-Turbo", "Qwen/Qwen2.5-72B-Instruct-Turbo"}
-	case ProviderPerplexity:
-		return []string{"sonar", "sonar-pro", "sonar-reasoning"}
-	case ProviderOpenAICompatible:
-		return []string{"llama3.2", "gpt-4o-mini", "qwen2.5"}
-	default:
-		return []string{"gpt-4o-mini"}
-	}
+	Connected bool   `json:"connected"`
+	Message   string `json:"message"`
+	Reply     string `json:"reply,omitempty"`
 }
 
 // DefaultBaseURLForProvider returns the built-in API base URL for each provider.
 func DefaultBaseURLForProvider(providerType string) string {
-	switch ProviderType(strings.ToLower(strings.TrimSpace(providerType))) {
-	case ProviderOpenAI:
-		return "https://api.openai.com/v1"
-	case ProviderDeepSeek:
-		return "https://api.deepseek.com/v1"
-	case ProviderCommandCode:
-		return "https://api.commandcode.ai/provider/v1"
-	case ProviderGroq:
-		return "https://api.groq.com/openai/v1"
-	case ProviderMistral:
-		return "https://api.mistral.ai/v1"
-	case ProviderXAI:
-		return "https://api.x.ai/v1"
-	case ProviderOpenRouter:
-		return "https://openrouter.ai/api/v1"
-	case ProviderTogether:
-		return "https://api.together.xyz/v1"
-	case ProviderPerplexity:
-		return "https://api.perplexity.ai"
-	default:
-		return ""
+	if spec, ok := GetProviderSpec(providerType); ok {
+		return spec.BaseURL
 	}
+	return ""
 }
 
-// ResolveBaseURL returns the custom BaseURL if provided, or the built-in default URL otherwise.
+// ResolveBaseURL returns the custom BaseURL for OpenAI Compatible, or the built-in default URL otherwise.
 func ResolveBaseURL(providerType, customBaseURL string) string {
-	if trimmed := strings.TrimRight(strings.TrimSpace(customBaseURL), "/"); trimmed != "" {
-		return trimmed
-	}
 	pType := ProviderType(strings.ToLower(strings.TrimSpace(providerType)))
 	if pType == ProviderOpenAICompatible {
-		return ""
+		return strings.TrimRight(strings.TrimSpace(customBaseURL), "/")
+	}
+	if trimmed := strings.TrimRight(strings.TrimSpace(customBaseURL), "/"); trimmed != "" {
+		return trimmed
 	}
 	return DefaultBaseURLForProvider(providerType)
 }
@@ -142,7 +199,7 @@ func NewLLM(ctx context.Context, cfg ProviderConfig) (llms.Model, error) {
 
 	modelName := strings.TrimSpace(cfg.ModelName)
 	if modelName == "" {
-		modelName = DefaultModelForProvider(string(pType))
+		return nil, fmt.Errorf("model_name is required")
 	}
 
 	baseURL := ResolveBaseURL(string(pType), cfg.BaseURL)
@@ -194,14 +251,10 @@ func NewLLM(ctx context.Context, cfg ProviderConfig) (llms.Model, error) {
 
 // TestProviderConnection sends a short prompt to the selected model via LangChainGo and verifies a reply.
 func TestProviderConnection(ctx context.Context, cfg ProviderConfig) ConnectionTestResult {
-	pType := ProviderType(strings.ToLower(strings.TrimSpace(cfg.ProviderType)))
-	curated := CuratedModelsForProvider(string(pType))
-
 	if strings.TrimSpace(cfg.ModelName) == "" {
 		return ConnectionTestResult{
 			Connected: false,
 			Message:   "Please select a model before testing.",
-			Models:    curated,
 		}
 	}
 
@@ -213,7 +266,6 @@ func TestProviderConnection(ctx context.Context, cfg ProviderConfig) ConnectionT
 		return ConnectionTestResult{
 			Connected: false,
 			Message:   err.Error(),
-			Models:    curated,
 		}
 	}
 
@@ -223,7 +275,6 @@ func TestProviderConnection(ctx context.Context, cfg ProviderConfig) ConnectionT
 		return ConnectionTestResult{
 			Connected: false,
 			Message:   fmt.Sprintf("Prompt test failed: %v", err),
-			Models:    curated,
 		}
 	}
 
@@ -232,7 +283,6 @@ func TestProviderConnection(ctx context.Context, cfg ProviderConfig) ConnectionT
 		return ConnectionTestResult{
 			Connected: false,
 			Message:   "Model returned an empty response.",
-			Models:    curated,
 		}
 	}
 	if len(trimmed) > 60 {
@@ -244,140 +294,162 @@ func TestProviderConnection(ctx context.Context, cfg ProviderConfig) ConnectionT
 		Connected: true,
 		Message:   fmt.Sprintf("Connection OK (%d ms) — reply: %q", elapsedMs, trimmed),
 		Reply:     trimmed,
-		Models:    curated,
 	}
 }
 
-// ListProviderModels fetches live models from the provider endpoint and falls back to curated models.
-func ListProviderModels(ctx context.Context, cfg ProviderConfig) []string {
+// ListProviderModels fetches live models from the provider's ModelsEndpoint.
+// Returns an empty slice and explicit error message if credentials/endpoint fail (except Perplexity which has no /models endpoint).
+func ListProviderModels(ctx context.Context, cfg ProviderConfig) ([]string, string) {
 	pType := ProviderType(strings.ToLower(strings.TrimSpace(cfg.ProviderType)))
-	curated := CuratedModelsForProvider(string(pType))
-	apiKey := strings.TrimSpace(cfg.APIKey)
+	spec, ok := GetProviderSpec(string(pType))
+	if !ok {
+		return []string{}, fmt.Sprintf("Unsupported provider: %s", cfg.ProviderType)
+	}
 
-	fetchCtx, cancel := context.WithTimeout(ctx, 6*time.Second)
-	defer cancel()
+	apiKey := strings.TrimSpace(cfg.APIKey)
+	if pType == ProviderPerplexity {
+		if apiKey == "" {
+			return []string{}, "API key is required"
+		}
+		return []string{"sonar", "sonar-pro", "sonar-reasoning", "sonar-reasoning-pro", "sonar-deep-research"}, ""
+	}
+
+	if pType == ProviderOpenAICompatible {
+		baseURL := ResolveBaseURL(string(pType), cfg.BaseURL)
+		if baseURL == "" {
+			return []string{}, "Base URL is required for OpenAI Compatible"
+		}
+		return fetchOpenAICompatibleModels(ctx, baseURL+"/models", apiKey)
+	}
+
+	if apiKey == "" {
+		return []string{}, "API key is required"
+	}
 
 	switch pType {
 	case ProviderGemini:
-		if apiKey == "" {
-			return curated
-		}
-		url := fmt.Sprintf("https://generativelanguage.googleapis.com/v1beta/models?key=%s", apiKey)
+		fetchCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
+		defer cancel()
+
+		url := fmt.Sprintf("%s?key=%s", spec.ModelsEndpoint, apiKey)
 		req, err := http.NewRequestWithContext(fetchCtx, http.MethodGet, url, nil)
 		if err != nil {
-			return curated
+			return []string{}, err.Error()
 		}
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
-			return curated
+			return []string{}, fmt.Sprintf("Failed to reach Gemini: %v", err)
 		}
 		defer func() { _ = resp.Body.Close() }()
 		if resp.StatusCode >= 400 {
-			return curated
+			return []string{}, fmt.Sprintf("Gemini returned HTTP %d — check your API key", resp.StatusCode)
 		}
 		var payload struct {
 			Models []struct {
 				Name string `json:"name"`
 			} `json:"models"`
 		}
-		if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&payload); err == nil && len(payload.Models) > 0 {
-			var list []string
-			for _, m := range payload.Models {
-				name := strings.TrimPrefix(m.Name, "models/")
-				if strings.Contains(name, "gemini") {
-					list = append(list, name)
-				}
-			}
-			if len(list) > 0 {
-				return mergeModels(curated, list)
+		if err := json.NewDecoder(io.LimitReader(resp.Body, 2<<20)).Decode(&payload); err != nil {
+			return []string{}, fmt.Sprintf("Failed to parse Gemini models: %v", err)
+		}
+		var list []string
+		for _, m := range payload.Models {
+			name := strings.TrimPrefix(m.Name, "models/")
+			if name != "" {
+				list = append(list, name)
 			}
 		}
-		return curated
+		sort.Strings(list)
+		return list, ""
 
 	case ProviderAnthropic:
-		if apiKey == "" {
-			return curated
-		}
-		req, err := http.NewRequestWithContext(fetchCtx, http.MethodGet, "https://api.anthropic.com/v1/models", nil)
+		fetchCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
+		defer cancel()
+
+		req, err := http.NewRequestWithContext(fetchCtx, http.MethodGet, spec.ModelsEndpoint, nil)
 		if err != nil {
-			return curated
+			return []string{}, err.Error()
 		}
 		req.Header.Set("x-api-key", apiKey)
 		req.Header.Set("anthropic-version", "2023-06-01")
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
-			return curated
+			return []string{}, fmt.Sprintf("Failed to reach Anthropic: %v", err)
 		}
 		defer func() { _ = resp.Body.Close() }()
 		if resp.StatusCode >= 400 {
-			return curated
+			return []string{}, fmt.Sprintf("Anthropic returned HTTP %d — check your API key", resp.StatusCode)
 		}
-		if list := parseOpenAIModelList(resp.Body); len(list) > 0 {
-			return mergeModels(curated, list)
+		list := parseModelList(resp.Body)
+		if len(list) == 0 {
+			return []string{}, "Anthropic returned 0 models"
 		}
-		return curated
+		return list, ""
 
 	default:
-		baseURL := ResolveBaseURL(string(pType), cfg.BaseURL)
-		if baseURL == "" {
-			return curated
-		}
-		url := strings.TrimRight(baseURL, "/") + "/models"
-		req, err := http.NewRequestWithContext(fetchCtx, http.MethodGet, url, nil)
-		if err != nil {
-			return curated
-		}
-		if apiKey != "" {
-			req.Header.Set("Authorization", "Bearer "+apiKey)
-		}
-		resp, err := http.DefaultClient.Do(req)
-		if err != nil {
-			return curated
-		}
-		defer func() { _ = resp.Body.Close() }()
-		if resp.StatusCode >= 400 {
-			return curated
-		}
-		if list := parseOpenAIModelList(resp.Body); len(list) > 0 {
-			return mergeModels(curated, list)
-		}
-		return curated
+		return fetchOpenAICompatibleModels(ctx, spec.ModelsEndpoint, apiKey)
 	}
 }
 
-func mergeModels(primary, extra []string) []string {
-	seen := make(map[string]struct{}, len(primary)+len(extra))
-	out := make([]string, 0, len(primary)+len(extra))
-	for _, m := range primary {
-		if _, ok := seen[m]; !ok {
-			seen[m] = struct{}{}
-			out = append(out, m)
-		}
+func fetchOpenAICompatibleModels(ctx context.Context, modelsURL, apiKey string) ([]string, string) {
+	fetchCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	defer cancel()
+
+	req, err := http.NewRequestWithContext(fetchCtx, http.MethodGet, modelsURL, nil)
+	if err != nil {
+		return []string{}, err.Error()
 	}
-	for _, m := range extra {
-		if _, ok := seen[m]; !ok {
-			seen[m] = struct{}{}
-			out = append(out, m)
-		}
+	if apiKey != "" {
+		req.Header.Set("Authorization", "Bearer "+apiKey)
 	}
-	return out
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return []string{}, fmt.Sprintf("Failed to reach %s: %v", modelsURL, err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode >= 400 {
+		return []string{}, fmt.Sprintf("Provider returned HTTP %d — check your API key or Base URL", resp.StatusCode)
+	}
+
+	list := parseModelList(resp.Body)
+	if len(list) == 0 {
+		return []string{}, "No models returned by provider"
+	}
+	return list, ""
 }
 
-func parseOpenAIModelList(body io.Reader) []string {
-	var payload struct {
+// parseModelList supports both OpenAI's {"data":[{"id":"..."}]} and Together AI's top-level [{"id":"..."}] formats.
+func parseModelList(body io.Reader) []string {
+	raw, err := io.ReadAll(io.LimitReader(body, 4<<20))
+	if err != nil || len(raw) == 0 {
+		return nil
+	}
+
+	var obj struct {
 		Data []struct {
 			ID string `json:"id"`
 		} `json:"data"`
 	}
-	if err := json.NewDecoder(io.LimitReader(body, 2<<20)).Decode(&payload); err != nil {
-		return nil
+	if err := json.Unmarshal(raw, &obj); err == nil && len(obj.Data) > 0 {
+		return dedupeAndSort(obj.Data)
 	}
-	if len(payload.Data) == 0 {
-		return nil
+
+	var arr []struct {
+		ID string `json:"id"`
 	}
-	seen := make(map[string]struct{}, len(payload.Data))
-	out := make([]string, 0, len(payload.Data))
-	for _, item := range payload.Data {
+	if err := json.Unmarshal(raw, &arr); err == nil && len(arr) > 0 {
+		return dedupeAndSort(arr)
+	}
+
+	return nil
+}
+
+func dedupeAndSort(items []struct {
+	ID string `json:"id"`
+}) []string {
+	seen := make(map[string]struct{}, len(items))
+	out := make([]string, 0, len(items))
+	for _, item := range items {
 		id := strings.TrimSpace(item.ID)
 		if id == "" {
 			continue

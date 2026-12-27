@@ -19,6 +19,7 @@ import (
 	"github.com/gofiber/fiber/v2/middleware/requestid"
 	"gorm.io/gorm"
 
+	"kancil/server/core/embedding"
 	"kancil/server/core/realtime"
 	"kancil/server/core/response"
 	"kancil/server/modules/setup"
@@ -36,8 +37,12 @@ type htmlTemplateData struct {
 	FaviconIco   string
 }
 
+type embedRequest struct {
+	Texts []string `json:"texts"`
+}
+
 // NewApp configures Fiber v2 routes, /ws/hot-reload, /api/v1 endpoints, and embedded Vue SPA serving.
-func NewApp(db *gorm.DB, webFS fs.FS, version string, hotReload bool) *fiber.App {
+func NewApp(db *gorm.DB, embedder embedding.Embedder, webFS fs.FS, version string, hotReload bool) *fiber.App {
 	app := fiber.New(fiber.Config{
 		AppName:               "Kancil",
 		DisableStartupMessage: true,
@@ -75,13 +80,32 @@ func NewApp(db *gorm.DB, webFS fs.FS, version string, hotReload bool) *fiber.App
 		sqlDB, err := db.DB()
 		dbOK := err == nil && sqlDB.Ping() == nil
 		return response.Success(c, fiber.Map{
-			"status":   "ok",
-			"version":  version,
-			"database": dbOK,
+			"status":          "ok",
+			"version":         version,
+			"database":        dbOK,
+			"embedding_ready": embedder != nil && embedder.IsReady(),
 		})
 	})
 
-	setup.Routes(v1, db)
+	v1.Post("/embed", func(c *fiber.Ctx) error {
+		if embedder == nil {
+			return response.Error(c, fiber.StatusServiceUnavailable, "embedding service unavailable", "embedding_unavailable")
+		}
+		var req embedRequest
+		if err := c.BodyParser(&req); err != nil {
+			return response.Error(c, fiber.StatusBadRequest, "invalid request body", "invalid_body")
+		}
+		vectors, err := embedder.Embed(c.UserContext(), req.Texts)
+		if err != nil {
+			return response.Error(c, fiber.StatusUnprocessableEntity, err.Error(), "embed_failed")
+		}
+		return response.Success(c, fiber.Map{
+			"embeddings": vectors,
+			"dimensions": embedding.DefaultDim,
+		})
+	})
+
+	setup.Routes(v1, db, embedder)
 
 	// Never fall back to SPA index.html for unknown API routes.
 	app.Use("/api/*", func(c *fiber.Ctx) error {
