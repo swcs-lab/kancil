@@ -52,10 +52,20 @@ export const unlockResponseSchema = z.object({
   }),
 })
 
+export const testConnectionResponseSchema = z.object({
+  success: z.boolean(),
+  data: z.object({
+    connected: z.boolean(),
+    message: z.string(),
+    models: z.array(z.string()).nullable().transform((v) => v ?? []),
+  }),
+})
+
 export type ProviderSummary = z.infer<typeof providerSummarySchema>
 export type ImportedItem = z.infer<typeof importedItemSchema>
 export type SetupStatus = z.infer<typeof setupStatusSchema>['data']
 export type GenerateSummaryResult = z.infer<typeof generateSummaryResponseSchema>['data']
+export type TestConnectionResult = z.infer<typeof testConnectionResponseSchema>['data']
 
 export interface GenerateSummaryPayload {
   provider_type: string
@@ -78,6 +88,18 @@ export interface CompleteSetupPayload extends GenerateSummaryPayload {
 export const setupService = {
   async getStatus(): Promise<SetupStatus> {
     const res = await parseResponse(http.get('setup/status').json(), setupStatusSchema)
+    return res.data
+  },
+
+  async testConnection(payload: {
+    provider_type: string
+    api_key: string
+    base_url: string
+  }): Promise<TestConnectionResult> {
+    const res = await parseResponse(
+      http.post('setup/test-connection', { json: payload }).json(),
+      testConnectionResponseSchema,
+    )
     return res.data
   },
 

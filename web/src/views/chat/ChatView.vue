@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onMounted, ref, watch } from 'vue'
+import { nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { z } from 'zod'
 import {
   ArrowUp,
@@ -27,8 +27,11 @@ import {
 } from 'lucide-vue-next'
 import AgentTraceBlock from '@/components/chat/AgentTraceBlock.vue'
 import ChatResultListBlock from '@/components/chat/ChatResultListBlock.vue'
+import ThemeToggleButton from '@/components/common/ThemeToggleButton.vue'
 import OnboardingStepper from '@/components/onboarding/OnboardingStepper.vue'
 import SplashScreen from '@/components/onboarding/SplashScreen.vue'
+import DynamicForm from '@/components/pkg/DynamicForm.vue'
+import type { DynamicFormField } from '@/components/pkg/dynamic/types'
 import { http, parseResponse } from '@/services/http'
 import { useChatStore } from '@/stores/chatStore'
 import { useSetupStore } from '@/stores/setupStore'
@@ -46,7 +49,16 @@ const healthSchema = z.object({
 const chatStore = useChatStore()
 const setupStore = useSetupStore()
 const promptInput = ref('')
-const unlockPassword = ref('')
+const unlockFormData = reactive<Record<string, unknown>>({ password: '' })
+const unlockFields: DynamicFormField[] = [
+  {
+    key: 'password',
+    label: 'Password',
+    type: 'password',
+    col: 12,
+    placeholder: 'Enter workspace password...',
+  },
+]
 const unlocking = ref(false)
 const sidebarOpen = ref(true)
 const mobileDrawerOpen = ref(false)
@@ -89,9 +101,10 @@ onMounted(async () => {
 })
 
 async function handleUnlock() {
-  if (!unlockPassword.value) return
+  const pwd = String(unlockFormData.password || '')
+  if (!pwd) return
   unlocking.value = true
-  await setupStore.submitUnlock(unlockPassword.value)
+  await setupStore.submitUnlock(pwd)
   unlocking.value = false
 }
 
@@ -164,7 +177,11 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
 
 <template>
   <!-- 1. Boot Splash Screen -->
-  <SplashScreen v-if="setupStore.showSplash" />
+  <SplashScreen
+    v-if="setupStore.showSplash"
+    :exiting="setupStore.exitingSplash"
+    @exited="setupStore.finishSplashExit()"
+  />
 
   <!-- 2. First-Time Onboarding Stepper -->
   <OnboardingStepper
@@ -175,35 +192,41 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
   <!-- 3. Access Password Gate -->
   <div
     v-else-if="setupStore.needsUnlock"
-    class="flex min-h-screen items-center justify-center bg-[#f4f7fb] px-4 text-slate-900"
+    class="relative flex min-h-screen items-center justify-center bg-[#f4f7fb] px-4 text-slate-900 dark:bg-[#0b0f17] dark:text-slate-100"
   >
+    <div class="fixed top-4 right-4 z-50">
+      <ThemeToggleButton />
+    </div>
     <form
-      class="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+      class="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900"
       @submit.prevent="handleUnlock"
     >
       <div class="mb-4 flex items-center gap-3">
-        <div class="flex size-10 items-center justify-center rounded-xl bg-sky-50 text-[#1d63dc]">
+        <div
+          class="flex size-10 items-center justify-center rounded-xl bg-sky-50 text-[#1d63dc] dark:bg-sky-950/60 dark:text-sky-400"
+        >
           <Lock class="size-5" />
         </div>
         <div>
-          <h2 class="text-base font-extrabold text-slate-900">Kancil is Locked</h2>
-          <p class="text-xs text-slate-500">Enter your workspace password to continue.</p>
+          <h2 class="text-base font-extrabold text-slate-900 dark:text-white">Kancil is Locked</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">
+            Enter your workspace password to continue.
+          </p>
         </div>
       </div>
 
-      <input
-        v-model="unlockPassword"
-        type="password"
-        placeholder="Enter password..."
-        class="w-full rounded-xl border border-slate-200 bg-[#f4f7fb] px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-[#1d63dc] focus:bg-white focus:ring-2 focus:ring-[#1d63dc]/15"
+      <DynamicForm
+        :fields="unlockFields"
+        :form-data="unlockFormData"
+        :on-change="(k, v) => (unlockFormData[k] = v)"
       />
-      <p v-if="setupStore.errorMessage" class="mt-2 text-xs font-semibold text-red-600">
+      <p v-if="setupStore.errorMessage" class="mt-2 text-xs font-semibold text-red-600 dark:text-red-400">
         {{ setupStore.errorMessage }}
       </p>
 
       <button
         type="submit"
-        :disabled="unlocking || !unlockPassword"
+        :disabled="unlocking || !String(unlockFormData.password || '')"
         class="mt-4 w-full rounded-xl bg-[#1d63dc] py-2.5 text-xs font-bold text-white transition hover:bg-[#1552bc] disabled:opacity-50"
       >
         {{ unlocking ? 'Unlocking...' : 'Unlock Kancil' }}
@@ -212,7 +235,10 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
   </div>
 
   <!-- 4. Main Chat Workspace -->
-  <div v-else class="flex h-screen overflow-hidden bg-[#f4f7fb] text-slate-900">
+  <div
+    v-else
+    class="flex h-screen overflow-hidden bg-[#f4f7fb] text-slate-900 dark:bg-[#0b0f17] dark:text-slate-100"
+  >
     <!-- Mobile Drawer Overlay -->
     <div
       v-if="mobileDrawerOpen"
@@ -222,21 +248,21 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
 
     <!-- Left Sidebar -->
     <aside
-      class="fixed inset-y-0 left-0 z-50 flex w-68 flex-col border-r border-slate-200/80 bg-white transition-transform duration-200 lg:static lg:translate-x-0"
+      class="fixed inset-y-0 left-0 z-50 flex w-68 flex-col border-r border-slate-200/80 bg-white transition-transform duration-200 lg:static lg:translate-x-0 dark:border-slate-800 dark:bg-slate-950"
       :class="[
         mobileDrawerOpen ? 'translate-x-0' : '-translate-x-full',
         sidebarOpen ? 'lg:w-68' : 'lg:hidden',
       ]"
     >
-      <div class="flex h-14 items-center justify-between border-b border-slate-100 px-3.5">
+      <div class="flex h-14 items-center justify-between border-b border-slate-100 px-3.5 dark:border-slate-800">
         <button
           type="button"
           class="flex items-center gap-2 text-left"
           @click="handleNewChat"
         >
           <img :src="kancilLogoUrl" alt="Kancil Agent AI" class="size-7" />
-          <span class="text-base font-black tracking-tight text-slate-900">
-            Kancil <span class="text-[#1d63dc]">AI</span>
+          <span class="text-base font-black tracking-tight text-slate-900 dark:text-white">
+            Kancil <span class="text-[#1d63dc] dark:text-sky-400">AI</span>
           </span>
         </button>
 
@@ -388,9 +414,9 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
     </aside>
 
     <!-- Main Chat Area -->
-    <div class="flex min-w-0 flex-1 flex-col bg-white">
+    <div class="flex min-w-0 flex-1 flex-col bg-white dark:bg-[#0b0f17]">
       <!-- Top Bar -->
-      <header class="flex h-14 shrink-0 items-center justify-between border-b border-slate-100 px-4">
+      <header class="flex h-14 shrink-0 items-center justify-between border-b border-slate-100 px-4 dark:border-slate-800">
         <div class="flex items-center gap-2">
           <button
             type="button"
@@ -429,11 +455,12 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
         <div class="flex items-center gap-2">
           <button
             type="button"
-            class="rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-bold text-slate-700 transition hover:border-[#1d63dc]/40 hover:bg-sky-50 hover:text-[#1d63dc]"
+            class="rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-bold text-slate-700 transition hover:border-[#1d63dc]/40 hover:bg-sky-50 hover:text-[#1d63dc] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-sky-500/40 dark:hover:text-sky-400"
             @click="handleNewChat"
           >
             {{ backendVersion }} · New Chat
           </button>
+          <ThemeToggleButton />
         </div>
       </header>
 

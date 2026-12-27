@@ -2,20 +2,6 @@ package model
 
 import "time"
 
-// AppSetting stores key-value configuration and onboarding state.
-type AppSetting struct {
-	ID        uint      `gorm:"primaryKey" json:"id"`
-	Key       string    `gorm:"size:128;uniqueIndex;not null" json:"key"`
-	Value     string    `gorm:"type:text" json:"value"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
-}
-
-// TableName sets the SQLite table name.
-func (AppSetting) TableName() string {
-	return "app_settings"
-}
-
 // AIProvider stores configured LLM providers.
 type AIProvider struct {
 	ID           uint      `gorm:"primaryKey" json:"id"`
@@ -76,6 +62,13 @@ type SetupStatusDTO struct {
 	PersonaPrompt    string              `json:"persona_prompt,omitempty"`
 	ImportedCount    int64               `json:"imported_count"`
 	Summary          string              `json:"summary,omitempty"`
+}
+
+// TestConnectionRequest carries provider credentials for testing connectivity and loading models.
+type TestConnectionRequest struct {
+	ProviderType string `json:"provider_type" validate:"required"`
+	APIKey       string `json:"api_key"`
+	BaseURL      string `json:"base_url"`
 }
 
 // GenerateSummaryRequest holds onboarding selections to summarize with AI.

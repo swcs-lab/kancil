@@ -1,0 +1,48 @@
+export interface DynamicFormFieldOption {
+  label: string
+  value: string | number | boolean
+  disabled?: boolean
+}
+
+export type DynamicFieldType =
+  | 'text'
+  | 'password'
+  | 'url'
+  | 'textarea'
+  | 'select'
+  | 'switch'
+  | 'button'
+
+export interface DynamicFormFieldNormal {
+  key: string
+  label?: string
+  type: DynamicFieldType
+  placeholder?: string
+  col?: number
+  required?: boolean
+  disabled?: boolean
+  rows?: number
+  defaultValue?: unknown
+  booleanDefault?: boolean
+  selectOptions?: DynamicFormFieldOption[]
+  buttonLabel?: string
+  buttonLoading?: boolean
+  buttonStatusText?: string
+  buttonStatusSuccess?: boolean
+  onButtonClick?: (formData: Record<string, unknown>) => void | Promise<void>
+  showOnTrue?: string
+  hideOnTrue?: string
+  showOnValues?: {
+    key: string
+    values: (string | number | boolean)[]
+  }
+  hiddenFn?: (formData: Record<string, unknown>) => boolean
+  onFieldChange?: (
+    value: unknown,
+    formData: Record<string, unknown>,
+    setField: (key: string, val: unknown) => void,
+    selectedOption?: DynamicFormFieldOption,
+  ) => void
+}
+
+export type DynamicFormField = DynamicFormFieldNormal

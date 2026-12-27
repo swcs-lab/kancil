@@ -15,9 +15,10 @@ import (
 	"github.com/tmc/langchaingo/llms"
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 
 	"kancil/server/core/agent"
+	settingsModel "kancil/server/modules/settings/model"
+	settingsService "kancil/server/modules/settings/service"
 	"kancil/server/modules/setup/model"
 )
 
@@ -33,17 +34,21 @@ const (
 
 // Service encapsulates onboarding, import parsing, AI summary generation, and setup persistence.
 type Service struct {
-	db *gorm.DB
+	db       *gorm.DB
+	settings *settingsService.Service
 }
 
 // New creates a new setup Service.
 func New(db *gorm.DB) *Service {
-	return &Service{db: db}
+	return &Service{
+		db:       db,
+		settings: settingsService.New(db),
+	}
 }
 
 // GetStatus returns the current onboarding and access-protection state.
 func (s *Service) GetStatus(ctx context.Context) (model.SetupStatusDTO, error) {
-	settingsMap, err := s.loadSettingsMap(ctx)
+	settingsMap, err := s.settings.GetAll(ctx)
 	if err != nil {
 		return model.SetupStatusDTO{}, err
 	}
@@ -77,6 +82,15 @@ func (s *Service) GetStatus(ctx context.Context) (model.SetupStatusDTO, error) {
 	}
 
 	return dto, nil
+}
+
+// TestConnection tests connectivity to the selected AI provider and fetches available models.
+func (s *Service) TestConnection(ctx context.Context, req model.TestConnectionRequest) agent.ConnectionTestResult {
+	return agent.TestProviderConnection(ctx, agent.ProviderConfig{
+		ProviderType: req.ProviderType,
+		APIKey:       req.APIKey,
+		BaseURL:      req.BaseURL,
+	})
 }
 
 // ImportFiles parses uploaded .md or .zip files into skills, workflows, and rules.
@@ -124,7 +138,9 @@ func (s *Service) GenerateSummary(ctx context.Context, req model.GenerateSummary
 	}
 
 	fallback := buildFallbackSummary(req, modelName)
-	if strings.TrimSpace(req.APIKey) == "" {
+	if strings.TrimSpace(req.APIKey) == "" &&
+		!strings.EqualFold(req.ProviderType, string(agent.ProviderOllama)) &&
+		!strings.EqualFold(req.ProviderType, string(agent.ProviderOpenAICompatible)) {
 		return model.GenerateSummaryResponse{
 			Summary:     fallback,
 			GeneratedBy: "fallback",
@@ -169,7 +185,7 @@ func (s *Service) GenerateSummary(ctx context.Context, req model.GenerateSummary
 	}
 }
 
-// CompleteSetup validates and persists onboarding configuration into SQLite.
+// CompleteSetup validates and persists onboarding configuration into the SQLite settings table and provider/customization tables.
 func (s *Service) CompleteSetup(ctx context.Context, req model.CompleteSetupRequest) (model.SetupStatusDTO, error) {
 	if strings.TrimSpace(req.ProviderType) == "" {
 		return model.SetupStatusDTO{}, errors.New("provider_type is required")
@@ -198,6 +214,7 @@ func (s *Service) CompleteSetup(ctx context.Context, req model.CompleteSetupRequ
 	if label == "" {
 		label = req.ProviderType
 	}
+	resolvedBaseURL := agent.ResolveBaseURL(req.ProviderType, req.BaseURL)
 	summary := strings.TrimSpace(req.Summary)
 	if summary == "" {
 		summary = buildFallbackSummary(model.GenerateSummaryRequest{
@@ -220,7 +237,7 @@ func (s *Service) CompleteSetup(ctx context.Context, req model.CompleteSetupRequ
 			ProviderType: strings.ToLower(strings.TrimSpace(req.ProviderType)),
 			Label:        label,
 			APIKey:       strings.TrimSpace(req.APIKey),
-			BaseURL:      strings.TrimSpace(req.BaseURL),
+			BaseURL:      resolvedBaseURL,
 			ModelName:    modelName,
 			IsActive:     true,
 		}
@@ -260,11 +277,8 @@ func (s *Service) CompleteSetup(ctx context.Context, req model.CompleteSetupRequ
 			settingOnboardingSummary:   summary,
 		}
 		for k, v := range pairs {
-			setting := model.AppSetting{Key: k, Value: v}
-			if err := tx.Clauses(clause.OnConflict{
-				Columns:   []clause.Column{{Name: "key"}},
-				DoUpdates: clause.AssignmentColumns([]string{"value", "updated_at"}),
-			}).Create(&setting).Error; err != nil {
+			setting := settingsModel.Setting{Key: k, Value: v}
+			if err := tx.Save(&setting).Error; err != nil {
 				return err
 			}
 		}
@@ -278,9 +292,9 @@ func (s *Service) CompleteSetup(ctx context.Context, req model.CompleteSetupRequ
 	return s.GetStatus(ctx)
 }
 
-// VerifyPassword checks the user-provided password against the stored bcrypt hash.
+// VerifyPassword checks the user-provided password against the stored bcrypt hash in settings.
 func (s *Service) VerifyPassword(ctx context.Context, password string) (bool, error) {
-	settingsMap, err := s.loadSettingsMap(ctx)
+	settingsMap, err := s.settings.GetAll(ctx)
 	if err != nil {
 		return false, err
 	}
@@ -291,18 +305,6 @@ func (s *Service) VerifyPassword(ctx context.Context, password string) (bool, er
 		return false, nil
 	}
 	return true, nil
-}
-
-func (s *Service) loadSettingsMap(ctx context.Context) (map[string]string, error) {
-	var rows []model.AppSetting
-	if err := s.db.WithContext(ctx).Find(&rows).Error; err != nil {
-		return nil, err
-	}
-	out := make(map[string]string, len(rows))
-	for _, r := range rows {
-		out[r.Key] = r.Value
-	}
-	return out, nil
 }
 
 func parseZipBytes(raw []byte) ([]model.ImportedItemDTO, error) {
@@ -429,7 +431,7 @@ func buildFallbackSummary(req model.GenerateSummaryRequest, modelName string) st
 	}
 
 	return fmt.Sprintf(
-		"Kancil is configured with %s (%s) using the \"%s\" persona, %s, and %s. Everything is stored locally in Pure-Go SQLite and ready for tool orchestration.",
+		"Kancil is configured with %s (%s) using the \"%s\" persona, %s, and %s. Your workspace is ready for tool orchestration.",
 		providerLabel, modelName, persona, importDesc, access,
 	)
 }

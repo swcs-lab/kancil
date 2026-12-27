@@ -6,6 +6,7 @@ export const useSetupStore = defineStore('setup', () => {
   const status = ref<SetupStatus | null>(null)
   const loading = ref(true)
   const showSplash = ref(true)
+  const exitingSplash = ref(false)
   const unlocked = ref(false)
   const errorMessage = ref('')
 
@@ -16,6 +17,7 @@ export const useSetupStore = defineStore('setup', () => {
   async function initBoot() {
     loading.value = true
     showSplash.value = true
+    exitingSplash.value = false
     errorMessage.value = ''
 
     const minSplashDelay = new Promise((resolve) => setTimeout(resolve, 1100))
@@ -25,7 +27,10 @@ export const useSetupStore = defineStore('setup', () => {
       status.value = fetched
       if (!fetched.password_required) {
         unlocked.value = true
-      } else if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('kancil_unlocked') === '1') {
+      } else if (
+        typeof sessionStorage !== 'undefined' &&
+        sessionStorage.getItem('kancil_unlocked') === '1'
+      ) {
         unlocked.value = true
       }
     } catch {
@@ -37,8 +42,13 @@ export const useSetupStore = defineStore('setup', () => {
       }
     } finally {
       loading.value = false
-      showSplash.value = false
+      exitingSplash.value = true
     }
+  }
+
+  function finishSplashExit() {
+    showSplash.value = false
+    exitingSplash.value = false
   }
 
   function markCompleted(nextStatus: SetupStatus) {
@@ -72,12 +82,14 @@ export const useSetupStore = defineStore('setup', () => {
     status,
     loading,
     showSplash,
+    exitingSplash,
     unlocked,
     errorMessage,
     initialized,
     passwordRequired,
     needsUnlock,
     initBoot,
+    finishSplashExit,
     markCompleted,
     submitUnlock,
   }

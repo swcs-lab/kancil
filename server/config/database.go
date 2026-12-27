@@ -12,6 +12,7 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 
+	"kancil/server/modules/settings"
 	"kancil/server/modules/setup"
 )
 
@@ -76,6 +77,9 @@ func NewDatabase(dbPath string) (*gorm.DB, error) {
 		return nil, err
 	}
 
+	if err := settings.Migrate(db); err != nil {
+		return nil, fmt.Errorf("auto-migrate settings: %w", err)
+	}
 	if err := setup.Migrate(db); err != nil {
 		return nil, fmt.Errorf("auto-migrate setup: %w", err)
 	}

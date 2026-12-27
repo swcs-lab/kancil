@@ -184,7 +184,7 @@ function getToolPrefix(kind?: AgentToolKind) {
     <button
       type="button"
       :aria-expanded="expanded"
-      class="inline-flex items-center gap-1.5 rounded-lg py-1 text-left font-semibold text-slate-500 transition hover:text-slate-900"
+      class="inline-flex items-center gap-1.5 rounded-lg py-1 text-left font-semibold text-slate-500 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
       @click="expanded = !expanded"
     >
       <Sparkles
@@ -201,7 +201,7 @@ function getToolPrefix(kind?: AgentToolKind) {
     <!-- Chronological Timeline (all items default collapsed inside) -->
     <div
       v-if="expanded && timelineItems.length"
-      class="mt-1.5 space-y-1.5 border-l border-slate-200/90 pl-3.5"
+      class="mt-1.5 space-y-1.5 border-l border-slate-200/90 pl-3.5 dark:border-slate-800"
     >
       <template v-for="(item, idx) in timelineItems" :key="item.id">
         <!-- 1. Thinking Item -->

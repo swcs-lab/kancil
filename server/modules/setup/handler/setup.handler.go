@@ -27,6 +27,20 @@ func (h *Handler) Status(c *fiber.Ctx) error {
 	return response.Success(c, status)
 }
 
+// TestConnection validates provider credentials/endpoint and returns available models.
+func (h *Handler) TestConnection(c *fiber.Ctx) error {
+	var req model.TestConnectionRequest
+	if err := c.BodyParser(&req); err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "invalid request body", "invalid_body")
+	}
+	if req.ProviderType == "" {
+		return response.Error(c, fiber.StatusUnprocessableEntity, "provider_type is required", "validation_error")
+	}
+
+	res := h.svc.TestConnection(c.UserContext(), req)
+	return response.Success(c, res)
+}
+
 // Import parses uploaded .zip or .md files into skills, workflows, and rules.
 func (h *Handler) Import(c *fiber.Ctx) error {
 	form, err := c.MultipartForm()

@@ -138,3 +138,19 @@ func TestImportZipAndMarkdown(t *testing.T) {
 		t.Fatalf("unexpected second item: %+v", items[1])
 	}
 }
+
+func TestProviderConnectionValidation(t *testing.T) {
+	ctx := context.Background()
+	svc := newTestService(t)
+
+	res := svc.TestConnection(ctx, model.TestConnectionRequest{
+		ProviderType: "command_code",
+		APIKey:       "",
+	})
+	if res.Connected {
+		t.Fatalf("expected connected=false when api_key is empty for command_code")
+	}
+	if len(res.Models) == 0 {
+		t.Fatalf("expected curated fallback models for command_code")
+	}
+}

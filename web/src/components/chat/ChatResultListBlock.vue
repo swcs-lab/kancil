@@ -62,9 +62,9 @@ function getItemIcon(kind: AgentResultItem['kind']) {
       <div
         v-for="idx in 4"
         :key="idx"
-        class="flex gap-3 rounded-2xl border border-slate-200 bg-white p-2.5"
+        class="flex gap-3 rounded-2xl border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900"
       >
-        <div class="h-16 w-22 shrink-0 animate-pulse rounded-xl bg-slate-200" />
+        <div class="h-16 w-22 shrink-0 animate-pulse rounded-xl bg-slate-200 dark:bg-slate-800" />
         <div class="min-w-0 flex-1 space-y-2 py-0.5">
           <div class="h-2.5 w-16 animate-pulse rounded bg-slate-200" />
           <div class="h-3 w-full animate-pulse rounded bg-slate-200" />
@@ -79,10 +79,10 @@ function getItemIcon(kind: AgentResultItem['kind']) {
       <div
         v-for="item in props.items"
         :key="item.id"
-        class="group flex gap-3 rounded-2xl border border-slate-200 bg-white p-2.5 transition hover:border-[#1d63dc]/40 hover:shadow-xs"
+        class="group flex gap-3 rounded-2xl border border-slate-200 bg-white p-2.5 transition hover:border-[#1d63dc]/40 hover:shadow-xs dark:border-slate-800 dark:bg-slate-900 dark:hover:border-sky-500/40"
       >
         <div
-          class="flex h-16 w-22 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-[#1d63dc] transition group-hover:bg-sky-50"
+          class="flex h-16 w-22 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-[#1d63dc] transition group-hover:bg-sky-50 dark:bg-slate-800 dark:text-sky-400 dark:group-hover:bg-sky-950/60"
         >
           <component :is="getItemIcon(item.kind)" class="size-6" />
         </div>

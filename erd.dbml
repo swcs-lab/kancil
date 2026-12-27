@@ -1,11 +1,9 @@
 // Kancil (SWCS Foundation) — Database Schema
 // Keep in sync with GORM models in server/modules/*/model/*.model.go
 
-Table app_settings {
-  id integer [pk, increment]
-  key varchar(128) [unique, not null]
-  value text
-  created_at datetime
+Table settings {
+  key varchar(100) [pk]
+  value text [not null]
   updated_at datetime
 }
 
