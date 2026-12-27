@@ -2,17 +2,19 @@
 import { ref } from 'vue'
 import { Eye, EyeOff } from 'lucide-vue-next'
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     id?: string
     modelValue: string
     placeholder?: string
     disabled?: boolean
+    disableAutofill?: boolean
   }>(),
   {
     id: undefined,
     placeholder: '',
     disabled: false,
+    disableAutofill: false,
   },
 )
 
@@ -21,6 +23,11 @@ const emit = defineEmits<{
 }>()
 
 const visible = ref(false)
+const unlocked = ref(!props.disableAutofill)
+
+function unlockInput() {
+  unlocked.value = true
+}
 </script>
 
 <template>
@@ -31,7 +38,14 @@ const visible = ref(false)
       :value="modelValue"
       :placeholder="placeholder"
       :disabled="disabled"
+      :readonly="disableAutofill && !unlocked"
+      :autocomplete="disableAutofill ? 'new-password' : 'current-password'"
+      data-lpignore="true"
+      data-1p-ignore="true"
+      data-form-type="other"
       class="w-full rounded-lg border border-slate-200 bg-white py-2 pr-9 pl-3 text-xs text-slate-900 outline-none focus:border-[#1d63dc] focus:ring-2 focus:ring-[#1d63dc]/15 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+      @pointerdown="unlockInput"
+      @focus="unlockInput"
       @input="emit('update:modelValue', ($event.target as HTMLInputElement).value)"
     />
     <button

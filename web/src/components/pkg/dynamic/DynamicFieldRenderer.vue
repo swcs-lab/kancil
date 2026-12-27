@@ -123,6 +123,7 @@ async function handleButtonClick() {
         :model-value="stringValue"
         :placeholder="field.placeholder"
         :disabled="disabled || field.disabled"
+        :disable-autofill="field.disableAutofill"
         @update:model-value="(val) => onChange(field.key, val)"
       />
 

@@ -270,6 +270,7 @@ const providerFields = computed<DynamicFormField[]>(() => [
     label: 'API Key',
     type: 'password',
     col: 12,
+    disableAutofill: true,
     required: !selectedProvider.value.needsBaseUrl,
     placeholder: selectedProvider.value.needsBaseUrl
       ? 'Optional for local OpenAI Compatible endpoint'

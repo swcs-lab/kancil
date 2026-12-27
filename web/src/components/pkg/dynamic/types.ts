@@ -22,6 +22,7 @@ export interface DynamicFormFieldNormal {
   required?: boolean
   disabled?: boolean
   rows?: number
+  disableAutofill?: boolean
   defaultValue?: unknown
   booleanDefault?: boolean
   selectOptions?: DynamicFormFieldOption[]
