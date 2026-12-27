@@ -268,10 +268,9 @@ const providerFields = computed<DynamicFormField[]>(() => [
     label: 'Base URL',
     type: 'url',
     col: 12,
-    required: selectedProvider.value.needsBaseUrl,
-    placeholder: selectedProvider.value.needsBaseUrl
-      ? 'http://localhost:11434/v1 (required)'
-      : 'Optional override (uses built-in endpoint)',
+    required: true,
+    placeholder: 'http://localhost:11434/v1',
+    hiddenFn: (fd) => fd.provider_type !== 'openai_compatible',
   },
   {
     key: 'api_key',
