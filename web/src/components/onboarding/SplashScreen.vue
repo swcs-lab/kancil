@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
 import gsap from 'gsap'
+import { useThemeStore } from '@/stores/themeStore'
 import kancilLogoUrl from '@/assets/kancil-logo.svg'
+
+useThemeStore()
 
 const props = withDefaults(
   defineProps<{
