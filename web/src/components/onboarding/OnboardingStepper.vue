@@ -195,7 +195,7 @@ const selectedProvider = computed(
 
 const isModelEnabled = computed(() => {
   if (selectedProvider.value.needsBaseUrl) {
-    return String(formData.base_url || '').trim().length > 0
+    return true
   }
   return String(formData.api_key || '').trim().length > 0
 })
@@ -285,9 +285,7 @@ const providerFields = computed<DynamicFormField[]>(() => [
     selectLoading: loadingModels.value,
     placeholder: isModelEnabled.value
       ? 'Search & select model...'
-      : selectedProvider.value.needsBaseUrl
-        ? 'Enter Base URL first to select a model...'
-        : 'Enter API Key first to select a model...',
+      : 'Enter API Key first to select a model...',
     selectOptions: modelOptions.value,
     onSelectOpen: handleOpenModelDropdown,
   },
