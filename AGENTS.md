@@ -12,7 +12,8 @@ Project guidelines and architecture rules for AI agents and contributors working
   - **Go** (Pure-Go SQLite & HTTP/agent core; `CGO_ENABLED=1` solely for `hugot` ONNX Runtime)
   - **GoFiber v2** (`github.com/gofiber/fiber/v2`, `github.com/gofiber/websocket/v2`) — HTTP API, SSE/WebSocket streaming, static SPA serving
   - **LangChainGo** (`github.com/tmc/langchaingo`) — LLM provider abstraction, agent chains, and tool orchestration
-  - **GORM** (`gorm.io/gorm`) + **Pure-Go SQLite** (`github.com/glebarez/sqlite`) — WAL mode enabled
+  - **GORM** (`gorm.io/gorm`) + **Pure-Go SQLite** (`github.com/glebarez/sqlite`) — relational data (`storage/kancil.db`, WAL mode)
+  - **Pure-Go SQLite Vector** (`github.com/viant/sqlite-vec`) — vector storage & `MATCH` similarity search (`storage/kancil_vec.db`, synced to model `vector_dim`)
   - **Validator** (`github.com/go-playground/validator/v10`), `godotenv`, `bcrypt`, JWT
 - **Frontend (`web/`)**:
   - **Vue 3** (TypeScript, `<script setup>`, Vite)
@@ -38,11 +39,12 @@ Project guidelines and architecture rules for AI agents and contributors working
 - Always ensure `web/dist` is built before running `go build`.
 - All compiled binaries **MUST** be placed in `bin/` (e.g., `bin/kancil`), never in the repository root or `tmp/`.
 
-### 2. Pure-Go SQLite & Storage Discipline
+### 2. Pure-Go SQLite & Vector Storage Discipline
 - **NEVER** introduce CGO dependencies for SQLite (such as `mattn/go-sqlite3`). All non-ONNX components MUST remain Pure Go (`CGO_ENABLED=1` is permitted solely for `hugot` ONNX Runtime).
-- Use `github.com/glebarez/sqlite` with WAL mode (`_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(ON)`).
-- All SQLite `.db` files **MUST** live inside `storage/` (default: `storage/kancil.db`; in Docker: `/app/storage/kancil.db`). Unit tests may use `:memory:`.
-- On graceful shutdown (`SIGINT` / `SIGTERM`), `main.go` **MUST** cancel active agent workers cleanly, shut down Fiber, execute `PRAGMA wal_checkpoint(TRUNCATE);`, and close the SQL connection.
+- **Relational Data**: Use `github.com/glebarez/sqlite` + GORM with WAL mode (`_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(ON)`) in `storage/kancil.db` (`KANCIL_DB_PATH`).
+- **Vector Data**: Use `github.com/viant/sqlite-vec` (`engine.Open`, `vec.Register`, `vec_docs` + `_vec_vec_docs`) in `storage/kancil_vec.db` (`KANCIL_VECTOR_DB_PATH`). Its enforced `VectorDim()` **MUST** match the active embedding model's `vector_dim` from `web/public/embedding-models.json` (persisted in `settings`).
+- All SQLite `.db` files **MUST** live inside `storage/` (in Docker: `/app/storage/`). Unit tests may use `:memory:` or `t.TempDir()`.
+- On graceful shutdown (`SIGINT` / `SIGTERM`), `main.go` **MUST** cancel active agent workers cleanly, shut down Fiber, close `vectorStore`, execute `PRAGMA wal_checkpoint(TRUNCATE);`, and close the SQL connection.
 
 ### 3. Backend Modular Structure (`server/`)
 - **`server/config/`**: Environment config (`godotenv`) and Pure-Go SQLite initialization + auto-migration.
