@@ -606,7 +606,7 @@ func normalizeKind(kind string) string {
 // GeneratePersonaName uses the configured AI provider to generate a persona name, passing persona_prompt as context.
 func (s *Service) GeneratePersonaName(ctx context.Context, req model.PersonaAIRequest) (model.PersonaAIResponse, error) {
 	apiKey := s.resolveAPIKey(ctx, req.ProviderType, req.APIKey)
-	llmCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	llmCtx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
 
 	llm, err := agent.NewLLM(llmCtx, agent.ProviderConfig{
@@ -675,7 +675,7 @@ func (s *Service) ImprovePersonaPrompt(ctx context.Context, req model.PersonaAIR
 	}
 
 	apiKey := s.resolveAPIKey(ctx, req.ProviderType, req.APIKey)
-	llmCtx, cancel := context.WithTimeout(ctx, 60*time.Second)
+	llmCtx, cancel := context.WithTimeout(ctx, 90*time.Second)
 	defer cancel()
 
 	llm, err := agent.NewLLM(llmCtx, agent.ProviderConfig{
