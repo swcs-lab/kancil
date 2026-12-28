@@ -109,8 +109,8 @@
       "subtitle": "Give Kancil a custom name and system instructions, or skip to use the default persona.",
       "field": {
         "name": {
-          "label": "Persona Name",
-          "placeholder": "e.g., Kancil Engineering Assistant"
+          "label": "Agent Name",
+          "placeholder": "e.g., Aria, Kairo, or Kancil"
         },
         "prompt": {
           "label": "System Prompt",
@@ -118,7 +118,7 @@
         }
       },
       "button": {
-        "generate_name": "Generate persona name with AI",
+        "generate_name": "Generate agent name with AI",
         "improve": "Improve"
       },
       "hint": {

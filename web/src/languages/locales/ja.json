@@ -109,8 +109,8 @@
       "subtitle": "Kancil にカスタム名とシステム指示を設定するか、スキップしてデフォルトを使用します。",
       "field": {
         "name": {
-          "label": "ペルソナ名",
-          "placeholder": "例：Kancil エンジニアリングアシスタント"
+          "label": "エージェント名",
+          "placeholder": "例：アリア、カイロ、Kancil"
         },
         "prompt": {
           "label": "システムプロンプト",
@@ -118,7 +118,7 @@
         }
       },
       "button": {
-        "generate_name": "AI でペルソナ名を生成",
+        "generate_name": "AI でエージェント名を生成",
         "improve": "改善"
       },
       "hint": {

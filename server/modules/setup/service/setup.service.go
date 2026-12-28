@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/rand/v2"
 	"mime/multipart"
 	"path/filepath"
 	"strconv"
@@ -621,17 +622,34 @@ func (s *Service) GeneratePersonaName(ctx context.Context, req model.PersonaAIRe
 	langName := resolveSummaryLanguageName(req.Language)
 	draftPrompt := strings.TrimSpace(req.PersonaPrompt)
 	if draftPrompt == "" {
-		draftPrompt = "(empty — generate a creative, versatile AI assistant persona name)"
+		draftPrompt = "(empty — invent a completely fresh, original name)"
+	}
+
+	styles := []string{
+		"a natural human first name (e.g., Aria, Raka, Nadine, Kairo, Sora, Tari, Mika, Julian)",
+		"a distinctive, warm human-like name or nickname (1–2 words)",
+		"a crisp, memorable character or literary name (1–2 words)",
+		"a grounded, evocative nature-inspired or mythological given name (1–2 words)",
+	}
+	chosenStyle := styles[rand.IntN(len(styles))]
+
+	avoidClause := ""
+	if prev := strings.TrimSpace(req.PersonaName); prev != "" {
+		avoidClause = fmt.Sprintf("- Do NOT reuse or closely resemble the current name %q.\n", prev)
 	}
 
 	prompt := fmt.Sprintf(
-		"Generate a single concise, memorable AI assistant persona name (2 to 4 words max) in %s.\n"+
-			"Use the following system prompt as context (if empty, invent a fitting general-purpose assistant name):\n%s\n\n"+
-			"Reply ONLY with the persona name itself, with no quotes, no markdown, and no explanation.",
-		langName, draftPrompt,
+		"Invent ONE original, memorable name for an AI agent (1 to 2 words max) in %s, using %s.\n"+
+			"Use the following system prompt as context for personality/vibe (if empty, pick any fitting name):\n%s\n\n"+
+			"Rules:\n"+
+			"- Prefer natural human names or distinct character names.\n"+
+			"- NEVER use cliché words like \"Cerdas\", \"Pintar\", \"Smart\", \"Genius\", \"AI\", \"Assistant\", \"Asisten\", \"Bot\", or \"Helper\".\n"+
+			"%s"+
+			"- Reply ONLY with the name itself — no quotes, no markdown, no punctuation, no explanation.",
+		langName, chosenStyle, draftPrompt, avoidClause,
 	)
 
-	reply, err := llms.GenerateFromSinglePrompt(llmCtx, llm, prompt)
+	reply, err := llms.GenerateFromSinglePrompt(llmCtx, llm, prompt, llms.WithTemperature(1.0))
 	if err != nil {
 		return model.PersonaAIResponse{}, err
 	}

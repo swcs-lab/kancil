@@ -109,8 +109,8 @@
       "subtitle": "Berikan nama dan instruksi khusus untuk Kancil, atau lewati untuk memakai persona bawaan.",
       "field": {
         "name": {
-          "label": "Nama Persona",
-          "placeholder": "cth., Asisten Rekayasa Kancil"
+          "label": "Nama Agent",
+          "placeholder": "cth., Nara, Raka, atau Kancil"
         },
         "prompt": {
           "label": "Instruksi Sistem",
@@ -118,7 +118,7 @@
         }
       },
       "button": {
-        "generate_name": "Buat nama persona dengan AI",
+        "generate_name": "Buat nama agent dengan AI",
         "improve": "Perbaiki"
       },
       "hint": {

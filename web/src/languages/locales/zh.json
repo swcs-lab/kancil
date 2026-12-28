@@ -109,8 +109,8 @@
       "subtitle": "为 Kancil 设置自定义名称和系统指令，或跳过以使用默认角色。",
       "field": {
         "name": {
-          "label": "角色名称",
-          "placeholder": "例如：Kancil 工程助手"
+          "label": "代理名称",
+          "placeholder": "例如：Aria、Kairo 或 Kancil"
         },
         "prompt": {
           "label": "系统提示词",
@@ -118,7 +118,7 @@
         }
       },
       "button": {
-        "generate_name": "使用 AI 生成角色名称",
+        "generate_name": "使用 AI 生成代理名称",
         "improve": "优化"
       },
       "hint": {
