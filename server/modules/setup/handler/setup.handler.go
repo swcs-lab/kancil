@@ -120,6 +120,20 @@ func (h *Handler) Complete(c *fiber.Ctx) error {
 	return response.Created(c, status, "Setup completed")
 }
 
+// SaveProgress persists partial onboarding step and field values into SQLite settings.
+func (h *Handler) SaveProgress(c *fiber.Ctx) error {
+	var req model.SaveProgressRequest
+	if err := c.BodyParser(&req); err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "invalid request body", "invalid_body")
+	}
+
+	status, err := h.svc.SaveProgress(c.UserContext(), req)
+	if err != nil {
+		return response.Error(c, fiber.StatusUnprocessableEntity, err.Error(), "setup_progress_failed")
+	}
+	return response.Success(c, status)
+}
+
 // Unlock verifies the access password for a password-protected instance.
 func (h *Handler) Unlock(c *fiber.Ctx) error {
 	var req model.UnlockRequest

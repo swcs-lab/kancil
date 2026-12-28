@@ -26,6 +26,7 @@ import (
 
 const (
 	settingOnboardingCompleted = "onboarding_completed"
+	settingOnboardingStep      = "onboarding_step"
 	settingPasswordEnabled     = "password_enabled"
 	settingPasswordHash        = "password_hash"
 	settingPersonaName         = "persona_name"
@@ -81,8 +82,14 @@ func (s *Service) GetStatus(ctx context.Context) (model.SetupStatusDTO, error) {
 		embedModelID = s.embedder.ModelID()
 	}
 
+	step, _ := strconv.Atoi(settingsMap[settingOnboardingStep])
+	if step < 1 {
+		step = 1
+	}
+
 	dto := model.SetupStatusDTO{
 		Initialized:        initialized,
+		OnboardingStep:     step,
 		PasswordRequired:   passwordRequired,
 		PersonaName:        settingsMap[settingPersonaName],
 		PersonaPrompt:      settingsMap[settingPersonaPrompt],
@@ -92,6 +99,22 @@ func (s *Service) GetStatus(ctx context.Context) (model.SetupStatusDTO, error) {
 		ImportedCount:      count,
 		EmbeddingReady:     s.embedder != nil && s.embedder.IsReady(),
 		Summary:            settingsMap[settingOnboardingSummary],
+	}
+
+	if !initialized && count > 0 {
+		var rows []model.AgentCustomization
+		if err := s.db.WithContext(ctx).Order("id asc").Find(&rows).Error; err == nil {
+			items := make([]model.ImportedItemDTO, 0, len(rows))
+			for _, r := range rows {
+				items = append(items, model.ImportedItemDTO{
+					Kind:     r.Kind,
+					Name:     r.Name,
+					Filename: r.Filename,
+					Content:  r.Content,
+				})
+			}
+			dto.ImportedItems = items
+		}
 	}
 
 	var provider model.AIProvider
@@ -110,9 +133,10 @@ func (s *Service) GetStatus(ctx context.Context) (model.SetupStatusDTO, error) {
 
 // TestConnection sends a short prompt to the selected model and verifies a reply.
 func (s *Service) TestConnection(ctx context.Context, req model.TestConnectionRequest) agent.ConnectionTestResult {
+	apiKey := s.resolveAPIKey(ctx, req.ProviderType, req.APIKey)
 	return agent.TestProviderConnection(ctx, agent.ProviderConfig{
 		ProviderType: req.ProviderType,
-		APIKey:       req.APIKey,
+		APIKey:       apiKey,
 		BaseURL:      req.BaseURL,
 		ModelName:    req.ModelName,
 	})
@@ -120,9 +144,10 @@ func (s *Service) TestConnection(ctx context.Context, req model.TestConnectionRe
 
 // ListModels fetches live available models for the selected provider.
 func (s *Service) ListModels(ctx context.Context, req model.TestConnectionRequest) ([]string, string) {
+	apiKey := s.resolveAPIKey(ctx, req.ProviderType, req.APIKey)
 	return agent.ListProviderModels(ctx, agent.ProviderConfig{
 		ProviderType: req.ProviderType,
-		APIKey:       req.APIKey,
+		APIKey:       apiKey,
 		BaseURL:      req.BaseURL,
 	})
 }
@@ -196,6 +221,7 @@ func (s *Service) ImportFiles(files []*multipart.FileHeader) ([]model.ImportedIt
 // Falls back to a structured local summary if no API key is provided or the live call fails.
 func (s *Service) GenerateSummary(ctx context.Context, req model.GenerateSummaryRequest) model.GenerateSummaryResponse {
 	modelName := strings.TrimSpace(req.ModelName)
+	req.APIKey = s.resolveAPIKey(ctx, req.ProviderType, req.APIKey)
 
 	fallback := buildFallbackSummary(req, modelName)
 	if strings.TrimSpace(req.APIKey) == "" &&
@@ -244,25 +270,144 @@ func (s *Service) GenerateSummary(ctx context.Context, req model.GenerateSummary
 	}
 }
 
+// SaveProgress persists partial onboarding step and field values into SQLite settings and draft tables.
+func (s *Service) SaveProgress(ctx context.Context, req model.SaveProgressRequest) (model.SetupStatusDTO, error) {
+	step := req.Step
+	if step < 1 {
+		step = 1
+	}
+
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		pairs := map[string]string{
+			settingOnboardingStep: strconv.Itoa(step),
+		}
+		if strings.TrimSpace(req.Language) != "" {
+			pairs[settingDefaultLanguage] = strings.TrimSpace(req.Language)
+		}
+		if strings.TrimSpace(req.EmbeddingModelID) != "" {
+			pairs[settingEmbeddingModelID] = strings.TrimSpace(req.EmbeddingModelID)
+		}
+		if req.EmbeddingVectorDim > 0 {
+			pairs[settingEmbeddingVectorDim] = strconv.Itoa(req.EmbeddingVectorDim)
+		}
+		if req.Step >= 5 {
+			pairs[settingPersonaName] = strings.TrimSpace(req.PersonaName)
+			pairs[settingPersonaPrompt] = strings.TrimSpace(req.PersonaPrompt)
+		}
+		if req.Step >= 7 {
+			if req.PasswordEnabled && len(req.NewPassword) >= 6 && req.NewPassword == req.ConfirmPassword {
+				hash, hashErr := bcrypt.GenerateFromPassword([]byte(req.NewPassword), bcrypt.DefaultCost)
+				if hashErr != nil {
+					return fmt.Errorf("hash password: %w", hashErr)
+				}
+				pairs[settingPasswordEnabled] = "true"
+				pairs[settingPasswordHash] = string(hash)
+			} else if !req.PasswordEnabled {
+				pairs[settingPasswordEnabled] = "false"
+			}
+		}
+
+		for k, v := range pairs {
+			if saveErr := tx.Save(&settingsModel.Setting{Key: k, Value: v}).Error; saveErr != nil {
+				return saveErr
+			}
+		}
+
+		if strings.TrimSpace(req.ProviderType) != "" && req.Step >= 3 {
+			apiKey := strings.TrimSpace(req.APIKey)
+			if apiKey == "" {
+				var existing model.AIProvider
+				if tx.Where("is_active = ? AND provider_type = ?", true, req.ProviderType).Order("id desc").First(&existing).Error == nil {
+					apiKey = existing.APIKey
+				}
+			}
+			if err := tx.Model(&model.AIProvider{}).Where("is_active = ?", true).Update("is_active", false).Error; err != nil {
+				return err
+			}
+			label := strings.TrimSpace(req.ProviderLabel)
+			if label == "" {
+				label = req.ProviderType
+			}
+			provider := model.AIProvider{
+				ProviderType: req.ProviderType,
+				Label:        label,
+				APIKey:       apiKey,
+				BaseURL:      strings.TrimSpace(req.BaseURL),
+				ModelName:    strings.TrimSpace(req.ModelName),
+				IsActive:     true,
+			}
+			if err := tx.Create(&provider).Error; err != nil {
+				return err
+			}
+		}
+
+		if req.SyncImports {
+			if err := tx.Where("1 = 1").Delete(&model.AgentCustomization{}).Error; err != nil {
+				return err
+			}
+			for _, item := range req.ImportedItems {
+				rec := model.AgentCustomization{
+					Kind:     normalizeKind(item.Kind),
+					Name:     strings.TrimSpace(item.Name),
+					Filename: strings.TrimSpace(item.Filename),
+					Content:  item.Content,
+				}
+				if rec.Name == "" {
+					rec.Name = strings.TrimSuffix(filepath.Base(rec.Filename), filepath.Ext(rec.Filename))
+				}
+				if err := tx.Create(&rec).Error; err != nil {
+					return err
+				}
+			}
+		}
+
+		return nil
+	})
+	if err != nil {
+		return model.SetupStatusDTO{}, err
+	}
+
+	return s.GetStatus(ctx)
+}
+
+func (s *Service) resolveAPIKey(ctx context.Context, providerType, reqAPIKey string) string {
+	if trimmed := strings.TrimSpace(reqAPIKey); trimmed != "" {
+		return trimmed
+	}
+	var existing model.AIProvider
+	if err := s.db.WithContext(ctx).Where("is_active = ? AND provider_type = ?", true, providerType).Order("id desc").First(&existing).Error; err == nil {
+		return existing.APIKey
+	}
+	return ""
+}
+
 // CompleteSetup validates and persists onboarding configuration into the SQLite settings table and provider/customization tables.
 func (s *Service) CompleteSetup(ctx context.Context, req model.CompleteSetupRequest) (model.SetupStatusDTO, error) {
 	if strings.TrimSpace(req.ProviderType) == "" {
 		return model.SetupStatusDTO{}, errors.New("provider_type is required")
 	}
+	req.APIKey = s.resolveAPIKey(ctx, req.ProviderType, req.APIKey)
 
 	var passwordHash string
 	if req.PasswordEnabled {
-		if len(req.NewPassword) < 6 {
-			return model.SetupStatusDTO{}, errors.New("password must be at least 6 characters")
+		if req.NewPassword == "" && req.ConfirmPassword == "" {
+			if existingHash := s.settings.Get(ctx, settingPasswordHash, ""); existingHash != "" {
+				passwordHash = existingHash
+			}
 		}
-		if req.NewPassword != req.ConfirmPassword {
-			return model.SetupStatusDTO{}, errors.New("new password and confirm password do not match")
+		if passwordHash == "" {
+			if len(req.NewPassword) < 6 {
+				return model.SetupStatusDTO{}, errors.New("password must be at least 6 characters")
+			}
+			if req.NewPassword != req.ConfirmPassword {
+				return model.SetupStatusDTO{}, errors.New("new password and confirm password do not match")
+			}
+			hashed, err := bcrypt.GenerateFromPassword([]byte(req.NewPassword), bcrypt.DefaultCost)
+			if err != nil {
+				return model.SetupStatusDTO{}, fmt.Errorf("hash password: %w", err)
+			}
+			passwordHash = string(hashed)
 		}
-		hashed, err := bcrypt.GenerateFromPassword([]byte(req.NewPassword), bcrypt.DefaultCost)
-		if err != nil {
-			return model.SetupStatusDTO{}, fmt.Errorf("hash password: %w", err)
-		}
-		passwordHash = string(hashed)
 	}
 
 	modelName := strings.TrimSpace(req.ModelName)

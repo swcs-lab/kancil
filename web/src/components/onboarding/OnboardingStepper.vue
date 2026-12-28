@@ -36,6 +36,15 @@ import {
 } from '@/services/setup.service'
 import kancilLogoUrl from '@/assets/kancil-logo.svg'
 
+const props = withDefaults(
+  defineProps<{
+    initialStatus?: SetupStatus | null
+  }>(),
+  {
+    initialStatus: null,
+  },
+)
+
 const emit = defineEmits<{
   completed: [status: SetupStatus]
 }>()
@@ -244,11 +253,16 @@ const selectedProvider = computed(
   () => PROVIDERS.find((p) => p.id === String(formData.provider_type)) ?? PROVIDERS[0]!,
 )
 
+const savedProviderHasKey = computed(() => {
+  const saved = props.initialStatus?.active_provider
+  return Boolean(saved && saved.provider_type === String(formData.provider_type) && saved.has_api_key)
+})
+
 const isModelEnabled = computed(() => {
   if (selectedProvider.value.needsBaseUrl) {
     return String(formData.base_url || '').trim().length > 0
   }
-  return String(formData.api_key || '').trim().length > 0
+  return String(formData.api_key || '').trim().length > 0 || savedProviderHasKey.value
 })
 
 function selectProvider(p: ProviderOption) {
@@ -565,6 +579,9 @@ const canProceed = computed(() => {
     )
   }
   if (currentStep.value === 7 && formData.password_enabled) {
+    if (props.initialStatus?.password_required && !formData.new_password && !formData.confirm_password) {
+      return true
+    }
     const newPwd = String(formData.new_password || '')
     const confirmPwd = String(formData.confirm_password || '')
     return newPwd.length >= 6 && newPwd === confirmPwd
@@ -639,6 +656,52 @@ async function loadAISummary() {
   }
 }
 
+function hydrateFromStatus(st: SetupStatus | null | undefined) {
+  if (!st) return
+  if (st.default_language) {
+    const matchedLang = languages.find((l) => l.code === st.default_language)
+    if (matchedLang) {
+      languageStore.setLanguage(matchedLang.code)
+    }
+  }
+  if (st.active_provider) {
+    formData.provider_type = st.active_provider.provider_type
+    formData.base_url = st.active_provider.base_url ?? ''
+    formData.model_name = st.active_provider.model_name ?? ''
+    if (st.active_provider.model_name) {
+      modelList.value = [st.active_provider.model_name]
+    }
+    if ((st.active_provider.has_api_key || st.active_provider.provider_type === 'openai_compatible') && st.active_provider.model_name) {
+      connectionSuccess.value = true
+    }
+  }
+  if (st.embedding_model_id) {
+    formData.embedding_model_id = st.embedding_model_id
+    embeddingStatus.value.model_id = st.embedding_model_id
+  }
+  if (st.embedding_vector_dim && st.embedding_vector_dim > 0) {
+    embeddingStatus.value.dimensions = st.embedding_vector_dim
+  }
+  if (typeof st.embedding_ready === 'boolean') {
+    embeddingStatus.value.ready = st.embedding_ready
+  }
+  if (st.persona_name) {
+    formData.persona_name = st.persona_name
+  }
+  if (st.persona_prompt) {
+    formData.persona_prompt = st.persona_prompt
+  }
+  if (st.imported_items?.length) {
+    importedItems.value = [...st.imported_items]
+  }
+  if (st.password_required) {
+    formData.password_enabled = true
+  }
+  if (st.onboarding_step && st.onboarding_step >= 1 && st.onboarding_step <= STEPS.value.length) {
+    currentStep.value = st.onboarding_step
+  }
+}
+
 watch(currentStep, (step) => {
   if (step === 1) {
     startWelcomeRotation()
@@ -655,9 +718,14 @@ watch(currentStep, (step) => {
 })
 
 onMounted(() => {
-  void refreshEmbeddingStatus()
+  hydrateFromStatus(props.initialStatus)
   if (currentStep.value === 1) {
     startWelcomeRotation()
+  } else if (currentStep.value === 4) {
+    void refreshEmbeddingStatus()
+    void loadEmbeddingCatalog()
+  } else if (currentStep.value === 8) {
+    void loadAISummary()
   }
   if (cardRef.value) {
     gsap.fromTo(
@@ -709,14 +777,44 @@ function goToStep(targetStep: number) {
   })
 }
 
-function nextStep() {
-  if (!canProceed.value || currentStep.value >= STEPS.value.length) return
-  goToStep(currentStep.value + 1)
+async function persistProgress(targetStep: number) {
+  try {
+    await setupService.saveProgress({
+      step: targetStep,
+      language: languageStore.languageCode,
+      provider_type: selectedProvider.value.id,
+      provider_label: selectedProvider.value.label,
+      api_key: String(formData.api_key || '').trim(),
+      base_url: String(formData.base_url || '').trim(),
+      model_name: String(formData.model_name || '').trim(),
+      embedding_model_id: selectedEmbeddingId.value,
+      embedding_vector_dim:
+        selectedEmbeddingModel.value?.metadata.vector_dim ?? embeddingStatus.value.dimensions,
+      persona_name: String(formData.persona_name || '').trim(),
+      persona_prompt: String(formData.persona_prompt || '').trim(),
+      imported_items: importedItems.value,
+      sync_imports: currentStep.value >= 6,
+      password_enabled: Boolean(formData.password_enabled),
+      new_password: String(formData.new_password || ''),
+      confirm_password: String(formData.confirm_password || ''),
+    })
+  } catch {
+    // non-blocking draft save
+  }
 }
 
-function skipStep() {
+async function nextStep() {
+  if (!canProceed.value || currentStep.value >= STEPS.value.length) return
+  const target = currentStep.value + 1
+  await persistProgress(target)
+  goToStep(target)
+}
+
+async function skipStep() {
   if (currentStep.value >= STEPS.value.length) return
-  goToStep(currentStep.value + 1)
+  const target = currentStep.value + 1
+  await persistProgress(target)
+  goToStep(target)
 }
 
 function prevStep() {

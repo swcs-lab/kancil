@@ -21,6 +21,7 @@ func Routes(v1 fiber.Router, db *gorm.DB, embedder embedding.Embedder) {
 	grp.Get("/embedding/status", h.EmbeddingStatus)
 	grp.Post("/embedding/download", h.DownloadEmbedding)
 	grp.Post("/import", h.Import)
+	grp.Post("/progress", h.SaveProgress)
 	grp.Post("/generate-summary", h.GenerateSummary)
 	grp.Post("/complete", h.Complete)
 	grp.Post("/unlock", h.Unlock)

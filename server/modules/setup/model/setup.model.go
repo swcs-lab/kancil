@@ -55,17 +55,19 @@ type ImportedItemDTO struct {
 
 // SetupStatusDTO represents the current onboarding and lock status.
 type SetupStatusDTO struct {
-	Initialized      bool                `json:"initialized"`
-	PasswordRequired bool                `json:"password_required"`
-	ActiveProvider   *ProviderSummaryDTO `json:"active_provider,omitempty"`
-	PersonaName      string              `json:"persona_name,omitempty"`
-	PersonaPrompt    string              `json:"persona_prompt,omitempty"`
+	Initialized        bool                `json:"initialized"`
+	OnboardingStep     int                 `json:"onboarding_step"`
+	PasswordRequired   bool                `json:"password_required"`
+	ActiveProvider     *ProviderSummaryDTO `json:"active_provider,omitempty"`
+	PersonaName        string              `json:"persona_name,omitempty"`
+	PersonaPrompt      string              `json:"persona_prompt,omitempty"`
 	DefaultLanguage    string              `json:"default_language,omitempty"`
 	EmbeddingModelID   string              `json:"embedding_model_id,omitempty"`
 	EmbeddingVectorDim int                 `json:"embedding_vector_dim,omitempty"`
 	ImportedCount      int64               `json:"imported_count"`
-	EmbeddingReady   bool                `json:"embedding_ready"`
-	Summary          string              `json:"summary,omitempty"`
+	ImportedItems      []ImportedItemDTO   `json:"imported_items,omitempty"`
+	EmbeddingReady     bool                `json:"embedding_ready"`
+	Summary            string              `json:"summary,omitempty"`
 }
 
 // EmbeddingStatusDTO describes the local offline ONNX embedding model state.
@@ -122,6 +124,26 @@ type CompleteSetupRequest struct {
 	NewPassword        string            `json:"new_password"`
 	ConfirmPassword    string            `json:"confirm_password"`
 	Summary            string            `json:"summary"`
+}
+
+// SaveProgressRequest persists partial onboarding progress & field values to SQLite settings.
+type SaveProgressRequest struct {
+	Step               int               `json:"step"`
+	Language           string            `json:"language"`
+	ProviderType       string            `json:"provider_type"`
+	ProviderLabel      string            `json:"provider_label"`
+	APIKey             string            `json:"api_key"`
+	BaseURL            string            `json:"base_url"`
+	ModelName          string            `json:"model_name"`
+	EmbeddingModelID   string            `json:"embedding_model_id"`
+	EmbeddingVectorDim int               `json:"embedding_vector_dim"`
+	PersonaName        string            `json:"persona_name"`
+	PersonaPrompt      string            `json:"persona_prompt"`
+	ImportedItems      []ImportedItemDTO `json:"imported_items"`
+	SyncImports        bool              `json:"sync_imports"`
+	PasswordEnabled    bool              `json:"password_enabled"`
+	NewPassword        string            `json:"new_password"`
+	ConfirmPassword    string            `json:"confirm_password"`
 }
 
 // UnlockRequest carries the access password to unlock a protected instance.

@@ -20,6 +20,7 @@ export const setupStatusSchema = z.object({
   success: z.boolean(),
   data: z.object({
     initialized: z.boolean(),
+    onboarding_step: z.number().optional(),
     password_required: z.boolean(),
     active_provider: providerSummarySchema.optional(),
     persona_name: z.string().optional(),
@@ -28,6 +29,7 @@ export const setupStatusSchema = z.object({
     embedding_model_id: z.string().optional(),
     embedding_vector_dim: z.number().optional(),
     imported_count: z.number(),
+    imported_items: z.array(importedItemSchema).optional(),
     embedding_ready: z.boolean().optional(),
     summary: z.string().optional(),
   }),
@@ -172,6 +174,25 @@ export interface CompleteSetupPayload extends GenerateSummaryPayload {
   summary: string
 }
 
+export interface SaveProgressPayload {
+  step: number
+  language?: string
+  provider_type?: string
+  provider_label?: string
+  api_key?: string
+  base_url?: string
+  model_name?: string
+  embedding_model_id?: string
+  embedding_vector_dim?: number
+  persona_name?: string
+  persona_prompt?: string
+  imported_items?: ImportedItem[]
+  sync_imports?: boolean
+  password_enabled?: boolean
+  new_password?: string
+  confirm_password?: string
+}
+
 export const setupService = {
   async getStatus(): Promise<SetupStatus> {
     const res = await parseResponse(http.get('setup/status').json(), setupStatusSchema)
@@ -313,6 +334,14 @@ export const setupService = {
   async completeSetup(payload: CompleteSetupPayload): Promise<SetupStatus> {
     const res = await parseResponse(
       http.post('setup/complete', { json: payload }).json(),
+      setupStatusSchema,
+    )
+    return res.data
+  },
+
+  async saveProgress(payload: SaveProgressPayload): Promise<SetupStatus> {
+    const res = await parseResponse(
+      http.post('setup/progress', { json: payload }).json(),
       setupStatusSchema,
     )
     return res.data

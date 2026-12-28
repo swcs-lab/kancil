@@ -188,6 +188,7 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
   <!-- 2. First-Time Onboarding Stepper -->
   <OnboardingStepper
     v-else-if="!setupStore.initialized"
+    :initial-status="setupStore.status"
     @completed="setupStore.markCompleted"
   />
 
