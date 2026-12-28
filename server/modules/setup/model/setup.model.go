@@ -60,6 +60,7 @@ type SetupStatusDTO struct {
 	ActiveProvider   *ProviderSummaryDTO `json:"active_provider,omitempty"`
 	PersonaName      string              `json:"persona_name,omitempty"`
 	PersonaPrompt    string              `json:"persona_prompt,omitempty"`
+	DefaultLanguage  string              `json:"default_language,omitempty"`
 	ImportedCount    int64               `json:"imported_count"`
 	EmbeddingReady   bool                `json:"embedding_ready"`
 	Summary          string              `json:"summary,omitempty"`
@@ -90,6 +91,7 @@ type GenerateSummaryRequest struct {
 	ModelName       string            `json:"model_name"`
 	PersonaName     string            `json:"persona_name"`
 	PersonaPrompt   string            `json:"persona_prompt"`
+	Language        string            `json:"language"`
 	ImportedItems   []ImportedItemDTO `json:"imported_items"`
 	PasswordEnabled bool              `json:"password_enabled"`
 }
@@ -110,6 +112,7 @@ type CompleteSetupRequest struct {
 	ModelName       string            `json:"model_name"`
 	PersonaName     string            `json:"persona_name"`
 	PersonaPrompt   string            `json:"persona_prompt"`
+	Language        string            `json:"language"`
 	ImportedItems   []ImportedItemDTO `json:"imported_items"`
 	PasswordEnabled bool              `json:"password_enabled"`
 	NewPassword     string            `json:"new_password"`

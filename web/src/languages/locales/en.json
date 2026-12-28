@@ -1,0 +1,157 @@
+{
+  "onboarding": {
+    "brand": {
+      "footer": "Quick Setup · SWCS Foundation"
+    },
+    "step": {
+      "welcome": "Welcome",
+      "language": "Choose Language",
+      "provider": "AI Provider",
+      "embedding": "Embedding Model",
+      "persona": "Persona",
+      "import": "Import Skills & Rules",
+      "security": "Access Security",
+      "summary": "AI Summary"
+    },
+    "welcome": {
+      "description": "Configure your personal AI agent workspace, local offline embeddings, and custom rules in under a minute."
+    },
+    "language": {
+      "title": "Choose Language",
+      "subtitle": "Select the default language for Kancil's interface and AI responses. Arabic enables right-to-left (RTL) layout automatically.",
+      "rtl_badge": "RTL Layout"
+    },
+    "provider": {
+      "title": "Choose AI Provider",
+      "subtitle": "Select the AI provider Kancil will use.",
+      "field": {
+        "base_url": {
+          "label": "Base URL",
+          "placeholder": "http://localhost:11434/v1"
+        },
+        "api_key": {
+          "label": "API Key",
+          "placeholder_optional": "Optional for local OpenAI Compatible endpoint",
+          "placeholder_required": "Enter provider API key..."
+        },
+        "model": {
+          "label": "Model",
+          "placeholder_ready": "Search & select model...",
+          "placeholder_base_url": "Enter Base URL first to load models...",
+          "placeholder_api_key": "Enter API Key first to load models..."
+        }
+      },
+      "button": {
+        "test_connection": "Test Connection"
+      }
+    },
+    "embedding": {
+      "title": "Download Embedding Model",
+      "subtitle": "Download the local embedding model for completely offline vector search and memory.",
+      "status": {
+        "loading": "Loading...",
+        "downloading": "Downloading...",
+        "ready": "Ready",
+        "not_downloaded": "Not Downloaded"
+      },
+      "badge": {
+        "ai_recommended": "AI Recommended",
+        "hardware_match": "Hardware Match"
+      },
+      "field": {
+        "model": {
+          "label": "Local Embedding Model",
+          "placeholder_loading": "Detecting hardware & asking AI for recommendation...",
+          "placeholder_ready": "Search & select local embedding model..."
+        }
+      },
+      "button": {
+        "loading": "Loading models...",
+        "downloading": "Downloading model...",
+        "ready": "Model Ready Offline",
+        "download": "Download Selected Model",
+        "testing": "Testing...",
+        "test": "Test Offline Embedding"
+      },
+      "downloading_hint": "Downloading ONNX model & tokenizer from Hugging Face..."
+    },
+    "persona": {
+      "title": "Setup Persona",
+      "subtitle": "Give Kancil a custom name and system instructions, or skip to use the default persona.",
+      "field": {
+        "name": {
+          "label": "Persona Name",
+          "placeholder": "e.g., Kancil Engineering Assistant"
+        },
+        "prompt": {
+          "label": "System Prompt",
+          "placeholder": "Describe tone, domain focus, or formatting rules..."
+        }
+      }
+    },
+    "import": {
+      "title": "Import Skills, Workflows & Rules",
+      "subtitle": "Optionally upload .md or .zip customization packages to equip Kancil from day one.",
+      "dropzone": {
+        "title": "Drop .zip or .md files here, or click to browse",
+        "subtitle": "Supports skills, workflows, and rules Markdown files",
+        "parsing": "Parsing files..."
+      }
+    },
+    "security": {
+      "title": "Access Security",
+      "subtitle": "Protect Kancil with a local access password if shared or hosted.",
+      "field": {
+        "enable": {
+          "label": "Require Password to Access Kancil?",
+          "placeholder": "Protect your workspace with a local access password"
+        },
+        "new_password": {
+          "label": "New Password",
+          "placeholder": "Minimum 6 characters"
+        },
+        "confirm_password": {
+          "label": "Confirm Password",
+          "placeholder": "Re-enter new password"
+        }
+      },
+      "error": {
+        "min_length": "Password must be at least 6 characters.",
+        "mismatch": "Passwords do not match."
+      }
+    },
+    "summary": {
+      "title": "Ready to Launch",
+      "subtitle": "Review your AI-generated configuration summary before entering Kancil.",
+      "badge": {
+        "ai": "AI Generated",
+        "default": "Summary"
+      },
+      "generating": "Generating configuration summary with AI...",
+      "card": {
+        "provider": "AI Provider",
+        "language": "Language",
+        "persona": "Persona",
+        "persona_default": "Default Kancil",
+        "persona_default_desc": "Standard helpful assistant",
+        "persona_custom_desc": "Custom instructions configured",
+        "imports": "Imported Rules & Skills",
+        "imports_unit": "item(s)",
+        "imports_none": "None imported yet",
+        "security": "Access Security",
+        "security_protected": "Password Protected",
+        "security_open": "Open Access",
+        "security_protected_desc": "Protected with local password",
+        "security_open_desc": "No login required"
+      }
+    },
+    "button": {
+      "back": "Back",
+      "skip": "Skip",
+      "get_started": "Get Started",
+      "continue": "Continue",
+      "saving": "Saving...",
+      "launch": "Launch Kancil"
+    }
+  }
+}

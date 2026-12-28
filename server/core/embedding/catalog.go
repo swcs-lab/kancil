@@ -181,20 +181,38 @@ func buildRecommendationPrompt(specs sysinfo.DeviceSpecs, catalog []CatalogModel
 	if strings.TrimSpace(useCase) == "" {
 		useCase = "general AI agent & RAG"
 	}
-	if strings.TrimSpace(language) == "" {
-		language = "English & Indonesian / multilingual"
-	}
+	langLabel := resolveLanguageLabel(language)
 
 	return fmt.Sprintf(
 		"You are Kancil AI hardware-aware model advisor.\n"+
 			"Host device specs: %s\n"+
-			"User preference: use_case=%q, language=%q\n"+
+			"User preference: use_case=%q, preferred_language=%q\n"+
 			"Candidate embedding models: %s\n\n"+
 			"Pick the single best embedding model ID from the candidate list (preferring single-vector hugot/ONNX-friendly models like intfloat/multilingual-e5-small, sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2, or sentence-transformers/all-MiniLM-L6-v2 when appropriate for CPU/RAM) and one alternative.\n"+
+			"Write the \"reason\" field in %s.\n"+
 			"Respond ONLY with valid JSON matching:\n"+
 			`{"recommended_model_id":"...","alternative_model_id":"...","reason":"1-2 concise sentences explaining why it fits the device specs and use case"}`,
-		string(specsJSON), useCase, language, string(catalogJSON),
+		string(specsJSON), useCase, langLabel, string(catalogJSON), langLabel,
 	)
+}
+
+func resolveLanguageLabel(code string) string {
+	switch strings.ToLower(strings.TrimSpace(code)) {
+	case "id":
+		return "Indonesian"
+	case "zh":
+		return "Chinese (Simplified)"
+	case "ja":
+		return "Japanese"
+	case "ar":
+		return "Arabic"
+	case "ru":
+		return "Russian"
+	case "en", "":
+		return "English"
+	default:
+		return code
+	}
 }
 
 func parseRecommendationJSON(raw string, catalog []CatalogModel) (AIRecommendation, bool) {

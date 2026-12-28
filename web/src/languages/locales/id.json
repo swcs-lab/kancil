@@ -1,0 +1,157 @@
+{
+  "onboarding": {
+    "brand": {
+      "footer": "Pengaturan Cepat · SWCS Foundation"
+    },
+    "step": {
+      "welcome": "Selamat Datang",
+      "language": "Pilih Bahasa",
+      "provider": "Penyedia AI",
+      "embedding": "Model Embedding",
+      "persona": "Persona",
+      "import": "Impor Keterampilan & Aturan",
+      "security": "Keamanan Akses",
+      "summary": "Ringkasan AI"
+    },
+    "welcome": {
+      "description": "Atur ruang kerja agen AI pribadi, model embedding luring, dan aturan khusus Anda dalam hitungan detik."
+    },
+    "language": {
+      "title": "Pilih Bahasa",
+      "subtitle": "Pilih bahasa bawaan untuk antarmuka Kancil dan respons AI. Bahasa Arab mengaktifkan tata letak kanan-ke-kiri (RTL) secara otomatis.",
+      "rtl_badge": "Tata Letak RTL"
+    },
+    "provider": {
+      "title": "Pilih Penyedia AI",
+      "subtitle": "Pilih penyedia AI yang akan digunakan Kancil.",
+      "field": {
+        "base_url": {
+          "label": "URL Dasar",
+          "placeholder": "http://localhost:11434/v1"
+        },
+        "api_key": {
+          "label": "Kunci API",
+          "placeholder_optional": "Opsional untuk layanan lokal kompatibel OpenAI",
+          "placeholder_required": "Masukkan kunci API penyedia..."
+        },
+        "model": {
+          "label": "Model",
+          "placeholder_ready": "Cari & pilih model...",
+          "placeholder_base_url": "Masukkan URL Dasar terlebih dahulu...",
+          "placeholder_api_key": "Masukkan Kunci API terlebih dahulu..."
+        }
+      },
+      "button": {
+        "test_connection": "Uji Koneksi"
+      }
+    },
+    "embedding": {
+      "title": "Unduh Model Embedding",
+      "subtitle": "Unduh model embedding lokal untuk pencarian vektor dan memori sepenuhnya secara luring.",
+      "status": {
+        "loading": "Memuat...",
+        "downloading": "Mengunduh...",
+        "ready": "Siap",
+        "not_downloaded": "Belum Diunduh"
+      },
+      "badge": {
+        "ai_recommended": "Rekomendasi AI",
+        "hardware_match": "Sesuai Perangkat"
+      },
+      "field": {
+        "model": {
+          "label": "Model Embedding Lokal",
+          "placeholder_loading": "Mendeteksi perangkat keras & meminta rekomendasi AI...",
+          "placeholder_ready": "Cari & pilih model embedding lokal..."
+        }
+      },
+      "button": {
+        "loading": "Memuat daftar model...",
+        "downloading": "Mengunduh model...",
+        "ready": "Model Siap Luring",
+        "download": "Unduh Model Terpilih",
+        "testing": "Menguji...",
+        "test": "Uji Embedding Luring"
+      },
+      "downloading_hint": "Mengunduh model ONNX & tokenizer dari Hugging Face..."
+    },
+    "persona": {
+      "title": "Atur Persona",
+      "subtitle": "Berikan nama dan instruksi khusus untuk Kancil, atau lewati untuk memakai persona bawaan.",
+      "field": {
+        "name": {
+          "label": "Nama Persona",
+          "placeholder": "cth., Asisten Rekayasa Kancil"
+        },
+        "prompt": {
+          "label": "Instruksi Sistem",
+          "placeholder": "Jelaskan gaya bahasa, fokus bidang, atau aturan format..."
+        }
+      }
+    },
+    "import": {
+      "title": "Impor Keterampilan, Alur Kerja & Aturan",
+      "subtitle": "Unggah paket kustomisasi .md atau .zip (opsional) untuk membekali Kancil sejak awal.",
+      "dropzone": {
+        "title": "Letakkan berkas .zip atau .md di sini, atau klik untuk memilih",
+        "subtitle": "Mendukung berkas Markdown keterampilan, alur kerja, dan aturan",
+        "parsing": "Memproses berkas..."
+      }
+    },
+    "security": {
+      "title": "Keamanan Akses",
+      "subtitle": "Lindungi Kancil dengan kata sandi akses lokal jika digunakan bersama atau dihosting.",
+      "field": {
+        "enable": {
+          "label": "Wajibkan Kata Sandi untuk Mengakses Kancil?",
+          "placeholder": "Lindungi ruang kerja Anda dengan kata sandi lokal"
+        },
+        "new_password": {
+          "label": "Kata Sandi Baru",
+          "placeholder": "Minimal 6 karakter"
+        },
+        "confirm_password": {
+          "label": "Konfirmasi Kata Sandi",
+          "placeholder": "Masukkan ulang kata sandi baru"
+        }
+      },
+      "error": {
+        "min_length": "Kata sandi minimal 6 karakter.",
+        "mismatch": "Kata sandi tidak cocok."
+      }
+    },
+    "summary": {
+      "title": "Siap Diluncurkan",
+      "subtitle": "Tinjau ringkasan konfigurasi yang dibuat AI sebelum masuk ke Kancil.",
+      "badge": {
+        "ai": "Dibuat oleh AI",
+        "default": "Ringkasan"
+      },
+      "generating": "Menyusun ringkasan konfigurasi dengan AI...",
+      "card": {
+        "provider": "Penyedia AI",
+        "language": "Bahasa",
+        "persona": "Persona",
+        "persona_default": "Kancil Bawaan",
+        "persona_default_desc": "Asisten standar yang membantu",
+        "persona_custom_desc": "Instruksi khusus dikonfigurasi",
+        "imports": "Aturan & Keterampilan Diimpor",
+        "imports_unit": "berkas",
+        "imports_none": "Belum ada yang diimpor",
+        "security": "Keamanan Akses",
+        "security_protected": "Dilindungi Kata Sandi",
+        "security_open": "Akses Terbuka",
+        "security_protected_desc": "Dilindungi dengan kata sandi lokal",
+        "security_open_desc": "Tidak perlu masuk"
+      }
+    },
+    "button": {
+      "back": "Kembali",
+      "skip": "Lewati",
+      "get_started": "Mulai Sekarang",
+      "continue": "Lanjutkan",
+      "saving": "Menyimpan...",
+      "launch": "Buka Kancil"
+    }
+  }
+}

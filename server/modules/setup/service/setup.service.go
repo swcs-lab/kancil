@@ -29,6 +29,7 @@ const (
 	settingPasswordHash        = "password_hash"
 	settingPersonaName         = "persona_name"
 	settingPersonaPrompt       = "persona_prompt"
+	settingDefaultLanguage     = "default_language"
 	settingOnboardingSummary   = "onboarding_summary"
 	maxImportFileBytes         = 2 << 20 // 2 MiB per file
 )
@@ -73,6 +74,7 @@ func (s *Service) GetStatus(ctx context.Context) (model.SetupStatusDTO, error) {
 		PasswordRequired: passwordRequired,
 		PersonaName:      settingsMap[settingPersonaName],
 		PersonaPrompt:    settingsMap[settingPersonaPrompt],
+		DefaultLanguage:  settingsMap[settingDefaultLanguage],
 		ImportedCount:    count,
 		EmbeddingReady:   s.embedder != nil && s.embedder.IsReady(),
 		Summary:          settingsMap[settingOnboardingSummary],
@@ -308,12 +310,18 @@ func (s *Service) CompleteSetup(ctx context.Context, req model.CompleteSetupRequ
 			pwdFlag = "true"
 		}
 
+		langCode := strings.TrimSpace(req.Language)
+		if langCode == "" {
+			langCode = "en"
+		}
+
 		pairs := map[string]string{
 			settingOnboardingCompleted: "true",
 			settingPasswordEnabled:     pwdFlag,
 			settingPasswordHash:        passwordHash,
 			settingPersonaName:         strings.TrimSpace(req.PersonaName),
 			settingPersonaPrompt:       strings.TrimSpace(req.PersonaPrompt),
+			settingDefaultLanguage:     langCode,
 			settingOnboardingSummary:   summary,
 		}
 		for k, v := range pairs {
@@ -441,15 +449,35 @@ func buildSummaryPrompt(req model.GenerateSummaryRequest, modelName string) stri
 		importsLine = strings.Join(importNames, ", ")
 	}
 
+	langName := resolveSummaryLanguageName(req.Language)
+
 	return fmt.Sprintf(
-		"You are Kancil AI. Write a concise, friendly 2-3 sentence onboarding completion summary confirming the user's configuration:\n"+
+		"You are Kancil AI. Write a concise, friendly 2-3 sentence onboarding completion summary in %s confirming the user's configuration:\n"+
+			"- Default Language: %s\n"+
 			"- AI Provider: %s (model: %s)\n"+
 			"- Persona: %s\n"+
 			"- Imported Skills/Workflows/Rules: %s\n"+
 			"- Access Security: %s\n"+
-			"Keep it clear, accurate, and ready to launch.",
-		providerLabel, modelName, persona, importsLine, access,
+			"Keep it clear, accurate, and ready to launch. Respond ONLY in %s.",
+		langName, langName, providerLabel, modelName, persona, importsLine, access, langName,
 	)
+}
+
+func resolveSummaryLanguageName(code string) string {
+	switch strings.ToLower(strings.TrimSpace(code)) {
+	case "id":
+		return "Indonesian"
+	case "zh":
+		return "Chinese (Simplified)"
+	case "ja":
+		return "Japanese"
+	case "ar":
+		return "Arabic"
+	case "ru":
+		return "Russian"
+	default:
+		return "English"
+	}
 }
 
 func buildFallbackSummary(req model.GenerateSummaryRequest, modelName string) string {

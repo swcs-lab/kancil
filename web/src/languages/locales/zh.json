@@ -1,0 +1,157 @@
+{
+  "onboarding": {
+    "brand": {
+      "footer": "快速设置 · SWCS Foundation"
+    },
+    "step": {
+      "welcome": "欢迎",
+      "language": "选择语言",
+      "provider": "AI 提供商",
+      "embedding": "嵌入模型",
+      "persona": "角色设定",
+      "import": "导入技能与规则",
+      "security": "访问安全",
+      "summary": "AI 摘要"
+    },
+    "welcome": {
+      "description": "在一分钟内配置您的个人 AI 智能体工作区、本地离线嵌入模型和自定义规则。"
+    },
+    "language": {
+      "title": "选择语言",
+      "subtitle": "选择 Kancil 界面和 AI 回复的默认语言。选择阿拉伯语将自动启用从右到左 (RTL) 布局。",
+      "rtl_badge": "RTL 布局"
+    },
+    "provider": {
+      "title": "选择 AI 提供商",
+      "subtitle": "选择 Kancil 将使用的 AI 提供商。",
+      "field": {
+        "base_url": {
+          "label": "基础 URL",
+          "placeholder": "http://localhost:11434/v1"
+        },
+        "api_key": {
+          "label": "API 密钥",
+          "placeholder_optional": "本地 OpenAI 兼容端点可选",
+          "placeholder_required": "输入提供商 API 密钥..."
+        },
+        "model": {
+          "label": "模型",
+          "placeholder_ready": "搜索并选择模型...",
+          "placeholder_base_url": "请先输入基础 URL 以加载模型...",
+          "placeholder_api_key": "请先输入 API 密钥以加载模型..."
+        }
+      },
+      "button": {
+        "test_connection": "测试连接"
+      }
+    },
+    "embedding": {
+      "title": "下载嵌入模型",
+      "subtitle": "下载本地嵌入模型，实现完全离线的向量搜索与记忆。",
+      "status": {
+        "loading": "加载中...",
+        "downloading": "下载中...",
+        "ready": "已就绪",
+        "not_downloaded": "未下载"
+      },
+      "badge": {
+        "ai_recommended": "AI 推荐",
+        "hardware_match": "硬件匹配"
+      },
+      "field": {
+        "model": {
+          "label": "本地嵌入模型",
+          "placeholder_loading": "正在检测硬件并请求 AI 推荐...",
+          "placeholder_ready": "搜索并选择本地嵌入模型..."
+        }
+      },
+      "button": {
+        "loading": "正在加载模型...",
+        "downloading": "正在下载模型...",
+        "ready": "模型已离线就绪",
+        "download": "下载所选模型",
+        "testing": "测试中...",
+        "test": "测试离线嵌入"
+      },
+      "downloading_hint": "正在从 Hugging Face 下载 ONNX 模型与分词器..."
+    },
+    "persona": {
+      "title": "设置角色",
+      "subtitle": "为 Kancil 设置自定义名称和系统指令，或跳过以使用默认角色。",
+      "field": {
+        "name": {
+          "label": "角色名称",
+          "placeholder": "例如：Kancil 工程助手"
+        },
+        "prompt": {
+          "label": "系统提示词",
+          "placeholder": "描述语气、专业领域或格式规则..."
+        }
+      }
+    },
+    "import": {
+      "title": "导入技能、工作流与规则",
+      "subtitle": "可选上传 .md 或 .zip 自定义包，让 Kancil 从第一天起即可使用。",
+      "dropzone": {
+        "title": "将 .zip 或 .md 文件拖放到此处，或点击浏览",
+        "subtitle": "支持技能、工作流和规则 Markdown 文件",
+        "parsing": "正在解析文件..."
+      }
+    },
+    "security": {
+      "title": "访问安全",
+      "subtitle": "如果共享或托管，请使用本地访问密码保护 Kancil。",
+      "field": {
+        "enable": {
+          "label": "需要密码才能访问 Kancil？",
+          "placeholder": "使用本地访问密码保护您的工作区"
+        },
+        "new_password": {
+          "label": "新密码",
+          "placeholder": "至少 6 个字符"
+        },
+        "confirm_password": {
+          "label": "确认密码",
+          "placeholder": "重新输入新密码"
+        }
+      },
+      "error": {
+        "min_length": "密码长度至少为 6 个字符。",
+        "mismatch": "两次输入的密码不一致。"
+      }
+    },
+    "summary": {
+      "title": "准备就绪",
+      "subtitle": "在进入 Kancil 前查看 AI 生成的配置摘要。",
+      "badge": {
+        "ai": "AI 生成",
+        "default": "摘要"
+      },
+      "generating": "正在使用 AI 生成配置摘要...",
+      "card": {
+        "provider": "AI 提供商",
+        "language": "语言",
+        "persona": "角色设定",
+        "persona_default": "默认 Kancil",
+        "persona_default_desc": "标准实用助手",
+        "persona_custom_desc": "已配置自定义指令",
+        "imports": "已导入规则与技能",
+        "imports_unit": "项",
+        "imports_none": "尚未导入",
+        "security": "访问安全",
+        "security_protected": "密码保护",
+        "security_open": "开放访问",
+        "security_protected_desc": "受本地密码保护",
+        "security_open_desc": "无需登录"
+      }
+    },
+    "button": {
+      "back": "返回",
+      "skip": "跳过",
+      "get_started": "开始使用",
+      "continue": "继续",
+      "saving": "保存中...",
+      "launch": "启动 Kancil"
+    }
+  }
+}

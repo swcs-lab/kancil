@@ -1,0 +1,157 @@
+{
+  "onboarding": {
+    "brand": {
+      "footer": "クイックセットアップ · SWCS Foundation"
+    },
+    "step": {
+      "welcome": "ようこそ",
+      "language": "言語を選択",
+      "provider": "AI プロバイダー",
+      "embedding": "埋め込みモデル",
+      "persona": "ペルソナ",
+      "import": "スキルとルールをインポート",
+      "security": "アクセスセキュリティ",
+      "summary": "AI サマリー"
+    },
+    "welcome": {
+      "description": "個人の AI エージェントワークスペース、ローカルのオフライン埋め込み、カスタムルールを1分以内に設定します。"
+    },
+    "language": {
+      "title": "言語を選択",
+      "subtitle": "Kancil のインターフェースと AI 応答のデフォルト言語を選択します。アラビア語を選択すると右から左 (RTL) レイアウトが自動的に有効になります。",
+      "rtl_badge": "RTL レイアウト"
+    },
+    "provider": {
+      "title": "AI プロバイダーを選択",
+      "subtitle": "Kancil が使用する AI プロバイダーを選択してください。",
+      "field": {
+        "base_url": {
+          "label": "ベース URL",
+          "placeholder": "http://localhost:11434/v1"
+        },
+        "api_key": {
+          "label": "API キー",
+          "placeholder_optional": "ローカル OpenAI 互換エンドポイントの場合は任意",
+          "placeholder_required": "プロバイダーの API キーを入力..."
+        },
+        "model": {
+          "label": "モデル",
+          "placeholder_ready": "モデルを検索して選択...",
+          "placeholder_base_url": "先にベース URL を入力してください...",
+          "placeholder_api_key": "先に API キーを入力してください..."
+        }
+      },
+      "button": {
+        "test_connection": "接続テスト"
+      }
+    },
+    "embedding": {
+      "title": "埋め込みモデルをダウンロード",
+      "subtitle": "完全オフラインのベクトル検索とメモリ用のローカル埋め込みモデルをダウンロードします。",
+      "status": {
+        "loading": "読み込み中...",
+        "downloading": "ダウンロード中...",
+        "ready": "準備完了",
+        "not_downloaded": "未ダウンロード"
+      },
+      "badge": {
+        "ai_recommended": "AI おすすめ",
+        "hardware_match": "ハードウェア適合"
+      },
+      "field": {
+        "model": {
+          "label": "ローカル埋め込みモデル",
+          "placeholder_loading": "ハードウェアを検出し AI 推奨を取得中...",
+          "placeholder_ready": "ローカル埋め込みモデルを検索して選択..."
+        }
+      },
+      "button": {
+        "loading": "モデルを読み込み中...",
+        "downloading": "モデルをダウンロード中...",
+        "ready": "オフライン利用可能",
+        "download": "選択したモデルをダウンロード",
+        "testing": "テスト中...",
+        "test": "オフライン埋め込みをテスト"
+      },
+      "downloading_hint": "Hugging Face から ONNX モデルとトークナイザーをダウンロード中..."
+    },
+    "persona": {
+      "title": "ペルソナ設定",
+      "subtitle": "Kancil にカスタム名とシステム指示を設定するか、スキップしてデフォルトを使用します。",
+      "field": {
+        "name": {
+          "label": "ペルソナ名",
+          "placeholder": "例：Kancil エンジニアリングアシスタント"
+        },
+        "prompt": {
+          "label": "システムプロンプト",
+          "placeholder": "口調、専門分野、フォーマットルールを記述..."
+        }
+      }
+    },
+    "import": {
+      "title": "スキル・ワークフロー・ルールのインポート",
+      "subtitle": "必要に応じて .md または .zip パッケージをアップロードできます。",
+      "dropzone": {
+        "title": ".zip または .md ファイルをここにドロップ、またはクリックして選択",
+        "subtitle": "スキル、ワークフロー、ルールの Markdown ファイルに対応",
+        "parsing": "ファイルを解析中..."
+      }
+    },
+    "security": {
+      "title": "アクセスセキュリティ",
+      "subtitle": "共有またはホストする場合は、ローカルアクセスパスワードで Kancil を保護します。",
+      "field": {
+        "enable": {
+          "label": "Kancil へのアクセスにパスワードを要求しますか？",
+          "placeholder": "ローカルパスワードでワークスペースを保護"
+        },
+        "new_password": {
+          "label": "新しいパスワード",
+          "placeholder": "6文字以上"
+        },
+        "confirm_password": {
+          "label": "パスワードの確認",
+          "placeholder": "新しいパスワードを再入力"
+        }
+      },
+      "error": {
+        "min_length": "パスワードは6文字以上である必要があります。",
+        "mismatch": "パスワードが一致しません。"
+      }
+    },
+    "summary": {
+      "title": "起動の準備が整いました",
+      "subtitle": "Kancil を起動する前に AI が生成した設定サマリーを確認してください。",
+      "badge": {
+        "ai": "AI 生成",
+        "default": "サマリー"
+      },
+      "generating": "AI で設定サマリーを生成中...",
+      "card": {
+        "provider": "AI プロバイダー",
+        "language": "言語",
+        "persona": "ペルソナ",
+        "persona_default": "デフォルト Kancil",
+        "persona_default_desc": "標準の便利なアシスタント",
+        "persona_custom_desc": "カスタム指示を設定済み",
+        "imports": "インポート済みのルールとスキル",
+        "imports_unit": "件",
+        "imports_none": "まだインポートされていません",
+        "security": "アクセスセキュリティ",
+        "security_protected": "パスワード保護",
+        "security_open": "オープンアクセス",
+        "security_protected_desc": "ローカルパスワードで保護",
+        "security_open_desc": "ログイン不要"
+      }
+    },
+    "button": {
+      "back": "戻る",
+      "skip": "スキップ",
+      "get_started": "始める",
+      "continue": "次へ",
+      "saving": "保存中...",
+      "launch": "Kancil を起動"
+    }
+  }
+}

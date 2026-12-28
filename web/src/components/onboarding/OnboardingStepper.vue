@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import gsap from 'gsap'
 import {
   ArrowLeft,
@@ -10,11 +10,10 @@ import {
   Download,
   FileCode2,
   FileUp,
+  Globe,
   HardDrive,
-  Layers,
   Loader2,
   Lock,
-  ShieldCheck,
   Sparkles,
   Trash2,
   UserCheck,
@@ -25,6 +24,8 @@ import type {
   DynamicFormField,
   DynamicFormFieldOption,
 } from '@/components/pkg/dynamic/types'
+import languages from '@/languages'
+import { useLanguageStore } from '@/stores/languageStore'
 import {
   setupService,
   type EmbeddingCatalogResult,
@@ -139,15 +140,64 @@ const PERSONA_PRESETS = [
   },
 ]
 
-const STEPS = [
-  { id: 1, title: 'Welcome' },
-  { id: 2, title: 'AI Provider' },
-  { id: 3, title: 'Embedding Model' },
-  { id: 4, title: 'Persona' },
-  { id: 5, title: 'Import Skills & Rules' },
-  { id: 6, title: 'Access Security' },
-  { id: 7, title: 'AI Summary' },
+const languageStore = useLanguageStore()
+const { language } = languageStore
+
+const WELCOME_GREETINGS = [
+  { code: 'EN', text: 'Welcome to Kancil' },
+  { code: 'ID', text: 'Selamat Datang di Kancil' },
+  { code: 'JP', text: 'Kancilへようこそ' },
+  { code: 'ZH', text: '欢迎使用 Kancil' },
+  { code: 'AR', text: 'مرحباً بك في Kancil' },
+  { code: 'RU', text: 'Добро пожаловать в Kancil' },
 ]
+
+const welcomeIndex = ref(0)
+const welcomeHeadingRef = ref<HTMLDivElement | null>(null)
+let welcomeTimer: ReturnType<typeof setInterval> | null = null
+
+const currentGreeting = computed(() => WELCOME_GREETINGS[welcomeIndex.value] ?? WELCOME_GREETINGS[0]!)
+
+function startWelcomeRotation() {
+  stopWelcomeRotation()
+  welcomeTimer = setInterval(() => {
+    if (currentStep.value !== 1 || !welcomeHeadingRef.value) return
+    gsap.to(welcomeHeadingRef.value, {
+      opacity: 0,
+      y: -4,
+      duration: 0.24,
+      ease: 'power2.in',
+      onComplete: () => {
+        welcomeIndex.value = (welcomeIndex.value + 1) % WELCOME_GREETINGS.length
+        if (welcomeHeadingRef.value) {
+          gsap.fromTo(
+            welcomeHeadingRef.value,
+            { opacity: 0, y: 4 },
+            { opacity: 1, y: 0, duration: 0.28, ease: 'power2.out' },
+          )
+        }
+      },
+    })
+  }, 2000)
+}
+
+function stopWelcomeRotation() {
+  if (welcomeTimer) {
+    clearInterval(welcomeTimer)
+    welcomeTimer = null
+  }
+}
+
+const STEPS = computed(() => [
+  { id: 1, title: language('onboarding.step.welcome') },
+  { id: 2, title: language('onboarding.step.language') },
+  { id: 3, title: language('onboarding.step.provider') },
+  { id: 4, title: language('onboarding.step.embedding') },
+  { id: 5, title: language('onboarding.step.persona') },
+  { id: 6, title: language('onboarding.step.import') },
+  { id: 7, title: language('onboarding.step.security') },
+  { id: 8, title: language('onboarding.step.summary') },
+])
 
 const cardRef = ref<HTMLDivElement | null>(null)
 const stepPaneRef = ref<HTMLDivElement | null>(null)
@@ -261,37 +311,37 @@ const modelOptions = computed<DynamicFormFieldOption[]>(() =>
 const providerFields = computed<DynamicFormField[]>(() => [
   {
     key: 'base_url',
-    label: 'Base URL',
+    label: language('onboarding.provider.field.base_url.label'),
     type: 'url',
     col: 12,
     required: true,
-    placeholder: 'http://localhost:11434/v1',
+    placeholder: language('onboarding.provider.field.base_url.placeholder'),
     hiddenFn: (fd) => fd.provider_type !== 'openai_compatible',
   },
   {
     key: 'api_key',
-    label: 'API Key',
+    label: language('onboarding.provider.field.api_key.label'),
     type: 'password',
     col: 12,
     disableAutofill: true,
     required: !selectedProvider.value.needsBaseUrl,
     placeholder: selectedProvider.value.needsBaseUrl
-      ? 'Optional for local OpenAI Compatible endpoint'
-      : 'Enter provider API key...',
+      ? language('onboarding.provider.field.api_key.placeholder_optional')
+      : language('onboarding.provider.field.api_key.placeholder_required'),
   },
   {
     key: 'model_name',
-    label: 'Model',
+    label: language('onboarding.provider.field.model.label'),
     type: 'select',
     col: 12,
     required: true,
     disabled: !isModelEnabled.value,
     selectLoading: loadingModels.value,
     placeholder: isModelEnabled.value
-      ? 'Search & select model...'
+      ? language('onboarding.provider.field.model.placeholder_ready')
       : selectedProvider.value.needsBaseUrl
-        ? 'Enter Base URL first to load models...'
-        : 'Enter API Key first to load models...',
+        ? language('onboarding.provider.field.model.placeholder_base_url')
+        : language('onboarding.provider.field.model.placeholder_api_key'),
     selectOptions: modelOptions.value,
     onSelectOpen: handleOpenModelDropdown,
   },
@@ -300,7 +350,7 @@ const providerFields = computed<DynamicFormField[]>(() => [
     type: 'button',
     col: 12,
     disabled: !String(formData.model_name || '').trim(),
-    buttonLabel: 'Test Connection',
+    buttonLabel: language('onboarding.provider.button.test_connection'),
     buttonLoading: testingConnection.value,
     buttonStatusText: connectionStatusText.value,
     buttonStatusSuccess: connectionSuccess.value,
@@ -347,19 +397,19 @@ const isSelectedEmbeddingReady = computed(() => {
 const embeddingModelFields = computed<DynamicFormField[]>(() => [
   {
     key: 'embedding_model_id',
-    label: 'Local Embedding Model',
+    label: language('onboarding.embedding.field.model.label'),
     type: 'select',
     col: 12,
     required: true,
     selectLoading: loadingEmbeddingCatalog.value,
     placeholder: loadingEmbeddingCatalog.value
-      ? 'Detecting hardware & asking AI for recommendation...'
-      : 'Search & select local embedding model...',
+      ? language('onboarding.embedding.field.model.placeholder_loading')
+      : language('onboarding.embedding.field.model.placeholder_ready'),
     selectOptions: (embeddingCatalog.value?.models ?? []).map((m) => ({
       label: m.label,
       value: m.id,
       tooltip: m.tooltip,
-      badge: m.is_recommended ? 'AI Recommended' : m.status,
+      badge: m.is_recommended ? language('onboarding.embedding.badge.ai_recommended') : m.status,
       badgeTone: m.status,
     })),
   },
@@ -382,6 +432,7 @@ async function loadEmbeddingCatalog() {
       api_key: String(formData.api_key || '').trim(),
       base_url: String(formData.base_url || '').trim(),
       model_name: String(formData.model_name || '').trim(),
+      language: languageStore.languageCode,
     })
     embeddingCatalog.value = res
     if (!String(formData.embedding_model_id || '').trim()) {
@@ -424,52 +475,52 @@ async function handleTestEmbedding() {
   }
 }
 
-// Step 4: Persona
-const personaFields: DynamicFormField[] = [
+// Step 5: Persona
+const personaFields = computed<DynamicFormField[]>(() => [
   {
     key: 'persona_name',
-    label: 'Persona Name',
+    label: language('onboarding.persona.field.name.label'),
     type: 'text',
     col: 12,
-    placeholder: 'e.g., Kancil Engineering Assistant',
+    placeholder: language('onboarding.persona.field.name.placeholder'),
   },
   {
     key: 'persona_prompt',
-    label: 'System Prompt',
+    label: language('onboarding.persona.field.prompt.label'),
     type: 'textarea',
     col: 12,
     rows: 4,
-    placeholder: 'Describe tone, domain focus, or formatting rules...',
+    placeholder: language('onboarding.persona.field.prompt.placeholder'),
   },
-]
+])
 
-// Step 6: Access Security
-const passwordFields: DynamicFormField[] = [
+// Step 7: Access Security
+const passwordFields = computed<DynamicFormField[]>(() => [
   {
     key: 'password_enabled',
-    label: 'Require Password to Access Kancil?',
+    label: language('onboarding.security.field.enable.label'),
     type: 'switch',
     col: 12,
-    placeholder: 'Protect your workspace with a local access password',
+    placeholder: language('onboarding.security.field.enable.placeholder'),
     booleanDefault: false,
   },
   {
     key: 'new_password',
-    label: 'New Password',
+    label: language('onboarding.security.field.new_password.label'),
     type: 'password',
     col: 12,
-    placeholder: 'Minimum 6 characters',
+    placeholder: language('onboarding.security.field.new_password.placeholder'),
     showOnTrue: 'password_enabled',
   },
   {
     key: 'confirm_password',
-    label: 'Confirm Password',
+    label: language('onboarding.security.field.confirm_password.label'),
     type: 'password',
     col: 12,
-    placeholder: 'Re-enter new password',
+    placeholder: language('onboarding.security.field.confirm_password.placeholder'),
     showOnTrue: 'password_enabled',
   },
-]
+])
 
 const passwordFieldErrors = computed<Record<string, string | null>>(() => {
   const errs: Record<string, string | null> = {}
@@ -477,10 +528,10 @@ const passwordFieldErrors = computed<Record<string, string | null>>(() => {
   const newPwd = String(formData.new_password || '')
   const confirmPwd = String(formData.confirm_password || '')
   if (newPwd.length > 0 && newPwd.length < 6) {
-    errs.new_password = 'Password must be at least 6 characters.'
+    errs.new_password = language('onboarding.security.error.min_length')
   }
   if (confirmPwd.length > 0 && newPwd !== confirmPwd) {
-    errs.confirm_password = 'Passwords do not match.'
+    errs.confirm_password = language('onboarding.security.error.mismatch')
   }
   return errs
 })
@@ -500,20 +551,20 @@ const completing = ref(false)
 const submitError = ref('')
 
 const canProceed = computed(() => {
-  if (currentStep.value === 2) {
+  if (currentStep.value === 3) {
     if (selectedProvider.value.needsBaseUrl && !String(formData.base_url || '').trim()) {
       return false
     }
     return connectionSuccess.value && Boolean(String(formData.model_name || '').trim())
   }
-  if (currentStep.value === 3) {
+  if (currentStep.value === 4) {
     return (
       !loadingEmbeddingCatalog.value &&
       !downloadingEmbedding.value &&
       isSelectedEmbeddingReady.value
     )
   }
-  if (currentStep.value === 6 && formData.password_enabled) {
+  if (currentStep.value === 7 && formData.password_enabled) {
     const newPwd = String(formData.new_password || '')
     const confirmPwd = String(formData.confirm_password || '')
     return newPwd.length >= 6 && newPwd === confirmPwd
@@ -570,6 +621,7 @@ async function loadAISummary() {
       model_name: chosenModel,
       persona_name: String(formData.persona_name || '').trim(),
       persona_prompt: String(formData.persona_prompt || '').trim(),
+      language: languageStore.languageCode,
       imported_items: importedItems.value,
       password_enabled: Boolean(formData.password_enabled),
     })
@@ -585,17 +637,25 @@ async function loadAISummary() {
 }
 
 watch(currentStep, (step) => {
-  if (step === 3) {
+  if (step === 1) {
+    startWelcomeRotation()
+  } else {
+    stopWelcomeRotation()
+  }
+  if (step === 4) {
     void refreshEmbeddingStatus()
     void loadEmbeddingCatalog()
   }
-  if (step === 7) {
+  if (step === 8) {
     void loadAISummary()
   }
 })
 
 onMounted(() => {
   void refreshEmbeddingStatus()
+  if (currentStep.value === 1) {
+    startWelcomeRotation()
+  }
   if (cardRef.value) {
     gsap.fromTo(
       cardRef.value,
@@ -603,6 +663,10 @@ onMounted(() => {
       { opacity: 1, y: 0, duration: 0.45, ease: 'power2.out' },
     )
   }
+})
+
+onUnmounted(() => {
+  stopWelcomeRotation()
 })
 
 function goToStep(targetStep: number) {
@@ -643,12 +707,12 @@ function goToStep(targetStep: number) {
 }
 
 function nextStep() {
-  if (!canProceed.value || currentStep.value >= STEPS.length) return
+  if (!canProceed.value || currentStep.value >= STEPS.value.length) return
   goToStep(currentStep.value + 1)
 }
 
 function skipStep() {
-  if (currentStep.value >= STEPS.length) return
+  if (currentStep.value >= STEPS.value.length) return
   goToStep(currentStep.value + 1)
 }
 
@@ -670,6 +734,7 @@ async function finishSetup() {
       model_name: chosenModel,
       persona_name: String(formData.persona_name || '').trim(),
       persona_prompt: String(formData.persona_prompt || '').trim(),
+      language: languageStore.languageCode,
       imported_items: importedItems.value,
       password_enabled: Boolean(formData.password_enabled),
       new_password: String(formData.new_password || ''),
@@ -759,14 +824,14 @@ async function finishSetup() {
                 <Check v-if="step.id < currentStep" class="size-3" />
                 <span v-else>{{ step.id }}</span>
               </span>
-              <span class="truncate">{{ step.id }}. {{ step.title }}</span>
+              <span class="truncate">{{ step.title }}</span>
             </div>
           </nav>
         </div>
 
         <div class="hidden border-t border-slate-200/80 pt-4 lg:block dark:border-slate-800">
           <p class="text-[11px] font-medium text-slate-400 dark:text-slate-500">
-            Quick Setup · SWCS Foundation
+            {{ language('onboarding.brand.footer') }}
           </p>
         </div>
       </aside>
@@ -774,87 +839,119 @@ async function finishSetup() {
       <!-- Right Main Content Pane -->
       <div class="flex flex-1 flex-col justify-between p-6 sm:p-8">
         <div ref="stepPaneRef">
-          <!-- STEP 1: Welcome -->
-          <section v-if="currentStep === 1" class="space-y-5">
-            <div>
-              <h1
-                class="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-[26px] dark:text-white"
+          <!-- STEP 1: Welcome Hero -->
+          <section
+            v-if="currentStep === 1"
+            class="flex min-h-[340px] flex-col items-center justify-center px-2 py-6 text-center"
+          >
+            <div class="relative mb-6 flex items-center justify-center">
+              <div
+                class="absolute size-28 rounded-full bg-[#1d63dc]/15 blur-xl dark:bg-[#1d63dc]/25"
+              />
+              <div
+                class="relative flex size-24 items-center justify-center rounded-3xl border border-sky-200/80 bg-white/90 p-3 shadow-lg shadow-[#1d63dc]/10 dark:border-sky-900/60 dark:bg-slate-900/90"
               >
-                Welcome to Kancil
-              </h1>
-              <p class="mt-1.5 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
-                Configure your personal AI agent workspace, tools, and offline embeddings in under a
-                minute.
-              </p>
+                <img :src="kancilLogoUrl" alt="Kancil Agent AI" class="size-full object-contain" />
+              </div>
             </div>
 
-            <div class="space-y-3 pt-1">
-              <div
-                class="flex items-start gap-3.5 rounded-xl border border-slate-200/90 bg-white p-4 dark:border-slate-800 dark:bg-slate-950/40"
+            <div
+              ref="welcomeHeadingRef"
+              class="flex flex-col items-center gap-2"
+            >
+              <span
+                class="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-[#1d63dc] uppercase dark:border-sky-900/70 dark:bg-sky-950/60 dark:text-sky-400"
               >
-                <div
-                  class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-[#1d63dc] dark:bg-sky-950/60 dark:text-sky-400"
-                >
-                  <Cpu class="size-4" />
-                </div>
-                <div>
-                  <p class="text-xs font-extrabold text-slate-900 dark:text-white">
-                    Multi-Provider AI
-                  </p>
-                  <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                    Connect OpenAI, Anthropic, Gemini, DeepSeek, Command Code, Groq, or custom
-                    endpoints.
-                  </p>
-                </div>
-              </div>
+                {{ currentGreeting.code }}
+              </span>
+              <h1
+                class="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl dark:text-white"
+              >
+                {{ currentGreeting.text }}
+              </h1>
+            </div>
 
-              <div
-                class="flex items-start gap-3.5 rounded-xl border border-slate-200/90 bg-white p-4 dark:border-slate-800 dark:bg-slate-950/40"
-              >
-                <div
-                  class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
-                >
-                  <Layers class="size-4" />
-                </div>
-                <div>
-                  <p class="text-xs font-extrabold text-slate-900 dark:text-white">
-                    Offline Embeddings & Custom Rules
-                  </p>
-                  <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                    Run local text embeddings offline and import ZIP or Markdown customizations.
-                  </p>
-                </div>
-              </div>
+            <p class="mt-3 max-w-md text-sm leading-relaxed text-slate-500 dark:text-slate-400">
+              {{ language('onboarding.welcome.description') }}
+            </p>
+          </section>
 
-              <div
-                class="flex items-start gap-3.5 rounded-xl border border-slate-200/90 bg-white p-4 dark:border-slate-800 dark:bg-slate-950/40"
-              >
-                <div
-                  class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
-                >
-                  <ShieldCheck class="size-4" />
-                </div>
-                <div>
-                  <p class="text-xs font-extrabold text-slate-900 dark:text-white">
-                    Private & Self-Contained
-                  </p>
-                  <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                    Runs locally on your machine with optional password protection for your
-                    workspace.
-                  </p>
-                </div>
+          <!-- STEP 2: Choose Language -->
+          <section v-else-if="currentStep === 2" class="space-y-4">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <h2 class="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+                  {{ language('onboarding.language.title') }}
+                </h2>
+                <p class="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                  {{ language('onboarding.language.subtitle') }}
+                </p>
               </div>
+              <div
+                class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-[#1d63dc] dark:bg-sky-950/60 dark:text-sky-400"
+              >
+                <Globe class="size-4" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
+              <button
+                v-for="lang in languages"
+                :key="lang.code"
+                type="button"
+                class="flex items-center justify-between gap-3 rounded-xl border p-3.5 text-start transition"
+                :class="
+                  languageStore.languageCode === lang.code
+                    ? 'border-[#1d63dc] bg-sky-50/70 ring-1 ring-[#1d63dc]/30 dark:border-sky-500 dark:bg-sky-950/40'
+                    : 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-950/40 dark:hover:border-slate-700'
+                "
+                @click="languageStore.setLanguage(lang.code)"
+              >
+                <div class="flex min-w-0 items-center gap-3">
+                  <img
+                    :src="lang.flag"
+                    :alt="lang.label"
+                    class="h-6 w-8 shrink-0 rounded border border-slate-200/80 object-cover dark:border-slate-700"
+                  />
+                  <div class="min-w-0">
+                    <p class="truncate text-xs font-extrabold text-slate-900 dark:text-white">
+                      {{ lang.nativeLabel }}
+                    </p>
+                    <p class="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                      {{ lang.label }}
+                    </p>
+                  </div>
+                </div>
+                <div class="flex shrink-0 items-center gap-2">
+                  <span
+                    v-if="lang.rtl"
+                    class="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:bg-amber-500/20 dark:text-amber-300"
+                  >
+                    {{ language('onboarding.language.rtl_badge') }}
+                  </span>
+                  <span
+                    class="flex size-5 shrink-0 items-center justify-center rounded-full border"
+                    :class="
+                      languageStore.languageCode === lang.code
+                        ? 'border-[#1d63dc] bg-[#1d63dc] text-white'
+                        : 'border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-900'
+                    "
+                  >
+                    <Check v-if="languageStore.languageCode === lang.code" class="size-3" />
+                  </span>
+                </div>
+              </button>
             </div>
           </section>
 
-          <!-- STEP 2: AI Provider Selection -->
-          <section v-else-if="currentStep === 2" class="space-y-4">
+          <!-- STEP 3: AI Provider Selection -->
+          <section v-else-if="currentStep === 3" class="space-y-4">
             <div>
               <h2 class="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-                Choose AI Provider
+                {{ language('onboarding.provider.title') }}
               </h2>
               <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                Select the AI provider Kancil will use.
+                {{ language('onboarding.provider.subtitle') }}
               </p>
             </div>
 
@@ -908,15 +1005,15 @@ async function finishSetup() {
             </div>
           </section>
 
-          <!-- STEP 3: Download Offline Embedding Model -->
-          <section v-else-if="currentStep === 3" class="space-y-4">
+          <!-- STEP 4: Download Offline Embedding Model -->
+          <section v-else-if="currentStep === 4" class="space-y-4">
             <div class="flex items-start justify-between gap-2">
               <div>
                 <h2 class="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-                  Download Embedding Model
+                  {{ language('onboarding.embedding.title') }}
                 </h2>
                 <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  Download the local embedding model for completely offline vector search and memory.
+                  {{ language('onboarding.embedding.subtitle') }}
                 </p>
               </div>
               <span
@@ -931,12 +1028,12 @@ async function finishSetup() {
               >
                 {{
                   loadingEmbeddingCatalog
-                    ? 'Loading...'
+                    ? language('onboarding.embedding.status.loading')
                     : downloadingEmbedding
-                      ? 'Downloading...'
+                      ? language('onboarding.embedding.status.downloading')
                       : isSelectedEmbeddingReady
-                        ? 'Ready'
-                        : 'Not Downloaded'
+                        ? language('onboarding.embedding.status.ready')
+                        : language('onboarding.embedding.status.not_downloaded')
                 }}
               </span>
             </div>
@@ -969,8 +1066,8 @@ async function finishSetup() {
                   >
                     {{
                       embeddingCatalog.ai_recommendation.generated_by === 'ai'
-                        ? 'AI Recommended'
-                        : 'Hardware Match'
+                        ? language('onboarding.embedding.badge.ai_recommended')
+                        : language('onboarding.embedding.badge.hardware_match')
                     }}
                   </span>
                 </div>
@@ -1036,12 +1133,12 @@ async function finishSetup() {
                   <span>
                     {{
                       loadingEmbeddingCatalog
-                        ? 'Loading models...'
+                        ? language('onboarding.embedding.button.loading')
                         : downloadingEmbedding
-                          ? 'Downloading model...'
+                          ? language('onboarding.embedding.button.downloading')
                           : isSelectedEmbeddingReady
-                            ? 'Model Ready Offline'
-                            : 'Download Selected Model'
+                            ? language('onboarding.embedding.button.ready')
+                            : language('onboarding.embedding.button.download')
                     }}
                   </span>
                 </button>
@@ -1055,7 +1152,13 @@ async function finishSetup() {
                 >
                   <Loader2 v-if="testingEmbedding" class="size-3.5 animate-spin" />
                   <Sparkles v-else class="size-3.5 text-[#1d63dc] dark:text-sky-400" />
-                  <span>{{ testingEmbedding ? 'Testing...' : 'Test Offline Embedding' }}</span>
+                  <span>
+                    {{
+                      testingEmbedding
+                        ? language('onboarding.embedding.button.testing')
+                        : language('onboarding.embedding.button.test')
+                    }}
+                  </span>
                 </button>
               </div>
 
@@ -1064,7 +1167,7 @@ async function finishSetup() {
                 class="space-y-2 rounded-xl border border-sky-200/80 bg-sky-50/60 p-3.5 dark:border-sky-900/60 dark:bg-sky-950/30"
               >
                 <div class="flex items-center justify-between text-[11px] font-semibold text-[#1d63dc] dark:text-sky-400">
-                  <span>Downloading ONNX model &amp; tokenizer from Hugging Face...</span>
+                  <span>{{ language('onboarding.embedding.downloading_hint') }}</span>
                   <span class="font-mono">{{ selectedEmbeddingId }}</span>
                 </div>
                 <div class="h-1.5 w-full overflow-hidden rounded-full bg-sky-200/70 dark:bg-sky-900/60">
@@ -1085,16 +1188,15 @@ async function finishSetup() {
             </div>
           </section>
 
-          <!-- STEP 4: Setup Persona (Optional) -->
-          <section v-else-if="currentStep === 4" class="space-y-4">
+          <!-- STEP 5: Setup Persona (Optional) -->
+          <section v-else-if="currentStep === 5" class="space-y-4">
             <div class="flex items-start justify-between gap-2">
               <div>
                 <h2 class="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-                  Setup Persona
+                  {{ language('onboarding.persona.title') }}
                 </h2>
                 <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  Give Kancil a custom name and system instructions, or skip to use the default
-                  persona.
+                  {{ language('onboarding.persona.subtitle') }}
                 </p>
               </div>
               <span
@@ -1127,16 +1229,15 @@ async function finishSetup() {
             </div>
           </section>
 
-          <!-- STEP 5: Import Skills / Workflows / Rules (Optional) -->
-          <section v-else-if="currentStep === 5" class="space-y-4">
+          <!-- STEP 6: Import Skills / Workflows / Rules (Optional) -->
+          <section v-else-if="currentStep === 6" class="space-y-4">
             <div class="flex items-start justify-between gap-2">
               <div>
                 <h2 class="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-                  Import Skills, Workflows & Rules
+                  {{ language('onboarding.import.title') }}
                 </h2>
                 <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  Upload ZIP archives or Markdown files to load custom agent instructions into
-                  Kancil.
+                  {{ language('onboarding.import.subtitle') }}
                 </p>
               </div>
               <span
@@ -1163,10 +1264,14 @@ async function finishSetup() {
               <Loader2 v-if="importing" class="mb-2 size-7 animate-spin text-[#1d63dc]" />
               <FileUp v-else class="mb-2 size-7 text-[#1d63dc]" />
               <p class="text-xs font-bold text-slate-800 dark:text-slate-200">
-                Click to select or drag & drop ZIP or Markdown files
+                {{
+                  importing
+                    ? language('onboarding.import.dropzone.parsing')
+                    : language('onboarding.import.dropzone.title')
+                }}
               </p>
               <p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                Files inside skills, workflows, or rules folders are auto-classified.
+                {{ language('onboarding.import.dropzone.subtitle') }}
               </p>
             </div>
 
@@ -1210,14 +1315,14 @@ async function finishSetup() {
             </div>
           </section>
 
-          <!-- STEP 6: Access Password (via DynamicForm) -->
-          <section v-else-if="currentStep === 6" class="space-y-4">
+          <!-- STEP 7: Access Password (via DynamicForm) -->
+          <section v-else-if="currentStep === 7" class="space-y-4">
             <div>
               <h2 class="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-                Access Security
+                {{ language('onboarding.security.title') }}
               </h2>
               <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                Optionally protect Kancil with a local access password.
+                {{ language('onboarding.security.subtitle') }}
               </p>
             </div>
 
@@ -1243,10 +1348,10 @@ async function finishSetup() {
               </div>
               <div>
                 <h2 class="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-                  Setup Complete
+                  {{ language('onboarding.summary.title') }}
                 </h2>
                 <p class="text-xs text-slate-500 dark:text-slate-400">
-                  Review your AI-generated configuration summary before launching Kancil.
+                  {{ language('onboarding.summary.subtitle') }}
                 </p>
               </div>
             </div>
@@ -1261,14 +1366,22 @@ async function finishSetup() {
                 >
                   <Sparkles class="size-3.5" :class="generatingSummary ? 'animate-pulse' : ''" />
                   <span :class="generatingSummary ? 'ai-text-shimmer' : ''">
-                    {{ generatingSummary ? 'Kancil AI is generating summary...' : 'AI Summary' }}
+                    {{
+                      generatingSummary
+                        ? language('onboarding.summary.generating')
+                        : language('onboarding.step.summary')
+                    }}
                   </span>
                 </span>
                 <span
                   v-if="!generatingSummary"
                   class="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-slate-500 dark:bg-slate-900 dark:text-slate-400"
                 >
-                  {{ summarySource === 'ai' ? 'Generated by AI' : 'Local Summary' }}
+                  {{
+                    summarySource === 'ai'
+                      ? language('onboarding.summary.badge.ai')
+                      : language('onboarding.summary.badge.default')
+                  }}
                 </span>
               </div>
 
@@ -1294,13 +1407,13 @@ async function finishSetup() {
               >
                 <div class="flex items-center gap-2 text-xs font-bold text-slate-500 dark:text-slate-400">
                   <Cpu class="size-3.5 text-[#1d63dc] dark:text-sky-400" />
-                  <span>AI Provider</span>
+                  <span>{{ language('onboarding.summary.card.provider') }}</span>
                 </div>
                 <p class="mt-1 text-sm font-extrabold text-slate-900 dark:text-white">
                   {{ selectedProvider.label }}
                 </p>
                 <p class="mt-0.5 font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                  {{ String(formData.model_name || '') || 'Not selected' }}
+                  {{ String(formData.model_name || '') || '-' }}
                 </p>
               </div>
 
@@ -1308,14 +1421,14 @@ async function finishSetup() {
                 class="rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-950/40"
               >
                 <div class="flex items-center gap-2 text-xs font-bold text-slate-500 dark:text-slate-400">
-                  <HardDrive class="size-3.5 text-[#1d63dc] dark:text-sky-400" />
-                  <span>Offline Embedding</span>
+                  <Globe class="size-3.5 text-[#1d63dc] dark:text-sky-400" />
+                  <span>{{ language('onboarding.summary.card.language') }}</span>
                 </div>
                 <p class="mt-1 text-sm font-extrabold text-slate-900 dark:text-white">
-                  {{ embeddingStatus.ready ? 'Ready Offline' : 'Skipped' }}
+                  {{ languages.find((l) => l.code === languageStore.languageCode)?.nativeLabel }}
                 </p>
-                <p class="mt-0.5 truncate font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                  {{ embeddingStatus.model_id }} ({{ embeddingStatus.dimensions }}-dim)
+                <p class="mt-0.5 font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                  {{ languageStore.direction.toUpperCase() }}
                 </p>
               </div>
 
@@ -1324,13 +1437,17 @@ async function finishSetup() {
               >
                 <div class="flex items-center gap-2 text-xs font-bold text-slate-500 dark:text-slate-400">
                   <UserCheck class="size-3.5 text-[#1d63dc] dark:text-sky-400" />
-                  <span>Persona</span>
+                  <span>{{ language('onboarding.summary.card.persona') }}</span>
                 </div>
                 <p class="mt-1 text-sm font-extrabold text-slate-900 dark:text-white">
-                  {{ String(formData.persona_name || '').trim() || 'Default Kancil Assistant' }}
+                  {{ String(formData.persona_name || '').trim() || language('onboarding.summary.card.persona_default') }}
                 </p>
                 <p class="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
-                  {{ String(formData.persona_prompt || '').trim() || 'Standard helpful mode' }}
+                  {{
+                    String(formData.persona_prompt || '').trim()
+                      ? language('onboarding.summary.card.persona_custom_desc')
+                      : language('onboarding.summary.card.persona_default_desc')
+                  }}
                 </p>
               </div>
 
@@ -1339,16 +1456,16 @@ async function finishSetup() {
               >
                 <div class="flex items-center gap-2 text-xs font-bold text-slate-500 dark:text-slate-400">
                   <FileCode2 class="size-3.5 text-[#1d63dc] dark:text-sky-400" />
-                  <span>Imported Customizations</span>
+                  <span>{{ language('onboarding.summary.card.imports') }}</span>
                 </div>
                 <p class="mt-1 text-sm font-extrabold text-slate-900 dark:text-white">
-                  {{ importedItems.length }} file(s)
+                  {{ importedItems.length }} {{ language('onboarding.summary.card.imports_unit') }}
                 </p>
                 <p class="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
                   {{
                     importedItems.length
                       ? importedItems.map((i) => i.name).join(', ')
-                      : 'None imported'
+                      : language('onboarding.summary.card.imports_none')
                   }}
                 </p>
               </div>
@@ -1358,16 +1475,20 @@ async function finishSetup() {
               >
                 <div class="flex items-center gap-2 text-xs font-bold text-slate-500 dark:text-slate-400">
                   <Lock class="size-3.5 text-[#1d63dc] dark:text-sky-400" />
-                  <span>Access Security</span>
+                  <span>{{ language('onboarding.summary.card.security') }}</span>
                 </div>
                 <p class="mt-1 text-sm font-extrabold text-slate-900 dark:text-white">
-                  {{ formData.password_enabled ? 'Password Protected' : 'Open Access' }}
+                  {{
+                    formData.password_enabled
+                      ? language('onboarding.summary.card.security_protected')
+                      : language('onboarding.summary.card.security_open')
+                  }}
                 </p>
                 <p class="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
                   {{
                     formData.password_enabled
-                      ? 'Protected with local password'
-                      : 'No login required'
+                      ? language('onboarding.summary.card.security_protected_desc')
+                      : language('onboarding.summary.card.security_open_desc')
                   }}
                 </p>
               </div>
@@ -1390,22 +1511,22 @@ async function finishSetup() {
               class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
               @click="prevStep"
             >
-              <ArrowLeft class="size-3.5" />
-              <span>Back</span>
+              <ArrowLeft class="size-3.5 rtl:rotate-180" />
+              <span>{{ language('onboarding.button.back') }}</span>
             </button>
             <span class="text-xs font-medium text-slate-400 dark:text-slate-500">
-              Step {{ currentStep }} of {{ STEPS.length }}
+              {{ currentStep }} / {{ STEPS.length }}
             </span>
           </div>
 
           <div class="flex items-center gap-2">
             <button
-              v-if="currentStep >= 4 && currentStep < STEPS.length"
+              v-if="currentStep >= 5 && currentStep < STEPS.length"
               type="button"
               class="rounded-xl px-3.5 py-2 text-xs font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
               @click="skipStep"
             >
-              Skip
+              {{ language('onboarding.button.skip') }}
             </button>
 
             <button
@@ -1415,8 +1536,14 @@ async function finishSetup() {
               class="inline-flex items-center gap-1.5 rounded-xl bg-[#1d63dc] px-5 py-2 text-xs font-bold text-white transition hover:bg-[#1552bc] disabled:cursor-not-allowed disabled:opacity-45"
               @click="nextStep"
             >
-              <span>{{ currentStep === 1 ? 'Get Started' : 'Continue' }}</span>
-              <ArrowRight class="size-3.5" />
+              <span>
+                {{
+                  currentStep === 1
+                    ? language('onboarding.button.get_started')
+                    : language('onboarding.button.continue')
+                }}
+              </span>
+              <ArrowRight class="size-3.5 rtl:rotate-180" />
             </button>
 
             <button
@@ -1427,7 +1554,13 @@ async function finishSetup() {
               @click="finishSetup"
             >
               <Loader2 v-if="completing" class="size-3.5 animate-spin" />
-              <span>{{ completing ? 'Saving...' : 'Launch Kancil' }}</span>
+              <span>
+                {{
+                  completing
+                    ? language('onboarding.button.saving')
+                    : language('onboarding.button.launch')
+                }}
+              </span>
             </button>
           </div>
         </div>

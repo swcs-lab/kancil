@@ -24,6 +24,7 @@ export const setupStatusSchema = z.object({
     active_provider: providerSummarySchema.optional(),
     persona_name: z.string().optional(),
     persona_prompt: z.string().optional(),
+    default_language: z.string().optional(),
     imported_count: z.number(),
     embedding_ready: z.boolean().optional(),
     summary: z.string().optional(),
@@ -155,6 +156,7 @@ export interface GenerateSummaryPayload {
   model_name: string
   persona_name: string
   persona_prompt: string
+  language: string
   imported_items: ImportedItem[]
   password_enabled: boolean
 }
