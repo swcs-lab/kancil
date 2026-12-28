@@ -513,8 +513,14 @@ const generatingPersonaName = ref(false)
 const improvingPersonaPrompt = ref(false)
 const personaAIError = ref('')
 const isPersonaBusy = computed(() => generatingPersonaName.value || improvingPersonaPrompt.value)
+const lastImprovedPrompt = ref('')
 const promptNonSpaceLength = computed(() =>
   String(formData.persona_prompt || '').replace(/\s+/g, '').length,
+)
+const isPromptUnchangedSinceImprove = computed(
+  () =>
+    lastImprovedPrompt.value !== '' &&
+    String(formData.persona_prompt || '').trim() === lastImprovedPrompt.value,
 )
 
 async function handleGeneratePersonaName() {
@@ -542,7 +548,13 @@ async function handleGeneratePersonaName() {
 }
 
 async function handleImprovePersonaPrompt() {
-  if (isPersonaBusy.value || promptNonSpaceLength.value < 50) return
+  if (
+    isPersonaBusy.value ||
+    promptNonSpaceLength.value < 50 ||
+    isPromptUnchangedSinceImprove.value
+  ) {
+    return
+  }
   improvingPersonaPrompt.value = true
   personaAIError.value = ''
   try {
@@ -557,6 +569,7 @@ async function handleImprovePersonaPrompt() {
     })
     if (improved) {
       formData.persona_prompt = improved
+      lastImprovedPrompt.value = improved.trim()
     }
   } catch (err) {
     personaAIError.value = err instanceof Error ? err.message : 'Failed to improve system prompt'
@@ -595,7 +608,10 @@ const personaFields = computed<DynamicFormField[]>(() => [
     }),
     actionButton: {
       label: language('onboarding.persona.button.improve'),
-      disabled: isPersonaBusy.value || promptNonSpaceLength.value < 50,
+      disabled:
+        isPersonaBusy.value ||
+        promptNonSpaceLength.value < 50 ||
+        isPromptUnchangedSinceImprove.value,
       loading: improvingPersonaPrompt.value,
       onClick: handleImprovePersonaPrompt,
     },
