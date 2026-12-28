@@ -201,7 +201,7 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
       <ThemeToggleButton />
     </div>
     <form
-      class="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+      class="w-full max-w-sm rounded-2xl border border-slate-200 bg-[#f8fafc] p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900"
       @submit.prevent="handleUnlock"
     >
       <div class="mb-4 flex items-center gap-3">
@@ -240,7 +240,7 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
   <!-- 4. Main Chat Workspace -->
   <div
     v-else
-    class="flex h-screen overflow-hidden bg-[#f4f7fb] text-slate-900 dark:bg-[#0b0f17] dark:text-slate-100"
+    class="flex h-screen overflow-hidden bg-[#f1f5f9] text-slate-800 dark:bg-[#0f172a] dark:text-slate-100"
   >
     <!-- Mobile Drawer Overlay -->
     <div
@@ -251,20 +251,20 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
 
     <!-- Left Sidebar -->
     <aside
-      class="fixed inset-y-0 left-0 z-50 flex w-68 flex-col border-r border-slate-200/80 bg-white transition-transform duration-200 lg:static lg:translate-x-0 dark:border-slate-800 dark:bg-slate-950"
+      class="fixed inset-y-0 left-0 z-50 flex w-68 flex-col border-r border-slate-200/90 bg-[#f8fafc] transition-transform duration-200 lg:static lg:translate-x-0 dark:border-slate-800/80 dark:bg-[#0b1120]"
       :class="[
         mobileDrawerOpen ? 'translate-x-0' : '-translate-x-full',
         sidebarOpen ? 'lg:w-68' : 'lg:hidden',
       ]"
     >
-      <div class="flex h-14 items-center justify-between border-b border-slate-100 px-3.5 dark:border-slate-800">
+      <div class="flex h-14 items-center justify-between border-b border-slate-200/80 px-3.5 dark:border-slate-800/80">
         <button
           type="button"
           class="flex items-center gap-2 text-left"
           @click="handleNewChat"
         >
           <img :src="kancilLogoUrl" alt="Kancil Agent AI" class="size-7" />
-          <span class="text-base font-black tracking-tight text-slate-900 dark:text-white">
+          <span class="text-base font-black tracking-tight text-slate-800 dark:text-slate-100">
             Kancil <span class="text-[#1d63dc] dark:text-sky-400">AI</span>
           </span>
         </button>
@@ -273,7 +273,7 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
           <button
             type="button"
             aria-label="Inspect Tools"
-            class="flex size-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-[#1d63dc]"
+            class="flex size-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-200/70 hover:text-[#1d63dc] dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-sky-400"
             @click="triggerWorkspacePrompt('List available agent tools and provider capabilities')"
           >
             <Search class="size-4" />
@@ -281,7 +281,7 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
           <button
             type="button"
             aria-label="Close Sidebar"
-            class="hidden size-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 lg:flex"
+            class="hidden size-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-200/70 hover:text-slate-900 lg:flex dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
             @click="sidebarOpen = false"
           >
             <PanelLeftClose class="size-4" />
@@ -289,7 +289,7 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
           <button
             type="button"
             aria-label="Close Menu"
-            class="flex size-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 lg:hidden"
+            class="flex size-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-200/70 lg:hidden dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
             @click="mobileDrawerOpen = false"
           >
             <X class="size-4" />
@@ -304,8 +304,8 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
             class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold transition"
             :class="
               !chatStore.activeSessionId
-                ? 'bg-sky-50 text-[#1d63dc]'
-                : 'text-slate-700 hover:bg-slate-100'
+                ? 'bg-sky-100/70 text-[#1d63dc] dark:bg-slate-800 dark:text-sky-300'
+                : 'text-slate-700 hover:bg-slate-200/60 dark:text-slate-300 dark:hover:bg-slate-800/70 dark:hover:text-slate-100'
             "
             @click="handleNewChat"
           >
@@ -315,7 +315,7 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
 
           <button
             type="button"
-            class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+            class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-slate-600 transition hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/70 dark:hover:text-slate-100"
             @click="triggerWorkspacePrompt('Inspect Kancil runtime & LangChainGo tool orchestration')"
           >
             <Bot class="size-4" />
@@ -324,7 +324,7 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
 
           <button
             type="button"
-            class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+            class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-slate-600 transition hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/70 dark:hover:text-slate-100"
             @click="triggerWorkspacePrompt('List available agent tools and provider capabilities')"
           >
             <Wrench class="size-4" />
@@ -333,7 +333,7 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
 
           <button
             type="button"
-            class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+            class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-slate-600 transition hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/70 dark:hover:text-slate-100"
             @click="triggerWorkspacePrompt('Configure OpenAI and Anthropic LLM providers')"
           >
             <Cpu class="size-4" />
@@ -342,7 +342,7 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
 
           <button
             type="button"
-            class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+            class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-slate-600 transition hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/70 dark:hover:text-slate-100"
             @click="triggerWorkspacePrompt('Verify Pure-Go SQLite WAL configuration and shutdown checkpoint')"
           >
             <Settings class="size-4" />
@@ -351,7 +351,7 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
         </div>
 
         <div class="mt-6">
-          <p class="px-3 pb-2 text-[11px] font-bold tracking-wider text-slate-400 uppercase">
+          <p class="px-3 pb-2 text-[11px] font-bold tracking-wider text-slate-400 uppercase dark:text-slate-500">
             Recent Chats
           </p>
           <div v-if="chatStore.sessions.length" class="space-y-0.5">
@@ -362,21 +362,21 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
               class="flex w-full items-center truncate rounded-xl px-3 py-2 text-left text-xs transition"
               :class="
                 chatStore.activeSessionId === session.id
-                  ? 'bg-sky-50 font-bold text-[#1d63dc]'
-                  : 'font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  ? 'bg-sky-100/70 font-bold text-[#1d63dc] dark:bg-slate-800 dark:text-sky-300'
+                  : 'font-medium text-slate-600 hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/70 dark:hover:text-slate-100'
               "
               @click="handleSelectSession(session.id)"
             >
               <span class="truncate">{{ session.title }}</span>
             </button>
           </div>
-          <p v-else class="px-3 py-2 text-[11px] text-slate-400">
+          <p v-else class="px-3 py-2 text-[11px] text-slate-400 dark:text-slate-500">
             No conversations yet
           </p>
         </div>
       </div>
 
-      <div class="border-t border-slate-100 p-3">
+      <div class="border-t border-slate-200/80 p-3 dark:border-slate-800/80">
         <div class="flex items-center gap-2.5 rounded-xl px-2 py-1.5">
           <div
             class="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#1d63dc] text-xs font-bold text-white"
@@ -384,10 +384,10 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
             KN
           </div>
           <div class="min-w-0 flex-1">
-            <p class="truncate text-xs font-bold text-slate-900">
+            <p class="truncate text-xs font-bold text-slate-800 dark:text-slate-100">
               {{ setupStore.status?.persona_name || 'SWCS Foundation' }}
             </p>
-            <p class="truncate text-[11px] text-slate-400">
+            <p class="truncate text-[11px] text-slate-500 dark:text-slate-400">
               {{
                 setupStore.status?.active_provider
                   ? `${setupStore.status.active_provider.label} · ${setupStore.status.active_provider.model_name}`
@@ -397,7 +397,7 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
           </div>
         </div>
         <div
-          class="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 py-2 text-xs font-bold text-slate-700"
+          class="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-[#f1f5f9] py-2 text-xs font-bold text-slate-700 dark:border-slate-700/80 dark:bg-slate-900 dark:text-slate-200"
         >
           <span
             class="size-2 rounded-full"
@@ -417,14 +417,14 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
     </aside>
 
     <!-- Main Chat Area -->
-    <div class="flex min-w-0 flex-1 flex-col bg-white dark:bg-[#0b0f17]">
+    <div class="flex min-w-0 flex-1 flex-col bg-[#f1f5f9] dark:bg-[#0f172a]">
       <!-- Top Bar -->
-      <header class="flex h-14 shrink-0 items-center justify-between border-b border-slate-100 px-4 dark:border-slate-800">
+      <header class="flex h-14 shrink-0 items-center justify-between border-b border-slate-200/90 bg-[#f8fafc]/80 px-4 dark:border-slate-800/80 dark:bg-[#0b1120]/70">
         <div class="flex items-center gap-2">
           <button
             type="button"
             aria-label="Open Menu"
-            class="flex size-9 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 lg:hidden"
+            class="flex size-9 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-200/70 lg:hidden dark:text-slate-300 dark:hover:bg-slate-800"
             @click="mobileDrawerOpen = true"
           >
             <Menu class="size-5" />
@@ -434,7 +434,7 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
             v-if="!sidebarOpen"
             type="button"
             aria-label="Open Sidebar"
-            class="hidden size-9 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 lg:flex"
+            class="hidden size-9 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-200/70 lg:flex dark:text-slate-300 dark:hover:bg-slate-800"
             @click="sidebarOpen = true"
           >
             <PanelLeftOpen class="size-4" />
@@ -442,13 +442,13 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
 
           <div class="flex items-center gap-2">
             <span
-              class="rounded-full bg-sky-50 px-2.5 py-1 text-[11px] font-extrabold tracking-wide text-[#1d63dc] uppercase"
+              class="rounded-full bg-sky-100/80 px-2.5 py-1 text-[11px] font-extrabold tracking-wide text-[#1d63dc] uppercase dark:bg-slate-800 dark:text-sky-300"
             >
               KANCIL AI
             </span>
             <span
               v-if="chatStore.activeSession"
-              class="hidden max-w-[280px] truncate text-sm font-bold text-slate-800 sm:inline"
+              class="hidden max-w-[280px] truncate text-sm font-bold text-slate-800 sm:inline dark:text-slate-200"
             >
               {{ chatStore.activeSession.title }}
             </span>
@@ -474,23 +474,23 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
       >
         <div class="w-full max-w-2xl">
           <div class="mb-6 text-center">
-            <h1 class="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+            <h1 class="text-2xl font-extrabold tracking-tight text-slate-800 sm:text-3xl dark:text-slate-100">
               What would you like Kancil to do?
             </h1>
-            <p class="mt-1.5 text-xs text-slate-500">
+            <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
               A straightforward AI Agent pairing a pure Go + LangChainGo backend with effortless tool orchestration
             </p>
           </div>
 
           <!-- Pill Composer -->
           <form
-            class="flex items-center gap-2 rounded-full border border-slate-200 bg-[#f4f7fb] p-2 shadow-sm transition focus-within:border-[#1d63dc] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#1d63dc]/15"
+            class="flex items-center gap-2 rounded-full border border-slate-300/80 bg-[#f8fafc] p-2 shadow-sm transition focus-within:border-[#1d63dc] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#1d63dc]/15 dark:border-slate-700/80 dark:bg-slate-800/90 dark:focus-within:border-sky-500/70 dark:focus-within:bg-slate-800 dark:focus-within:ring-sky-500/20"
             @submit.prevent="submitPrompt()"
           >
             <button
               type="button"
               aria-label="Add Attachment"
-              class="flex size-9 shrink-0 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-200/70 hover:text-slate-900"
+              class="flex size-9 shrink-0 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-200/70 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-700/70 dark:hover:text-slate-100"
             >
               <Plus class="size-4" />
             </button>
@@ -499,7 +499,7 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
               v-model="promptInput"
               type="text"
               placeholder="Ask Kancil AI..."
-              class="h-9 min-w-0 flex-1 bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400"
+              class="h-9 min-w-0 flex-1 bg-transparent text-sm text-slate-800 outline-none placeholder:text-slate-400 dark:text-slate-100 dark:placeholder:text-slate-400"
             />
 
             <button
@@ -507,8 +507,8 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
               class="hidden items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition sm:inline-flex"
               :class="
                 chatStore.thinkMode
-                  ? 'bg-sky-100 text-[#1d63dc]'
-                  : 'text-slate-500 hover:bg-slate-200/60 hover:text-slate-800'
+                  ? 'bg-sky-100 text-[#1d63dc] dark:bg-sky-500/20 dark:text-sky-300'
+                  : 'text-slate-500 hover:bg-slate-200/60 hover:text-slate-800 dark:text-slate-300 dark:hover:bg-slate-700/70 dark:hover:text-slate-100'
               "
               @click="chatStore.thinkMode = !chatStore.thinkMode"
             >
@@ -519,7 +519,7 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
             <button
               type="button"
               aria-label="Voice Input"
-              class="flex size-9 shrink-0 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-200/70"
+              class="flex size-9 shrink-0 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-200/70 dark:text-slate-400 dark:hover:bg-slate-700/70 dark:hover:text-slate-100"
             >
               <Mic class="size-4" />
             </button>
@@ -540,10 +540,10 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
               v-for="item in suggestions"
               :key="item.label"
               type="button"
-              class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-[#1d63dc]"
+              class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-slate-600 transition hover:bg-slate-200/60 hover:text-[#1d63dc] dark:text-slate-300 dark:hover:bg-slate-800/70 dark:hover:text-sky-300"
               @click="submitPrompt(item.prompt)"
             >
-              <component :is="item.icon" class="size-4 shrink-0 text-slate-400" />
+              <component :is="item.icon" class="size-4 shrink-0 text-slate-400 dark:text-slate-500" />
               <span>{{ item.label }}</span>
             </button>
           </div>
@@ -579,10 +579,10 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
                       :items="blk.items"
                     />
                     <div v-else-if="blk.type === 'text'" class="space-y-1.5">
-                      <h2 v-if="blk.heading" class="text-lg font-extrabold text-slate-900">
+                      <h2 v-if="blk.heading" class="text-lg font-extrabold text-slate-800 dark:text-slate-100">
                         {{ blk.heading }}
                       </h2>
-                      <p v-if="blk.text" class="text-sm leading-relaxed text-slate-700">
+                      <p v-if="blk.text" class="text-sm leading-relaxed text-slate-700 dark:text-slate-300">
                         {{ blk.text }}
                       </p>
                     </div>
@@ -591,20 +591,20 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
                 <template v-else>
                   <AgentTraceBlock v-if="msg.trace" :trace="msg.trace" />
 
-                  <h2 v-if="msg.heading" class="text-lg font-extrabold text-slate-900">
+                  <h2 v-if="msg.heading" class="text-lg font-extrabold text-slate-800 dark:text-slate-100">
                     {{ msg.heading }}
                   </h2>
-                  <p v-if="msg.text" class="text-sm leading-relaxed text-slate-700">
+                  <p v-if="msg.text" class="text-sm leading-relaxed text-slate-700 dark:text-slate-300">
                     {{ msg.text }}
                   </p>
                 </template>
 
                 <ul
                   v-if="msg.highlights?.length"
-                  class="space-y-1.5 rounded-2xl border border-slate-200/80 bg-[#f4f7fb] p-4 text-xs leading-relaxed text-slate-700"
+                  class="space-y-1.5 rounded-2xl border border-slate-200/80 bg-[#f8fafc] p-4 text-xs leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900/75 dark:text-slate-300"
                 >
                   <li v-for="(point, idx) in msg.highlights" :key="idx" class="flex gap-2">
-                    <span class="font-bold text-[#1d63dc]">•</span>
+                    <span class="font-bold text-[#1d63dc] dark:text-sky-400">•</span>
                     <span>{{ point }}</span>
                   </li>
                 </ul>
@@ -642,7 +642,7 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
                 <div class="flex items-center gap-2 pt-1">
                   <button
                     type="button"
-                    class="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                    class="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-500 transition hover:bg-slate-200/60 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                     @click="copyText(msg.id, `${msg.heading ?? ''}\n${msg.text}`)"
                   >
                     <Copy class="size-3.5" />
@@ -652,22 +652,22 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
               </div>
             </div>
 
-            <div v-if="chatStore.isResponding" class="text-xs font-semibold text-slate-400">
+            <div v-if="chatStore.isResponding" class="text-xs font-semibold text-slate-500 dark:text-slate-400">
               Kancil AI is orchestrating response...
             </div>
           </div>
         </div>
 
         <!-- Bottom Sticky Composer -->
-        <div class="shrink-0 border-t border-slate-100 bg-white px-4 pt-3 pb-4">
+        <div class="shrink-0 border-t border-slate-200/90 bg-[#f1f5f9] px-4 pt-3 pb-4 dark:border-slate-800/80 dark:bg-[#0f172a]">
           <form
-            class="mx-auto flex max-w-3xl items-center gap-2 rounded-full border border-slate-200 bg-[#f4f7fb] p-2 shadow-xs focus-within:border-[#1d63dc] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#1d63dc]/15"
+            class="mx-auto flex max-w-3xl items-center gap-2 rounded-full border border-slate-300/80 bg-[#f8fafc] p-2 shadow-xs focus-within:border-[#1d63dc] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#1d63dc]/15 dark:border-slate-700/80 dark:bg-slate-800/90 dark:focus-within:border-sky-500/70 dark:focus-within:bg-slate-800 dark:focus-within:ring-sky-500/20"
             @submit.prevent="submitPrompt()"
           >
             <button
               type="button"
               aria-label="Add Attachment"
-              class="flex size-9 shrink-0 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-200/70"
+              class="flex size-9 shrink-0 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-200/70 dark:text-slate-400 dark:hover:bg-slate-700/70 dark:hover:text-slate-100"
             >
               <Plus class="size-4" />
             </button>
@@ -676,7 +676,7 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
               v-model="promptInput"
               type="text"
               placeholder="Ask a follow-up..."
-              class="h-9 min-w-0 flex-1 bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400"
+              class="h-9 min-w-0 flex-1 bg-transparent text-sm text-slate-800 outline-none placeholder:text-slate-400 dark:text-slate-100 dark:placeholder:text-slate-400"
             />
 
             <button
@@ -684,8 +684,8 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
               class="hidden items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition sm:inline-flex"
               :class="
                 chatStore.thinkMode
-                  ? 'bg-sky-100 text-[#1d63dc]'
-                  : 'text-slate-500 hover:bg-slate-200/60'
+                  ? 'bg-sky-100 text-[#1d63dc] dark:bg-sky-500/20 dark:text-sky-300'
+                  : 'text-slate-500 hover:bg-slate-200/60 dark:text-slate-300 dark:hover:bg-slate-700/70 dark:hover:text-slate-100'
               "
               @click="chatStore.thinkMode = !chatStore.thinkMode"
             >
@@ -696,7 +696,7 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
             <button
               type="button"
               aria-label="Voice Input"
-              class="flex size-9 shrink-0 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-200/70"
+              class="flex size-9 shrink-0 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-200/70 dark:text-slate-400 dark:hover:bg-slate-700/70 dark:hover:text-slate-100"
             >
               <Mic class="size-4" />
             </button>
@@ -709,7 +709,7 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
               <ArrowUp class="size-4" />
             </button>
           </form>
-          <p class="mt-2 text-center text-[11px] text-slate-400">
+          <p class="mt-2 text-center text-[11px] text-slate-400 dark:text-slate-500">
             Kancil AI · Pure-Go + LangChainGo Agent. Verify critical tool outputs before execution.
           </p>
         </div>

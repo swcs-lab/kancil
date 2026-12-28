@@ -209,7 +209,7 @@ function getToolPrefix(kind?: AgentToolKind) {
           <button
             type="button"
             :aria-expanded="Boolean(openItemIds[item.id])"
-            class="flex w-full items-center justify-between gap-2 rounded-lg px-1.5 py-1 text-left text-slate-600 transition hover:bg-slate-100/80"
+            class="flex w-full items-center justify-between gap-2 rounded-lg px-1.5 py-1 text-left text-slate-600 transition hover:bg-slate-200/60 dark:text-slate-300 dark:hover:bg-slate-800/70"
             @click="toggleItem(item.id)"
           >
             <span class="flex min-w-0 items-center gap-2 text-[11px] font-semibold">
@@ -228,7 +228,7 @@ function getToolPrefix(kind?: AgentToolKind) {
 
           <div
             v-if="openItemIds[item.id]"
-            class="mt-1 ml-5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-[11px] text-slate-600"
+            class="mt-1 ml-5 rounded-lg border border-slate-200 bg-[#f8fafc] px-2.5 py-2 text-[11px] text-slate-600 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-300"
           >
             {{ item.label }}
           </div>
@@ -239,7 +239,7 @@ function getToolPrefix(kind?: AgentToolKind) {
           <button
             type="button"
             :aria-expanded="Boolean(openItemIds[item.id])"
-            class="flex w-full items-center justify-between gap-2 rounded-lg px-1.5 py-1 text-left text-slate-600 transition hover:bg-slate-100/80"
+            class="flex w-full items-center justify-between gap-2 rounded-lg px-1.5 py-1 text-left text-slate-600 transition hover:bg-slate-200/60 dark:text-slate-300 dark:hover:bg-slate-800/70"
             @click="toggleItem(item.id)"
           >
             <span class="flex min-w-0 items-center gap-2 text-[11px] font-semibold">
@@ -260,10 +260,10 @@ function getToolPrefix(kind?: AgentToolKind) {
 
           <div
             v-if="openItemIds[item.id]"
-            class="mt-1 ml-5 space-y-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[12px] leading-relaxed text-slate-700"
+            class="mt-1 ml-5 space-y-1 rounded-lg border border-slate-200 bg-[#f8fafc] px-3 py-2 text-[12px] leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-300"
           >
-            <p v-if="item.title" class="font-bold text-slate-800">{{ item.title }}</p>
-            <ul class="list-disc space-y-0.5 pl-4 text-slate-600">
+            <p v-if="item.title" class="font-bold text-slate-800 dark:text-slate-100">{{ item.title }}</p>
+            <ul class="list-disc space-y-0.5 pl-4 text-slate-600 dark:text-slate-300">
               <li v-for="(bullet, bIdx) in item.bullets" :key="bIdx">{{ bullet }}</li>
             </ul>
           </div>
@@ -274,7 +274,7 @@ function getToolPrefix(kind?: AgentToolKind) {
           <button
             type="button"
             :aria-expanded="Boolean(openItemIds[item.id])"
-            class="group flex w-full items-center justify-between gap-2 rounded-lg px-1.5 py-1 text-left transition hover:bg-slate-100/80"
+            class="group flex w-full items-center justify-between gap-2 rounded-lg px-1.5 py-1 text-left transition hover:bg-slate-200/60 dark:hover:bg-slate-800/70"
             @click="toggleItem(item.id)"
           >
             <div class="flex min-w-0 items-center gap-2">
@@ -286,7 +286,7 @@ function getToolPrefix(kind?: AgentToolKind) {
                 :is="getToolIcon(item.tool.kind)"
                 v-else
                 class="size-3.5 shrink-0"
-                :class="item.tool.status === 'failed' ? 'text-red-500' : 'text-slate-400'"
+                :class="item.tool.status === 'failed' ? 'text-red-500' : 'text-slate-400 dark:text-slate-500'"
               />
               <span
                 class="truncate text-[11px]"
@@ -294,13 +294,13 @@ function getToolPrefix(kind?: AgentToolKind) {
                   item.tool.status === 'running'
                     ? 'font-semibold'
                     : item.tool.status === 'failed'
-                      ? 'text-red-600'
-                      : 'text-slate-600'
+                      ? 'text-red-600 dark:text-red-400'
+                      : 'text-slate-600 dark:text-slate-300'
                 "
               >
                 <span
                   class="font-semibold"
-                  :class="item.tool.status === 'running' ? 'ai-text-shimmer' : 'text-slate-500'"
+                  :class="item.tool.status === 'running' ? 'ai-text-shimmer' : 'text-slate-500 dark:text-slate-400'"
                 >
                   {{ getToolPrefix(item.tool.kind) }}
                 </span>
@@ -325,13 +325,13 @@ function getToolPrefix(kind?: AgentToolKind) {
 
           <div
             v-if="openItemIds[item.id]"
-            class="mt-1 ml-5 rounded-lg border border-slate-200 bg-slate-50 p-2 font-mono text-[11px] text-slate-600"
+            class="mt-1 ml-5 rounded-lg border border-slate-200 bg-[#f8fafc] p-2 font-mono text-[11px] text-slate-600 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-300"
           >
             <p class="break-all">
-              <span class="font-bold text-slate-500">Input:</span> {{ item.tool.input }}
+              <span class="font-bold text-slate-500 dark:text-slate-400">Input:</span> {{ item.tool.input }}
             </p>
-            <p v-if="item.tool.output" class="mt-1 break-all text-emerald-700">
-              <span class="font-bold text-slate-500">Output:</span> {{ item.tool.output }}
+            <p v-if="item.tool.output" class="mt-1 break-all text-emerald-700 dark:text-emerald-400">
+              <span class="font-bold text-slate-500 dark:text-slate-400">Output:</span> {{ item.tool.output }}
             </p>
           </div>
         </div>
