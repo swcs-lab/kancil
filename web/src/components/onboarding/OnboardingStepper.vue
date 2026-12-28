@@ -507,7 +507,11 @@ const canProceed = computed(() => {
     return connectionSuccess.value && Boolean(String(formData.model_name || '').trim())
   }
   if (currentStep.value === 3) {
-    return embeddingStatus.value.ready
+    return (
+      !loadingEmbeddingCatalog.value &&
+      !downloadingEmbedding.value &&
+      isSelectedEmbeddingReady.value
+    )
   }
   if (currentStep.value === 6 && formData.password_enabled) {
     const newPwd = String(formData.new_password || '')
@@ -918,7 +922,7 @@ async function finishSetup() {
               <span
                 class="rounded-full px-2.5 py-1 text-[11px] font-bold"
                 :class="
-                  downloadingEmbedding
+                  loadingEmbeddingCatalog || downloadingEmbedding
                     ? 'bg-sky-50 text-[#1d63dc] dark:bg-sky-950/60 dark:text-sky-400'
                     : isSelectedEmbeddingReady
                       ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400'
@@ -926,11 +930,13 @@ async function finishSetup() {
                 "
               >
                 {{
-                  downloadingEmbedding
-                    ? 'Downloading...'
-                    : isSelectedEmbeddingReady
-                      ? 'Ready'
-                      : 'Not Downloaded'
+                  loadingEmbeddingCatalog
+                    ? 'Loading...'
+                    : downloadingEmbedding
+                      ? 'Downloading...'
+                      : isSelectedEmbeddingReady
+                        ? 'Ready'
+                        : 'Not Downloaded'
                 }}
               </span>
             </div>
@@ -1012,26 +1018,36 @@ async function finishSetup() {
               <div class="flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
-                  :disabled="downloadingEmbedding || isSelectedEmbeddingReady || !selectedEmbeddingId"
+                  :disabled="
+                    loadingEmbeddingCatalog ||
+                    downloadingEmbedding ||
+                    isSelectedEmbeddingReady ||
+                    !selectedEmbeddingId
+                  "
                   class="inline-flex items-center gap-2 rounded-xl bg-[#1d63dc] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#1552bc] disabled:cursor-not-allowed disabled:opacity-55"
                   @click="handleDownloadEmbedding"
                 >
-                  <Loader2 v-if="downloadingEmbedding" class="size-3.5 animate-spin" />
+                  <Loader2
+                    v-if="loadingEmbeddingCatalog || downloadingEmbedding"
+                    class="size-3.5 animate-spin"
+                  />
                   <CheckCircle2 v-else-if="isSelectedEmbeddingReady" class="size-3.5" />
                   <Download v-else class="size-3.5" />
                   <span>
                     {{
-                      downloadingEmbedding
-                        ? 'Downloading model...'
-                        : isSelectedEmbeddingReady
-                          ? 'Model Ready Offline'
-                          : 'Download Selected Model'
+                      loadingEmbeddingCatalog
+                        ? 'Loading models...'
+                        : downloadingEmbedding
+                          ? 'Downloading model...'
+                          : isSelectedEmbeddingReady
+                            ? 'Model Ready Offline'
+                            : 'Download Selected Model'
                     }}
                   </span>
                 </button>
 
                 <button
-                  v-if="isSelectedEmbeddingReady && !downloadingEmbedding"
+                  v-if="!loadingEmbeddingCatalog && !downloadingEmbedding && isSelectedEmbeddingReady"
                   type="button"
                   :disabled="testingEmbedding"
                   class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 transition hover:border-[#1d63dc]/40 hover:bg-sky-50 hover:text-[#1d63dc] disabled:opacity-55 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
