@@ -289,3 +289,28 @@ func (s *SQLiteVectorStore) Search(ctx context.Context, namespace string, queryV
 	}
 	return results, nil
 }
+
+// Delete removes a vector document from _vec_vec_docs by namespace and sourceID.
+func (s *SQLiteVectorStore) Delete(ctx context.Context, namespace, sourceID string) error {
+	s.mu.RLock()
+	db := s.db
+	s.mu.RUnlock()
+
+	if db == nil {
+		return errors.New("sqlite-vec store is not initialized")
+	}
+
+	ns := strings.TrimSpace(namespace)
+	if ns == "" {
+		ns = "default"
+	}
+	src := strings.TrimSpace(sourceID)
+	if src == "" {
+		return errors.New("source_id is required")
+	}
+
+	if _, err := db.ExecContext(ctx, `DELETE FROM _vec_vec_docs WHERE dataset_id = ? AND id = ?`, ns, src); err != nil {
+		return fmt.Errorf("delete sqlite-vec document: %w", err)
+	}
+	return nil
+}

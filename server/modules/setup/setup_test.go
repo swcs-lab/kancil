@@ -7,12 +7,43 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"kancil/server/config"
+	"kancil/server/core/vector"
 	"kancil/server/modules/setup/model"
 	"kancil/server/modules/setup/service"
 )
+
+type mockSetupEmbedder struct {
+	dim int
+}
+
+func (m *mockSetupEmbedder) IsReady() bool { return true }
+func (m *mockSetupEmbedder) ModelID() string { return "mock-minilm" }
+func (m *mockSetupEmbedder) ModelPath() string { return "storage/models/mock" }
+func (m *mockSetupEmbedder) Dimensions() int { return m.dim }
+func (m *mockSetupEmbedder) EmbedSingle(_ context.Context, _ string) ([]float32, error) {
+	vec := make([]float32, m.dim)
+	vec[0] = 1.0
+	return vec, nil
+}
+func (m *mockSetupEmbedder) Embed(_ context.Context, texts []string) ([][]float32, error) {
+	out := make([][]float32, len(texts))
+	for i := range texts {
+		vec := make([]float32, m.dim)
+		vec[0] = 1.0
+		out[i] = vec
+	}
+	return out, nil
+}
+func (m *mockSetupEmbedder) SetDimensions(dim int)                       { m.dim = dim }
+func (m *mockSetupEmbedder) IsModelDownloaded(_ string) bool           { return true }
+func (m *mockSetupEmbedder) DownloadAndInit(_ context.Context) error   { return nil }
+func (m *mockSetupEmbedder) DownloadAndInitModel(_ context.Context, _ string) error { return nil }
+func (m *mockSetupEmbedder) Close() error { return nil }
 
 func newTestService(t *testing.T) *service.Service {
 	t.Helper()
@@ -20,7 +51,9 @@ func newTestService(t *testing.T) *service.Service {
 	if err != nil {
 		t.Fatalf("failed to open in-memory database: %v", err)
 	}
-	return service.New(db)
+	svc := service.New(db, nil)
+	svc.SetStorageDir(t.TempDir())
+	return svc
 }
 
 func TestSetupLifecycleAndPasswordVerification(t *testing.T) {
@@ -124,18 +157,122 @@ func TestImportZipAndMarkdown(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	items, err := svc.ImportFiles(req.MultipartForm.File["files"])
+	items, err := svc.ImportFiles(context.Background(), req.MultipartForm.File["files"])
 	if err != nil {
 		t.Fatalf("ImportFiles failed: %v", err)
 	}
 	if len(items) != 2 {
 		t.Fatalf("expected 2 imported items, got %d", len(items))
 	}
-	if items[0].Kind != "skill" || items[0].Name != "sqlite" {
-		t.Fatalf("unexpected first item: %+v", items[0])
+	var gotRule, gotSkill bool
+	for _, it := range items {
+		if it.Kind == "skill" && it.Slug == "sqlite" {
+			gotSkill = true
+		}
+		if it.Kind == "rule" && it.Slug == "clean-code" {
+			gotRule = true
+		}
 	}
-	if items[1].Kind != "rule" || items[1].Name != "clean-code" {
-		t.Fatalf("unexpected second item: %+v", items[1])
+	if !gotSkill || !gotRule {
+		t.Fatalf("unexpected imported items: %+v", items)
+	}
+}
+
+func TestImportSkillZipSavesStorageDBAndVector(t *testing.T) {
+	ctx := context.Background()
+	db, err := config.NewDatabase(":memory:")
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	vs, err := vector.NewSQLiteVectorStore(filepath.Join(t.TempDir(), "vector.db"), 384, "mock-minilm")
+	if err != nil {
+		t.Fatalf("open vector store: %v", err)
+	}
+	defer func() { _ = vs.Close() }()
+
+	tmpStorage := t.TempDir()
+	svc := service.New(db, &mockSetupEmbedder{dim: 384}, vs)
+	svc.SetStorageDir(tmpStorage)
+
+	var zipBuf bytes.Buffer
+	zw := zip.NewWriter(&zipBuf)
+	files := map[string]string{
+		"skills/planning-with-files/SKILL.md":           "---\nname: planning-with-files\ndescription: Persistent markdown planning for agents.\n---\n# Planning\nUse task_plan.md.",
+		"skills/planning-with-files/examples.md":        "# Examples",
+		"skills/planning-with-files/references/ref.md":  "# Ref",
+	}
+	for name, content := range files {
+		fw, cErr := zw.Create(name)
+		if cErr != nil {
+			t.Fatal(cErr)
+		}
+		_, _ = fw.Write([]byte(content))
+	}
+	_ = zw.Close()
+
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	part, err := mw.CreateFormFile("files", "skills.zip")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = part.Write(zipBuf.Bytes())
+	_ = mw.Close()
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/setup/import", &body)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	if err := req.ParseMultipartForm(4 << 20); err != nil {
+		t.Fatal(err)
+	}
+
+	items, err := svc.ImportFiles(ctx, req.MultipartForm.File["files"])
+	if err != nil {
+		t.Fatalf("ImportFiles failed: %v", err)
+	}
+	if len(items) != 1 {
+		t.Fatalf("expected 1 grouped skill package, got %d: %+v", len(items), items)
+	}
+	it := items[0]
+	if it.Slug != "planning-with-files" || it.FileCount != 3 || !it.VectorSynced {
+		t.Fatalf("unexpected skill item: %+v", it)
+	}
+
+	// Verify files on disk under <tmpStorage>/skills/planning-with-files/
+	for _, rel := range []string{"SKILL.md", "examples.md", filepath.Join("references", "ref.md")} {
+		p := filepath.Join(tmpStorage, "skills", "planning-with-files", rel)
+		if _, statErr := os.Stat(p); statErr != nil {
+			t.Fatalf("expected saved file %s: %v", p, statErr)
+		}
+	}
+
+	// Verify skills table in master.db
+	var skillRow model.Skill
+	if err := db.Where("slug = ?", "planning-with-files").First(&skillRow).Error; err != nil {
+		t.Fatalf("expected skill row in SQLite: %v", err)
+	}
+	if !skillRow.VectorSynced || skillRow.FileCount != 3 {
+		t.Fatalf("unexpected skill row: %+v", skillRow)
+	}
+
+	// Verify vector.db search returns the skill
+	qVec := make([]float32, 384)
+	qVec[0] = 1.0
+	hits, err := vs.Search(ctx, "skills", qVec, 3)
+	if err != nil || len(hits) != 1 || hits[0].Document.SourceID != "skill:planning-with-files" {
+		t.Fatalf("expected vector search hit for skill:planning-with-files, got hits=%+v err=%v", hits, err)
+	}
+
+	// Verify DeleteImportedItem cleans up disk, DB, and vector store
+	if err := svc.DeleteImportedItem(ctx, "planning-with-files"); err != nil {
+		t.Fatalf("DeleteImportedItem failed: %v", err)
+	}
+	if _, statErr := os.Stat(filepath.Join(tmpStorage, "skills", "planning-with-files")); !os.IsNotExist(statErr) {
+		t.Fatalf("expected skill dir removed")
+	}
+	var count int64
+	db.Model(&model.Skill{}).Where("slug = ?", "planning-with-files").Count(&count)
+	if count != 0 {
+		t.Fatalf("expected skill row deleted, got count=%d", count)
 	}
 }
 

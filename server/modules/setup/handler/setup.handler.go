@@ -83,13 +83,22 @@ func (h *Handler) Import(c *fiber.Ctx) error {
 		files = form.File["file"]
 	}
 
-	items, err := h.svc.ImportFiles(files)
+	items, err := h.svc.ImportFiles(c.UserContext(), files)
 	if err != nil {
 		return response.Error(c, fiber.StatusBadRequest, err.Error(), "import_failed")
 	}
 	return response.Success(c, fiber.Map{
 		"items": items,
 	})
+}
+
+// DeleteImport removes an imported skill/workflow/rule from storage, SQLite, and vector.db.
+func (h *Handler) DeleteImport(c *fiber.Ctx) error {
+	slug := c.Params("slug")
+	if err := h.svc.DeleteImportedItem(c.UserContext(), slug); err != nil {
+		return response.Error(c, fiber.StatusUnprocessableEntity, err.Error(), "delete_import_failed")
+	}
+	return response.Success(c, fiber.Map{"deleted": true, "slug": slug})
 }
 
 // GenerateSummary produces an AI-generated summary of the onboarding choices.

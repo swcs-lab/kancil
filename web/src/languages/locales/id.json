@@ -131,8 +131,11 @@
       "dropzone": {
         "title": "Letakkan berkas .zip atau .md di sini, atau klik untuk memilih",
         "subtitle": "Mendukung berkas Markdown keterampilan, alur kerja, dan aturan",
-        "parsing": "Memproses berkas..."
-      }
+        "parsing": "Menyusun & mengindeks ke vector DB..."
+      },
+      "items_title": "Item Tersimpan ({count})",
+      "files_count": "{count} berkas",
+      "vector_synced": "Vector DB"
     },
     "security": {
       "title": "Keamanan Akses",

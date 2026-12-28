@@ -5,13 +5,18 @@ import (
 	"gorm.io/gorm"
 
 	"kancil/server/core/embedding"
+	"kancil/server/core/vector"
 	"kancil/server/modules/setup/handler"
 	"kancil/server/modules/setup/service"
 )
 
 // Routes registers onboarding and setup endpoints under /api/v1/setup.
-func Routes(v1 fiber.Router, db *gorm.DB, embedder embedding.Embedder) {
-	svc := service.New(db, embedder)
+func Routes(v1 fiber.Router, db *gorm.DB, embedder embedding.Embedder, vectorStore ...*vector.SQLiteVectorStore) {
+	var vs *vector.SQLiteVectorStore
+	if len(vectorStore) > 0 {
+		vs = vectorStore[0]
+	}
+	svc := service.New(db, embedder, vs)
 	h := handler.New(svc)
 
 	grp := v1.Group("/setup")
@@ -21,6 +26,7 @@ func Routes(v1 fiber.Router, db *gorm.DB, embedder embedding.Embedder) {
 	grp.Get("/embedding/status", h.EmbeddingStatus)
 	grp.Post("/embedding/download", h.DownloadEmbedding)
 	grp.Post("/import", h.Import)
+	grp.Delete("/import/:slug", h.DeleteImport)
 	grp.Post("/progress", h.SaveProgress)
 	grp.Post("/persona/generate-name", h.GeneratePersonaName)
 	grp.Post("/persona/improve-prompt", h.ImprovePersonaPrompt)

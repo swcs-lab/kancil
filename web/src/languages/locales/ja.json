@@ -131,8 +131,11 @@
       "dropzone": {
         "title": ".zip または .md ファイルをここにドロップ、またはクリックして選択",
         "subtitle": "スキル、ワークフロー、ルールの Markdown ファイルに対応",
-        "parsing": "ファイルを解析中..."
-      }
+        "parsing": "AI 整理とベクトル DB 登録を実行中..."
+      },
+      "items_title": "保存済みアイテム ({count})",
+      "files_count": "{count} ファイル",
+      "vector_synced": "Vector DB"
     },
     "security": {
       "title": "アクセスセキュリティ",

@@ -1,14 +1,10 @@
 package service
 
 import (
-	"archive/zip"
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"math/rand/v2"
-	"mime/multipart"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -21,6 +17,7 @@ import (
 
 	"kancil/server/core/agent"
 	"kancil/server/core/embedding"
+	"kancil/server/core/vector"
 	settingsModel "kancil/server/modules/settings/model"
 	settingsService "kancil/server/modules/settings/service"
 	"kancil/server/modules/setup/model"
@@ -42,22 +39,40 @@ const (
 
 // Service encapsulates onboarding, import parsing, AI summary generation, and setup persistence.
 type Service struct {
-	db       *gorm.DB
-	settings *settingsService.Service
-	embedder embedding.Embedder
+	db          *gorm.DB
+	settings    *settingsService.Service
+	embedder    embedding.Embedder
+	vectorStore *vector.SQLiteVectorStore
+	storageDir  string
 }
 
 // New creates a new setup Service.
-func New(db *gorm.DB, embedder ...embedding.Embedder) *Service {
-	var emb embedding.Embedder
-	if len(embedder) > 0 {
-		emb = embedder[0]
+func New(db *gorm.DB, embedder embedding.Embedder, vectorStore ...*vector.SQLiteVectorStore) *Service {
+	var vs *vector.SQLiteVectorStore
+	if len(vectorStore) > 0 {
+		vs = vectorStore[0]
 	}
 	return &Service{
-		db:       db,
-		settings: settingsService.New(db),
-		embedder: emb,
+		db:          db,
+		settings:    settingsService.New(db),
+		embedder:    embedder,
+		vectorStore: vs,
+		storageDir:  "storage",
 	}
+}
+
+// SetStorageDir overrides the base storage directory (primarily for tests).
+func (s *Service) SetStorageDir(dir string) {
+	if strings.TrimSpace(dir) != "" {
+		s.storageDir = strings.TrimSpace(dir)
+	}
+}
+
+func (s *Service) storageRoot() string {
+	if strings.TrimSpace(s.storageDir) == "" {
+		return "storage"
+	}
+	return s.storageDir
 }
 
 // GetStatus returns the current onboarding and access-protection state.
@@ -105,19 +120,13 @@ func (s *Service) GetStatus(ctx context.Context) (model.SetupStatusDTO, error) {
 		Summary:            settingsMap[settingOnboardingSummary],
 	}
 
-	if !initialized && count > 0 {
-		var rows []model.AgentCustomization
-		if err := s.db.WithContext(ctx).Order("id asc").Find(&rows).Error; err == nil {
-			items := make([]model.ImportedItemDTO, 0, len(rows))
-			for _, r := range rows {
-				items = append(items, model.ImportedItemDTO{
-					Kind:     r.Kind,
-					Name:     r.Name,
-					Filename: r.Filename,
-					Content:  r.Content,
-				})
-			}
+	if !initialized {
+		items, loadErr := s.loadImportedItems(ctx)
+		if loadErr == nil && len(items) > 0 {
 			dto.ImportedItems = items
+			if int64(len(items)) > count {
+				dto.ImportedCount = int64(len(items))
+			}
 		}
 	}
 
@@ -183,42 +192,6 @@ func (s *Service) DownloadEmbeddingModel(ctx context.Context) (model.EmbeddingSt
 		return s.GetEmbeddingStatus(), err
 	}
 	return s.GetEmbeddingStatus(), nil
-}
-
-// ImportFiles parses uploaded .md or .zip files into skills, workflows, and rules.
-func (s *Service) ImportFiles(files []*multipart.FileHeader) ([]model.ImportedItemDTO, error) {
-	if len(files) == 0 {
-		return nil, errors.New("no files uploaded")
-	}
-
-	var items []model.ImportedItemDTO
-	for _, fh := range files {
-		ext := strings.ToLower(filepath.Ext(fh.Filename))
-		f, err := fh.Open()
-		if err != nil {
-			return nil, fmt.Errorf("open uploaded file %s: %w", fh.Filename, err)
-		}
-		raw, readErr := io.ReadAll(io.LimitReader(f, maxImportFileBytes*4))
-		_ = f.Close()
-		if readErr != nil {
-			return nil, fmt.Errorf("read uploaded file %s: %w", fh.Filename, readErr)
-		}
-
-		switch ext {
-		case ".md", ".markdown":
-			items = append(items, buildImportedItem(fh.Filename, string(raw)))
-		case ".zip":
-			zipItems, err := parseZipBytes(raw)
-			if err != nil {
-				return nil, fmt.Errorf("parse zip %s: %w", fh.Filename, err)
-			}
-			items = append(items, zipItems...)
-		default:
-			return nil, fmt.Errorf("unsupported file type %s (allowed: .zip, .md)", fh.Filename)
-		}
-	}
-
-	return items, nil
 }
 
 // GenerateSummary uses LangChainGo with the selected AI provider to summarize the user's setup.
@@ -530,68 +503,6 @@ func (s *Service) VerifyPassword(ctx context.Context, password string) (bool, er
 		return false, nil
 	}
 	return true, nil
-}
-
-func parseZipBytes(raw []byte) ([]model.ImportedItemDTO, error) {
-	zr, err := zip.NewReader(bytes.NewReader(raw), int64(len(raw)))
-	if err != nil {
-		return nil, err
-	}
-
-	var items []model.ImportedItemDTO
-	for _, zf := range zr.File {
-		if zf.FileInfo().IsDir() {
-			continue
-		}
-		clean := filepath.ToSlash(zf.Name)
-		if strings.HasPrefix(clean, "__MACOSX/") || strings.HasPrefix(filepath.Base(clean), ".") {
-			continue
-		}
-		ext := strings.ToLower(filepath.Ext(clean))
-		if ext != ".md" && ext != ".markdown" {
-			continue
-		}
-		rc, err := zf.Open()
-		if err != nil {
-			return nil, err
-		}
-		content, readErr := io.ReadAll(io.LimitReader(rc, maxImportFileBytes))
-		_ = rc.Close()
-		if readErr != nil {
-			return nil, readErr
-		}
-		items = append(items, buildImportedItem(clean, string(content)))
-	}
-	return items, nil
-}
-
-func buildImportedItem(pathStr, content string) model.ImportedItemDTO {
-	lower := strings.ToLower(filepath.ToSlash(pathStr))
-	kind := "rule"
-	switch {
-	case strings.Contains(lower, "skill"):
-		kind = "skill"
-	case strings.Contains(lower, "workflow"):
-		kind = "workflow"
-	case strings.Contains(lower, "rule"):
-		kind = "rule"
-	}
-
-	base := filepath.Base(pathStr)
-	name := strings.TrimSuffix(base, filepath.Ext(base))
-	if strings.EqualFold(name, "SKILL") {
-		parent := filepath.Base(filepath.Dir(pathStr))
-		if parent != "." && parent != "/" && parent != "" {
-			name = parent
-		}
-	}
-
-	return model.ImportedItemDTO{
-		Kind:     kind,
-		Name:     name,
-		Filename: pathStr,
-		Content:  content,
-	}
 }
 
 func normalizeKind(kind string) string {

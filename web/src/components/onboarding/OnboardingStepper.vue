@@ -718,7 +718,17 @@ async function uploadFiles(files: File[]) {
   importError.value = ''
   try {
     const items = await setupService.importFiles(files)
-    importedItems.value = [...importedItems.value, ...items]
+    const next = [...importedItems.value]
+    for (const item of items) {
+      const key = item.slug || item.filename
+      const idx = next.findIndex((existing) => (existing.slug || existing.filename) === key)
+      if (idx >= 0) {
+        next[idx] = item
+      } else {
+        next.push(item)
+      }
+    }
+    importedItems.value = next
   } catch (err) {
     importError.value = err instanceof Error ? err.message : 'Failed to import files'
   } finally {
@@ -726,8 +736,16 @@ async function uploadFiles(files: File[]) {
   }
 }
 
-function removeImportedItem(index: number) {
+async function removeImportedItem(index: number) {
+  const item = importedItems.value[index]
   importedItems.value.splice(index, 1)
+  if (item?.slug) {
+    try {
+      await setupService.deleteImport(item.slug)
+    } catch {
+      // ignore non-blocking cleanup error
+    }
+  }
 }
 
 async function loadAISummary() {
@@ -1443,26 +1461,46 @@ async function finishSetup() {
 
             <div v-if="importedItems.length" class="space-y-2">
               <p class="text-xs font-bold text-slate-700 dark:text-slate-300">
-                Imported Items ({{ importedItems.length }})
+                {{ language('onboarding.import.items_title', { count: importedItems.length }) }}
               </p>
-              <div class="max-h-44 space-y-1.5 overflow-y-auto pr-1">
+              <div class="max-h-56 space-y-2 overflow-y-auto pr-1">
                 <div
                   v-for="(item, idx) in importedItems"
-                  :key="`${item.filename}-${idx}`"
-                  class="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-950/40"
+                  :key="`${item.slug || item.filename}-${idx}`"
+                  class="flex items-start justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 dark:border-slate-800 dark:bg-slate-950/40"
                 >
-                  <div class="flex min-w-0 items-center gap-2">
-                    <span
-                      class="rounded bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-[#1d63dc] uppercase dark:bg-sky-950 dark:text-sky-400"
+                  <div class="min-w-0 flex-1 space-y-1">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span
+                        class="rounded bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-[#1d63dc] uppercase dark:bg-sky-950 dark:text-sky-400"
+                      >
+                        {{ item.kind }}
+                      </span>
+                      <span class="truncate text-xs font-semibold text-slate-800 dark:text-slate-200">
+                        {{ item.name }}
+                      </span>
+                      <span
+                        v-if="item.file_count && item.file_count > 1"
+                        class="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                      >
+                        {{ language('onboarding.import.files_count', { count: item.file_count }) }}
+                      </span>
+                      <span
+                        v-if="item.vector_synced"
+                        class="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                      >
+                        {{ language('onboarding.import.vector_synced') }}
+                      </span>
+                    </div>
+                    <p
+                      v-if="item.description"
+                      class="line-clamp-2 text-[11px] leading-relaxed text-slate-600 dark:text-slate-400"
                     >
-                      {{ item.kind }}
-                    </span>
-                    <span class="truncate text-xs font-semibold text-slate-800 dark:text-slate-200">
-                      {{ item.name }}
-                    </span>
-                    <span class="hidden truncate font-mono text-[10px] text-slate-400 sm:inline">
-                      {{ item.filename }}
-                    </span>
+                      {{ item.description }}
+                    </p>
+                    <p class="truncate font-mono text-[10px] text-slate-400">
+                      {{ item.storage_path || item.filename }}
+                    </p>
                   </div>
                   <button
                     type="button"

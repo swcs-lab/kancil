@@ -11,8 +11,15 @@ export const providerSummarySchema = z.object({
 
 export const importedItemSchema = z.object({
   kind: z.enum(['skill', 'workflow', 'rule']),
+  slug: z.string().optional(),
   name: z.string(),
+  description: z.string().optional(),
+  category: z.string().optional(),
+  tags: z.array(z.string()).optional(),
   filename: z.string(),
+  storage_path: z.string().optional(),
+  file_count: z.number().optional(),
+  vector_synced: z.boolean().optional(),
   content: z.string(),
 })
 
@@ -317,6 +324,7 @@ export const setupService = {
     const resp = await fetch('/api/v1/setup/import', {
       method: 'POST',
       body: formData,
+      signal: AbortSignal.timeout(90000),
     })
     const json: unknown = await resp.json()
     if (!resp.ok) {
@@ -328,6 +336,10 @@ export const setupService = {
     }
     const parsed = importResponseSchema.parse(json)
     return parsed.data.items
+  },
+
+  async deleteImport(slug: string): Promise<void> {
+    await http.delete(`setup/import/${encodeURIComponent(slug)}`).json()
   },
 
   async generateSummary(payload: GenerateSummaryPayload): Promise<GenerateSummaryResult> {

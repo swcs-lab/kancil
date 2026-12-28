@@ -131,8 +131,11 @@
       "dropzone": {
         "title": "将 .zip 或 .md 文件拖放到此处，或点击浏览",
         "subtitle": "支持技能、工作流和规则 Markdown 文件",
-        "parsing": "正在解析文件..."
-      }
+        "parsing": "正在用 AI 整理并写入向量库..."
+      },
+      "items_title": "已保存项目 ({count})",
+      "files_count": "{count} 个文件",
+      "vector_synced": "Vector DB"
     },
     "security": {
       "title": "访问安全",

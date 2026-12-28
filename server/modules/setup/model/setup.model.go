@@ -36,6 +36,31 @@ func (AgentCustomization) TableName() string {
 	return "agent_customizations"
 }
 
+// Skill stores organized skill packages persisted in ./storage/skills and indexed in vector.db.
+type Skill struct {
+	ID              uint      `gorm:"primaryKey" json:"id"`
+	Slug            string    `gorm:"size:128;uniqueIndex;not null" json:"slug"`
+	Name            string    `gorm:"size:255;not null" json:"name"`
+	Description     string    `gorm:"type:text" json:"description"`
+	Category        string    `gorm:"size:64" json:"category"`
+	Tags            string    `gorm:"size:512" json:"tags"`
+	StoragePath     string    `gorm:"size:512;not null" json:"storage_path"`
+	EntryFile       string    `gorm:"size:512;not null" json:"entry_file"`
+	FileCount       int       `gorm:"not null;default:1" json:"file_count"`
+	VectorNamespace string    `gorm:"size:64;not null;default:'skills'" json:"vector_namespace"`
+	VectorSourceID  string    `gorm:"size:128;not null" json:"vector_source_id"`
+	VectorDim       int       `gorm:"not null;default:0" json:"vector_dim"`
+	VectorModelID   string    `gorm:"size:256" json:"vector_model_id"`
+	VectorSynced    bool      `gorm:"not null;default:false" json:"vector_synced"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
+}
+
+// TableName sets the SQLite table name.
+func (Skill) TableName() string {
+	return "skills"
+}
+
 // ProviderSummaryDTO exposes active provider info without leaking API secrets.
 type ProviderSummaryDTO struct {
 	ProviderType string `json:"provider_type"`
@@ -45,12 +70,19 @@ type ProviderSummaryDTO struct {
 	HasAPIKey    bool   `json:"has_api_key"`
 }
 
-// ImportedItemDTO represents a parsed skill, workflow, or rule markdown file.
+// ImportedItemDTO represents a parsed skill, workflow, or rule markdown package.
 type ImportedItemDTO struct {
-	Kind     string `json:"kind"`
-	Name     string `json:"name"`
-	Filename string `json:"filename"`
-	Content  string `json:"content"`
+	Kind         string   `json:"kind"`
+	Slug         string   `json:"slug,omitempty"`
+	Name         string   `json:"name"`
+	Description  string   `json:"description,omitempty"`
+	Category     string   `json:"category,omitempty"`
+	Tags         []string `json:"tags,omitempty"`
+	Filename     string   `json:"filename"`
+	StoragePath  string   `json:"storage_path,omitempty"`
+	FileCount    int      `json:"file_count,omitempty"`
+	VectorSynced bool     `json:"vector_synced,omitempty"`
+	Content      string   `json:"content"`
 }
 
 // SetupStatusDTO represents the current onboarding and lock status.

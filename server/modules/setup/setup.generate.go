@@ -11,5 +11,6 @@ func Migrate(db *gorm.DB) error {
 	return db.AutoMigrate(
 		&model.AIProvider{},
 		&model.AgentCustomization{},
+		&model.Skill{},
 	)
 }

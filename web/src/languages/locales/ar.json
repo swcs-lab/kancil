@@ -131,8 +131,11 @@
       "dropzone": {
         "title": "أسقط ملفات .zip أو .md هنا، أو انقر للاستعراض",
         "subtitle": "يدعم ملفات Markdown للمهارات وسير العمل والقواعد",
-        "parsing": "جاري تحليل الملفات..."
-      }
+        "parsing": "جارٍ التنظيم والفهرسة في قاعدة المتجهات..."
+      },
+      "items_title": "العناصر المحفوظة ({count})",
+      "files_count": "{count} ملفات",
+      "vector_synced": "Vector DB"
     },
     "security": {
       "title": "أمان الوصول",

@@ -131,8 +131,11 @@
       "dropzone": {
         "title": "Drop .zip or .md files here, or click to browse",
         "subtitle": "Supports skills, workflows, and rules Markdown files",
-        "parsing": "Parsing files..."
-      }
+        "parsing": "Organizing & indexing to vector DB..."
+      },
+      "items_title": "Saved Items ({count})",
+      "files_count": "{count} files",
+      "vector_synced": "Vector DB"
     },
     "security": {
       "title": "Access Security",
