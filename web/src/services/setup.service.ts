@@ -344,7 +344,7 @@ export const setupService = {
 
   async generateSummary(payload: GenerateSummaryPayload): Promise<GenerateSummaryResult> {
     const res = await parseResponse(
-      http.post('setup/generate-summary', { json: payload }).json(),
+      http.post('setup/generate-summary', { json: payload, timeout: 65000 }).json(),
       generateSummaryResponseSchema,
     )
     return res.data

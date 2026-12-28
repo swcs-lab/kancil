@@ -210,7 +210,7 @@ func (s *Service) GenerateSummary(ctx context.Context, req model.GenerateSummary
 		}
 	}
 
-	llmCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	llmCtx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
 
 	llm, err := agent.NewLLM(llmCtx, agent.ProviderConfig{
@@ -228,7 +228,13 @@ func (s *Service) GenerateSummary(ctx context.Context, req model.GenerateSummary
 	}
 
 	prompt := buildSummaryPrompt(req, modelName)
-	reply, err := llms.GenerateFromSinglePrompt(llmCtx, llm, prompt)
+	reply, err := generatePromptWithRetry(
+		llmCtx,
+		llm,
+		prompt,
+		fastCallOptions(1024),
+		[]llms.CallOption{llms.WithMaxTokens(2048)},
+	)
 	if err != nil || strings.TrimSpace(reply) == "" {
 		warn := "Live AI call unavailable; generated summary locally."
 		if err != nil {
@@ -774,13 +780,24 @@ func buildFallbackSummary(req model.GenerateSummaryRequest, modelName string) st
 	if req.PasswordEnabled {
 		access = "password-protected access"
 	}
-	importDesc := "no custom skills, workflows, or rules imported"
+	importDesc := "None"
 	if len(req.ImportedItems) > 0 {
-		importDesc = fmt.Sprintf("%d imported customization(s)", len(req.ImportedItems))
+		names := make([]string, 0, len(req.ImportedItems))
+		for _, it := range req.ImportedItems {
+			names = append(names, fmt.Sprintf("%s (%s)", it.Name, it.Kind))
+		}
+		importDesc = strings.Join(names, ", ")
+	}
+	embedDesc := strings.TrimSpace(req.EmbeddingModelID)
+	if embedDesc == "" {
+		embedDesc = "Default offline model"
+	}
+	if req.EmbeddingVectorDim > 0 {
+		embedDesc = fmt.Sprintf("%s (%d-dim)", embedDesc, req.EmbeddingVectorDim)
 	}
 
 	return fmt.Sprintf(
-		"Kancil is configured with %s (%s) using the \"%s\" persona, %s, and %s. Your workspace is ready for tool orchestration.",
-		providerLabel, modelName, persona, importDesc, access,
+		"• AI Provider: %s (%s)\n• Offline Embedding: %s\n• Agent Persona: %s\n• Imported Skills & Rules: %s\n• Access Security: %s",
+		providerLabel, modelName, embedDesc, persona, importDesc, access,
 	)
 }

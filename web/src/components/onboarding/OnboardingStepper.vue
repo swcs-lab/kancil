@@ -767,15 +767,30 @@ async function loadAISummary() {
         currentStep.value >= 4
           ? (selectedEmbeddingModel.value?.metadata.vector_dim ?? embeddingStatus.value.dimensions)
           : 0,
-      imported_items: importedItems.value,
+      imported_items: importedItems.value.map((item) => ({
+        kind: item.kind,
+        slug: item.slug,
+        name: item.name,
+        filename: item.filename,
+        content: '',
+      })),
       password_enabled: Boolean(formData.password_enabled),
     })
     generatedSummary.value = res.summary
     summarySource.value = res.generated_by
     summaryWarning.value = res.warning ?? ''
-  } catch {
-    generatedSummary.value = `Kancil is configured with ${selectedProvider.value.label} (${chosenModel}).`
+  } catch (err) {
+    const persona = String(formData.persona_name || '').trim() || 'Kancil'
+    const embed = selectedEmbeddingId.value || embeddingStatus.value.model_id || '-'
+    const skillNames = importedItems.value.map((i) => i.name).join(', ') || '-'
+    generatedSummary.value = [
+      `• ${selectedProvider.value.label} (${chosenModel})`,
+      `• ${embed}`,
+      `• ${persona}`,
+      `• ${skillNames}`,
+    ].join('\n')
     summarySource.value = 'fallback'
+    summaryWarning.value = err instanceof Error ? err.message : ''
   } finally {
     generatingSummary.value = false
   }
