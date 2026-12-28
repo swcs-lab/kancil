@@ -366,6 +366,23 @@
       "security_label": "Keamanan Akses",
       "security_protected": "Dilindungi kata sandi",
       "security_open": "Akses terbuka (tanpa kata sandi)"
+    },
+    "secondary": {
+      "toggle": "Buka/Tutup Bilah Sisi Sekunder",
+      "tab_explorer": "Penjelajah",
+      "tab_source_control": "Kontrol Sumber",
+      "filter_placeholder": "Saring...",
+      "refresh": "Muat ulang",
+      "collapse_all": "Tutup semua folder",
+      "empty_files": "Tidak ada berkas",
+      "empty_changes": "Tidak ada perubahan",
+      "commit_placeholder": "Pesan commit",
+      "commit_button": "Commit",
+      "committing": "Melakukan commit...",
+      "generate_commit": "Buat pesan commit dengan AI",
+      "binary_file": "Pratinjau berkas biner tidak didukung.",
+      "back_to_tree": "Kembali ke daftar berkas",
+      "changes_count": "Perubahan ({count})"
     }
   }
 }

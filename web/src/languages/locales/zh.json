@@ -366,6 +366,23 @@
       "security_label": "访问保护",
       "security_protected": "已启用密码保护",
       "security_open": "开放访问（无密码）"
+    },
+    "secondary": {
+      "toggle": "切换辅助侧边栏",
+      "tab_explorer": "资源管理器",
+      "tab_source_control": "源代码管理",
+      "filter_placeholder": "筛选...",
+      "refresh": "刷新",
+      "collapse_all": "全部折叠",
+      "empty_files": "未找到文件",
+      "empty_changes": "工作区无更改",
+      "commit_placeholder": "提交信息",
+      "commit_button": "提交",
+      "committing": "正在提交...",
+      "generate_commit": "使用 AI 生成提交信息",
+      "binary_file": "不支持预览二进制文件。",
+      "back_to_tree": "返回文件列表",
+      "changes_count": "更改 ({count})"
     }
   }
 }

@@ -366,6 +366,23 @@
       "security_label": "Защита доступа",
       "security_protected": "Защищено паролем",
       "security_open": "Открытый доступ (без пароля)"
+    },
+    "secondary": {
+      "toggle": "Переключить дополнительную боковую панель",
+      "tab_explorer": "Проводник",
+      "tab_source_control": "Система контроля версий",
+      "filter_placeholder": "Фильтр...",
+      "refresh": "Обновить",
+      "collapse_all": "Свернуть всё",
+      "empty_files": "Файлы не найдены",
+      "empty_changes": "Нет изменений",
+      "commit_placeholder": "Сообщение коммита",
+      "commit_button": "Commit",
+      "committing": "Выполнение commit...",
+      "generate_commit": "Сгенерировать сообщение с ИИ",
+      "binary_file": "Предпросмотр бинарных файлов не поддерживается.",
+      "back_to_tree": "Назад к файлам",
+      "changes_count": "Изменения ({count})"
     }
   }
 }

@@ -366,6 +366,23 @@
       "security_label": "Access Protection",
       "security_protected": "Password protected",
       "security_open": "Open access (no password)"
+    },
+    "secondary": {
+      "toggle": "Toggle Secondary Side Bar",
+      "tab_explorer": "Explorer",
+      "tab_source_control": "Source Control",
+      "filter_placeholder": "Filter...",
+      "refresh": "Refresh",
+      "collapse_all": "Collapse all",
+      "empty_files": "No files found",
+      "empty_changes": "Working tree clean",
+      "commit_placeholder": "Commit message",
+      "commit_button": "Commit",
+      "committing": "Committing...",
+      "generate_commit": "Generate commit message with AI",
+      "binary_file": "Binary file preview is not supported.",
+      "back_to_tree": "Back to files",
+      "changes_count": "Changes ({count})"
     }
   }
 }

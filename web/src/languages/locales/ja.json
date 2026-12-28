@@ -366,6 +366,23 @@
       "security_label": "アクセス保護",
       "security_protected": "パスワード保護あり",
       "security_open": "オープンアクセス（パスワードなし）"
+    },
+    "secondary": {
+      "toggle": "セカンダリサイドバーを切り替え",
+      "tab_explorer": "エクスプローラー",
+      "tab_source_control": "ソース管理",
+      "filter_placeholder": "フィルター...",
+      "refresh": "更新",
+      "collapse_all": "すべて折りたたむ",
+      "empty_files": "ファイルが見つかりません",
+      "empty_changes": "変更はありません",
+      "commit_placeholder": "コミットメッセージ",
+      "commit_button": "コミット",
+      "committing": "コミット中...",
+      "generate_commit": "AI でコミットメッセージを生成",
+      "binary_file": "バイナリファイルのプレビューには対応していません。",
+      "back_to_tree": "ファイル一覧に戻る",
+      "changes_count": "変更 ({count})"
     }
   }
 }

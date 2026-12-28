@@ -1,0 +1,22 @@
+package workspace
+
+import (
+	"github.com/gofiber/fiber/v2"
+	"gorm.io/gorm"
+
+	"kancil/server/modules/workspace/handler"
+	"kancil/server/modules/workspace/service"
+)
+
+// Routes registers workspace explorer and source control endpoints under /api/v1/workspace.
+func Routes(v1 fiber.Router, db *gorm.DB) {
+	svc := service.New(db)
+	h := handler.New(svc)
+
+	grp := v1.Group("/workspace")
+	grp.Get("/tree", h.Tree)
+	grp.Get("/file", h.File)
+	grp.Get("/git", h.GitStatus)
+	grp.Post("/git/commit", h.GitCommit)
+	grp.Post("/git/generate-message", h.GitGenerateMessage)
+}

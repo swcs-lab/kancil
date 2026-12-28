@@ -11,11 +11,13 @@ import {
   HiOutlineXMark as X,
 } from 'vue-icons-plus/hi2'
 import {
+  RiLayoutRightLine as PanelRight,
   RiRobot2Line as Bot,
   RiSidebarFoldLine as PanelLeftClose,
   RiSidebarUnfoldLine as PanelLeftOpen,
 } from 'vue-icons-plus/ri'
 import ThemeToggleButton from '@/components/common/ThemeToggleButton.vue'
+import SecondarySidebar, { type SecondaryTab } from '@/components/layout/SecondarySidebar.vue'
 import OnboardingStepper from '@/components/onboarding/OnboardingStepper.vue'
 import SplashScreen from '@/components/onboarding/SplashScreen.vue'
 import DynamicForm from '@/components/pkg/DynamicForm.vue'
@@ -48,6 +50,29 @@ const unlockFields = computed<DynamicFormField[]>(() => [
 const unlocking = ref(false)
 const sidebarOpen = ref(true)
 const mobileDrawerOpen = ref(false)
+const secondaryOpen = ref(
+  typeof localStorage !== 'undefined' && localStorage.getItem('kancil-secondary-open') === '1',
+)
+const secondaryTab = ref<SecondaryTab>(
+  typeof localStorage !== 'undefined' &&
+    localStorage.getItem('kancil-secondary-tab') === 'source-control'
+    ? 'source-control'
+    : 'explorer',
+)
+
+function toggleSecondary() {
+  secondaryOpen.value = !secondaryOpen.value
+  if (typeof localStorage !== 'undefined') {
+    localStorage.setItem('kancil-secondary-open', secondaryOpen.value ? '1' : '0')
+  }
+}
+
+function setSecondaryTab(tab: SecondaryTab) {
+  secondaryTab.value = tab
+  if (typeof localStorage !== 'undefined') {
+    localStorage.setItem('kancil-secondary-tab', tab)
+  }
+}
 
 onMounted(() => {
   if (!setupStore.status) {
@@ -338,10 +363,31 @@ async function navigateTo(path: string) {
 
         <div class="flex items-center gap-2">
           <ThemeToggleButton />
+          <button
+            type="button"
+            :aria-label="language('workspace.secondary.toggle')"
+            :title="language('workspace.secondary.toggle')"
+            class="inline-flex size-9 items-center justify-center rounded-xl border transition"
+            :class="
+              secondaryOpen
+                ? 'border-[#1d63dc]/50 bg-sky-50 text-[#1d63dc] dark:border-sky-500/50 dark:bg-slate-800 dark:text-sky-400'
+                : 'border-slate-200 bg-white text-slate-600 hover:border-[#1d63dc]/40 hover:bg-sky-50 hover:text-[#1d63dc] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-sky-500/40 dark:hover:bg-slate-800 dark:hover:text-sky-400'
+            "
+            @click="toggleSecondary"
+          >
+            <PanelRight class="size-4" />
+          </button>
         </div>
       </header>
 
       <slot />
     </div>
+
+    <SecondarySidebar
+      :open="secondaryOpen"
+      :active-tab="secondaryTab"
+      @update:active-tab="setSecondaryTab"
+      @close="toggleSecondary"
+    />
   </div>
 </template>

@@ -366,6 +366,23 @@
       "security_label": "حماية الوصول",
       "security_protected": "محمي بكلمة مرور",
       "security_open": "وصول مفتوح (بدون كلمة مرور)"
+    },
+    "secondary": {
+      "toggle": "تبديل الشريط الجانبي الثانوي",
+      "tab_explorer": "المستكشف",
+      "tab_source_control": "التحكم بالمصدر",
+      "filter_placeholder": "تصفية...",
+      "refresh": "تحديث",
+      "collapse_all": "طي الكل",
+      "empty_files": "لا توجد ملفات",
+      "empty_changes": "لا توجد تغييرات",
+      "commit_placeholder": "رسالة الالتزام",
+      "commit_button": "التزام",
+      "committing": "جارٍ الالتزام...",
+      "generate_commit": "إنشاء رسالة التزام بالذكاء الاصطناعي",
+      "binary_file": "معاينة الملفات الثنائية غير مدعومة.",
+      "back_to_tree": "العودة إلى الملفات",
+      "changes_count": "التغييرات ({count})"
     }
   }
 }
