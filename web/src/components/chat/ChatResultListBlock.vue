@@ -1,5 +1,11 @@
 <script setup lang="ts">
-import { Bot, Cpu, Database, Globe, Terminal } from 'lucide-vue-next'
+import {
+  HiOutlineCircleStack as Database,
+  HiOutlineCommandLine as Terminal,
+  HiOutlineCpuChip as Cpu,
+  HiOutlineGlobeAlt as Globe,
+} from 'vue-icons-plus/hi2'
+import { RiRobot2Line as Bot } from 'vue-icons-plus/ri'
 import type { AgentTraceData } from '@/components/chat/AgentTraceBlock.vue'
 
 export interface AgentResultItem {

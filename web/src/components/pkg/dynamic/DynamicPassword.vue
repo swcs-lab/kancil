@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { Eye, EyeOff } from 'lucide-vue-next'
+import { HiOutlineEye as Eye, HiOutlineEyeSlash as EyeOff } from 'vue-icons-plus/hi2'
 
 const props = withDefaults(
   defineProps<{

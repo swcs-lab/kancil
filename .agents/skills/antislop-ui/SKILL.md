@@ -183,11 +183,11 @@ Direction is not optional for shippable UI. Check for `DESIGN.md` or `design.md`
 - **Why:** these glyphs are the generic vocabulary of "AI product". They communicate nothing about the specific feature.
 - **Fix:** use icons genuinely relevant to the content, with the relevance written down when the glyph is generic (R-04). If no appropriate icon exists, use none. The feature label does the work.
 
-### Lucide Icons
+### No Lucide Icons
 
-- **Tell:** every icon comes from the same thin-stroke, rounded-corner library (Lucide or a visual clone), so all icons share one recognizable look.
-- **Why:** a single default icon library makes every AI site's icons identical, so the icons stop telling you anything about the product. The glyphs may be relevant; the uniform library look is the tell.
-- **Fix:** the icon set is a visual choice, not a default (R-04). Pick icons for relevance first; then decide whether the library's weight and stroke suit the product's character. Two icons that look "same-ish" can still read as yours if the set is a decision, not an import.
+- **Tell:** any import from `lucide-vue-next`, `lucide-react`, or Lucide visual clones — every AI-generated app defaults to the exact same thin-stroke, rounded-corner Lucide library.
+- **Why:** using Lucide by default makes the interface immediately read as generic AI-generated output, stripping away any deliberate visual character.
+- **Fix:** **No Lucide Icons.** Always use **`vue-icons-plus`** (e.g., `vue-icons-plus/hi2`, `vue-icons-plus/ri`, `vue-icons-plus/tb`) for all UI icons instead of `lucide-vue-next`. Choose an icon pack whose weight and geometry match the product's design system.
 
 ### Emoji as Decoration
 

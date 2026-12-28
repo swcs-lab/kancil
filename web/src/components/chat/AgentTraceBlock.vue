@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import {
-  Brain,
-  ChevronDown,
-  ChevronRight,
-  Eye,
-  FilePenLine,
-  Globe,
-  Loader2,
-  Sparkles,
-  Terminal,
-} from 'lucide-vue-next'
+  HiOutlineArrowPath as Loader2,
+  HiOutlineChevronDown as ChevronDown,
+  HiOutlineChevronRight as ChevronRight,
+  HiOutlineCommandLine as Terminal,
+  HiOutlineEye as Eye,
+  HiOutlineGlobeAlt as Globe,
+  HiOutlinePencilSquare as FilePenLine,
+  HiOutlineSparkles as Sparkles,
+} from 'vue-icons-plus/hi2'
+import { RiBrainLine as Brain } from 'vue-icons-plus/ri'
 
 export type AgentToolKind = 'web_search' | 'read' | 'write' | 'tool' | 'command'
 

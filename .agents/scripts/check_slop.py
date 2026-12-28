@@ -41,6 +41,11 @@ RULES = [
         re.compile(r"bg-(?:amber|emerald|rose|purple|pink|cyan|violet|fuchsia|lime|teal)-(?:400|500)/(?:10|15|20)|text-(?:amber|emerald|rose|purple|pink|cyan|violet|fuchsia|lime|teal)-300"),
         "Neon/candy-tinted micro-badge detected (antislop-ui: Neon / Candy-Tinted Micro-Badges).",
     ),
+    (
+        "no_lucide_icons",
+        re.compile(r"""from\s+['"]lucide-vue-next['"]"""),
+        "Lucide Icons are forbidden (antislop-ui: No Lucide Icons). Use vue-icons-plus instead.",
+    ),
 ]
 
 errors: list[str] = []

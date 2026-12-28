@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch, type CSSProperties } from 'vue'
-import { ChevronDown, X } from 'lucide-vue-next'
+import { HiOutlineChevronDown as ChevronDown, HiOutlineXMark as X } from 'vue-icons-plus/hi2'
 import { cn } from '@/lib/utils'
 import SearchableSelectList, {
   type SearchableSelectOption,

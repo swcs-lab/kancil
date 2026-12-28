@@ -18,7 +18,7 @@ Project guidelines and architecture rules for AI agents and contributors working
   - **Vue 3** (TypeScript, `<script setup>`, Vite)
   - **Tailwind CSS v4** (`@tailwindcss/vite`)
   - **Vue Router**, **Pinia**, **`@pinia/colada`**, **`ky`**, **`zod`**
-  - **Icons**: `lucide-vue-next`
+  - **Icons**: `vue-icons-plus` (never use `lucide-vue-next`)
 - **Single-Binary Embed & Distribution**:
   - `main.go` embeds `web/dist` via `//go:embed all:web/dist` and `fs.Sub(embeddedFrontend, "web/dist")`.
   - `Dockerfile`: Multi-stage build (`node:22-alpine` -> `golang:1.27-alpine` `CGO_ENABLED=0` -> `scratch`) with `/app/bin/kancil` and `/app/storage`.

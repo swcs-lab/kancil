@@ -2,22 +2,22 @@
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import gsap from 'gsap'
 import {
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  CheckCircle2,
-  Cpu,
-  Download,
-  FileCode2,
-  FileUp,
-  Globe,
-  HardDrive,
-  Loader2,
-  Lock,
-  Sparkles,
-  Trash2,
-  UserCheck,
-} from 'lucide-vue-next'
+  HiOutlineArrowDownTray as Download,
+  HiOutlineArrowLeft as ArrowLeft,
+  HiOutlineArrowPath as Loader2,
+  HiOutlineArrowRight as ArrowRight,
+  HiOutlineArrowUpTray as FileUp,
+  HiOutlineCheck as Check,
+  HiOutlineCheckCircle as CheckCircle2,
+  HiOutlineCodeBracket as FileCode2,
+  HiOutlineCpuChip as Cpu,
+  HiOutlineGlobeAlt as Globe,
+  HiOutlineLockClosed as Lock,
+  HiOutlineServer as HardDrive,
+  HiOutlineSparkles as Sparkles,
+  HiOutlineTrash as Trash2,
+} from 'vue-icons-plus/hi2'
+import { RiUserFollowLine as UserCheck } from 'vue-icons-plus/ri'
 import ThemeToggleButton from '@/components/common/ThemeToggleButton.vue'
 import DynamicForm from '@/components/pkg/DynamicForm.vue'
 import type {

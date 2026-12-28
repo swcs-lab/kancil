@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Moon, Sun } from 'lucide-vue-next'
+import { HiOutlineMoon as Moon, HiOutlineSun as Sun } from 'vue-icons-plus/hi2'
 import { useThemeStore } from '@/stores/themeStore'
 
 const themeStore = useThemeStore()

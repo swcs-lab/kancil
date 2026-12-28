@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { CheckCircle2, Loader2, PlugZap, XCircle } from 'lucide-vue-next'
+import {
+  HiOutlineArrowPath as Loader2,
+  HiOutlineCheckCircle as CheckCircle2,
+  HiOutlineXCircle as XCircle,
+} from 'vue-icons-plus/hi2'
+import { RiPlugLine as PlugZap } from 'vue-icons-plus/ri'
 import DynamicCol from '@/components/pkg/dynamic/DynamicCol.vue'
 import DynamicPassword from '@/components/pkg/dynamic/DynamicPassword.vue'
 import DynamicSelect from '@/components/pkg/dynamic/DynamicSelect.vue'

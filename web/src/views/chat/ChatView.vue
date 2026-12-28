@@ -2,29 +2,31 @@
 import { nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { z } from 'zod'
 import {
-  ArrowUp,
-  AudioLines,
-  Bot,
-  Brain,
-  Copy,
-  Cpu,
-  Database,
-  Globe,
-  Lock,
-  Menu,
-  MessageSquarePlus,
-  Mic,
-  PanelLeftClose,
-  PanelLeftOpen,
-  PenLine,
-  Plus,
-  Search,
-  Settings,
-  Sparkles,
-  Terminal,
-  Wrench,
-  X,
-} from 'lucide-vue-next'
+  HiOutlineArrowUp as ArrowUp,
+  HiOutlineBars3 as Menu,
+  HiOutlineChatBubbleLeftRight as MessageSquarePlus,
+  HiOutlineCircleStack as Database,
+  HiOutlineCog6Tooth as Settings,
+  HiOutlineCommandLine as Terminal,
+  HiOutlineCpuChip as Cpu,
+  HiOutlineDocumentDuplicate as Copy,
+  HiOutlineGlobeAlt as Globe,
+  HiOutlineLockClosed as Lock,
+  HiOutlineMagnifyingGlass as Search,
+  HiOutlinePencil as PenLine,
+  HiOutlinePlus as Plus,
+  HiOutlineSparkles as Sparkles,
+  HiOutlineWrenchScrewdriver as Wrench,
+  HiOutlineXMark as X,
+} from 'vue-icons-plus/hi2'
+import {
+  RiBrainLine as Brain,
+  RiEqualizerLine as AudioLines,
+  RiMicLine as Mic,
+  RiRobot2Line as Bot,
+  RiSidebarFoldLine as PanelLeftClose,
+  RiSidebarUnfoldLine as PanelLeftOpen,
+} from 'vue-icons-plus/ri'
 import AgentTraceBlock from '@/components/chat/AgentTraceBlock.vue'
 import ChatResultListBlock from '@/components/chat/ChatResultListBlock.vue'
 import ThemeToggleButton from '@/components/common/ThemeToggleButton.vue'

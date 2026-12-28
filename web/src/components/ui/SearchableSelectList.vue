@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch, type CSSProperties } from 'vue'
-import { Check, Search } from 'lucide-vue-next'
+import { HiOutlineCheck as Check, HiOutlineMagnifyingGlass as Search } from 'vue-icons-plus/hi2'
 import { cn } from '@/lib/utils'
 
 export interface SearchableSelectOption {
