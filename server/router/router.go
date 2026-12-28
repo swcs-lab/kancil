@@ -22,6 +22,7 @@ import (
 	"kancil/server/core/embedding"
 	"kancil/server/core/realtime"
 	"kancil/server/core/response"
+	embeddingmod "kancil/server/modules/embedding"
 	"kancil/server/modules/setup"
 )
 
@@ -101,11 +102,12 @@ func NewApp(db *gorm.DB, embedder embedding.Embedder, webFS fs.FS, version strin
 		}
 		return response.Success(c, fiber.Map{
 			"embeddings": vectors,
-			"dimensions": embedding.DefaultDim,
+			"dimensions": embedder.Dimensions(),
 		})
 	})
 
 	setup.Routes(v1, db, embedder)
+	embeddingmod.Routes(v1, db, embedder, webFS)
 
 	// Never fall back to SPA index.html for unknown API routes.
 	app.Use("/api/*", func(c *fiber.Ctx) error {

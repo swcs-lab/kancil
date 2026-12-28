@@ -7,6 +7,9 @@ export interface SearchableSelectOption {
   value: string
   label: string
   disabled?: boolean
+  tooltip?: string
+  badge?: string
+  badgeTone?: 'recommended' | 'compatible' | 'tight' | 'insufficient'
 }
 
 const props = withDefaults(
@@ -33,6 +36,22 @@ const emit = defineEmits<{
 const rootRef = ref<HTMLDivElement | null>(null)
 const searchQuery = ref('')
 const searchInputRef = ref<HTMLInputElement | null>(null)
+const hoveredOption = ref<SearchableSelectOption | null>(null)
+
+function badgeClass(tone?: SearchableSelectOption['badgeTone']): string {
+  switch (tone) {
+    case 'recommended':
+      return 'bg-emerald-500/15 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
+    case 'compatible':
+      return 'bg-sky-500/15 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300'
+    case 'tight':
+      return 'bg-amber-500/15 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300'
+    case 'insufficient':
+      return 'bg-rose-500/15 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300'
+    default:
+      return 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+  }
+}
 
 defineExpose({ rootRef })
 
@@ -87,6 +106,7 @@ watch(
         :key="opt.value"
         type="button"
         :disabled="opt.disabled"
+        :title="opt.tooltip"
         :class="
           cn(
             'flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition',
@@ -96,13 +116,23 @@ watch(
             opt.disabled ? 'cursor-not-allowed opacity-50' : '',
           )
         "
+        @mouseenter="hoveredOption = opt"
+        @mouseleave="hoveredOption = null"
         @click="emit('select', opt.value)"
       >
         <span class="truncate font-mono">{{ opt.label }}</span>
-        <Check
-          v-if="opt.value === value"
-          class="size-3.5 shrink-0 text-[#1d63dc] dark:text-sky-400"
-        />
+        <span class="flex shrink-0 items-center gap-1.5">
+          <span
+            v-if="opt.badge"
+            :class="cn('rounded-full px-1.5 py-0.5 text-[10px] font-semibold', badgeClass(opt.badgeTone))"
+          >
+            {{ opt.badge }}
+          </span>
+          <Check
+            v-if="opt.value === value"
+            class="size-3.5 shrink-0 text-[#1d63dc] dark:text-sky-400"
+          />
+        </span>
       </button>
 
       <div
@@ -111,6 +141,14 @@ watch(
       >
         {{ emptyText }}
       </div>
+    </div>
+
+    <div
+      v-if="hoveredOption?.tooltip"
+      class="border-t border-slate-100 bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-slate-600 dark:border-slate-800 dark:bg-slate-950/80 dark:text-slate-300"
+    >
+      <span class="font-semibold text-slate-800 dark:text-slate-100">{{ hoveredOption.value }}:</span>
+      {{ hoveredOption.tooltip }}
     </div>
   </div>
 </template>

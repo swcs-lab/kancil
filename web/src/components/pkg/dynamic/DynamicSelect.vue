@@ -30,6 +30,9 @@ const selectOptions = computed<SearchableSelectOption[]>(() => {
     value: String(o.value),
     label: o.label,
     disabled: o.disabled,
+    tooltip: o.tooltip,
+    badge: o.badge,
+    badgeTone: o.badgeTone,
   }))
 })
 

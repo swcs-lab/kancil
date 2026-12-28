@@ -16,9 +16,9 @@ import (
 )
 
 const (
-	// DefaultModelID is the Hugging Face model used for offline 384-dim embeddings.
+	// DefaultModelID is the default Hugging Face model used for offline 384-dim embeddings.
 	DefaultModelID = "sentence-transformers/all-MiniLM-L6-v2"
-	// DefaultDim is the vector dimension produced by all-MiniLM-L6-v2.
+	// DefaultDim is the default vector dimension produced by all-MiniLM-L6-v2.
 	DefaultDim = 384
 )
 
@@ -29,43 +29,70 @@ type Embedder interface {
 	IsReady() bool
 	ModelPath() string
 	ModelID() string
+	Dimensions() int
+	IsModelDownloaded(modelID string) bool
 	DownloadAndInit(ctx context.Context) error
+	DownloadAndInitModel(ctx context.Context, modelID string) error
 	Close() error
 }
 
 // Service wraps a singleton hugot ONNX Runtime session and feature-extraction pipeline.
 type Service struct {
 	mu        sync.Mutex
+	baseDir   string
+	modelID   string
 	modelPath string
+	dim       int
 	session   *hugot.Session
 	pipeline  *pipelines.FeatureExtractionPipeline
 }
 
-// NewService creates an embedding Service and eagerly loads the pipeline if the local model is already present.
+// NewService creates an embedding Service and eagerly loads the pipeline if a local model is already present.
 func NewService(modelPath string) (*Service, error) {
 	if strings.TrimSpace(modelPath) == "" {
 		modelPath = filepath.Join("models", "all-MiniLM-L6-v2")
 	}
-	svc := &Service{modelPath: modelPath}
+	baseDir := filepath.Dir(modelPath)
+	if baseDir == "" || baseDir == "." {
+		baseDir = "models"
+	}
+	svc := &Service{
+		baseDir:   baseDir,
+		modelID:   DefaultModelID,
+		modelPath: modelPath,
+		dim:       DefaultDim,
+	}
 
-	if resolved := svc.findExistingModelDir(); resolved != "" {
-		if err := svc.initPipeline(context.Background(), resolved); err != nil {
+	if resolved := svc.findExistingModelDir(DefaultModelID); resolved != "" {
+		if err := svc.initPipeline(context.Background(), DefaultModelID, resolved); err != nil {
 			return svc, err
 		}
 	}
 	return svc, nil
 }
 
-// ModelID returns the Hugging Face model identifier.
+// ModelID returns the active Hugging Face model identifier.
 func (s *Service) ModelID() string {
-	return DefaultModelID
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.modelID
 }
 
-// ModelPath returns the configured local model directory.
+// ModelPath returns the configured or active local model directory.
 func (s *Service) ModelPath() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.modelPath
+}
+
+// Dimensions returns the embedding vector dimension of the active model.
+func (s *Service) Dimensions() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.dim > 0 {
+		return s.dim
+	}
+	return DefaultDim
 }
 
 // IsReady reports whether the ONNX session and embedding pipeline are initialized.
@@ -75,32 +102,65 @@ func (s *Service) IsReady() bool {
 	return s.session != nil && s.pipeline != nil
 }
 
-// DownloadAndInit downloads sentence-transformers/all-MiniLM-L6-v2 if missing and initializes the pipeline.
+// IsModelDownloaded checks if a catalog model ID already exists on disk.
+func (s *Service) IsModelDownloaded(modelID string) bool {
+	return s.findExistingModelDir(modelID) != ""
+}
+
+// DownloadAndInit downloads and initializes the default embedding model.
 func (s *Service) DownloadAndInit(ctx context.Context) error {
+	return s.DownloadAndInitModel(ctx, DefaultModelID)
+}
+
+// DownloadAndInitModel downloads the specified modelID from Hugging Face if missing and initializes the pipeline.
+func (s *Service) DownloadAndInitModel(ctx context.Context, modelID string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-
-	if existing := s.findExistingModelDir(); existing != "" {
-		return s.initPipeline(ctx, existing)
+	targetID := strings.TrimSpace(modelID)
+	if targetID == "" {
+		targetID = DefaultModelID
 	}
 
-	destParent := filepath.Dir(s.modelPath)
-	if destParent == "" || destParent == "." {
-		destParent = "models"
+	if existing := s.findExistingModelDir(targetID); existing != "" {
+		return s.initPipeline(ctx, targetID, existing)
 	}
-	if err := os.MkdirAll(destParent, 0o750); err != nil {
+
+	if err := os.MkdirAll(s.baseDir, 0o750); err != nil {
 		return fmt.Errorf("create models directory: %w", err)
 	}
 
 	dlOpts := hugot.NewDownloadOptions()
-	dlOpts.OnnxFilePath = "onnx/model.onnx"
-	downloadedPath, err := hugot.DownloadModel(ctx, DefaultModelID, destParent, dlOpts)
+	downloadedPath, err := hugot.DownloadModel(ctx, targetID, s.baseDir, dlOpts)
+	if err != nil && strings.Contains(err.Error(), "multiple .onnx files") {
+		dlOpts.OnnxFilePath = pickPreferredOnnxPath(err.Error())
+		downloadedPath, err = hugot.DownloadModel(ctx, targetID, s.baseDir, dlOpts)
+	}
 	if err != nil {
-		return fmt.Errorf("download %s: %w", DefaultModelID, err)
+		return fmt.Errorf("download %s: %w", targetID, err)
 	}
 
-	return s.initPipeline(ctx, downloadedPath)
+	return s.initPipeline(ctx, targetID, downloadedPath)
+}
+
+func pickPreferredOnnxPath(errMsg string) string {
+	idx := strings.Index(errMsg, "onnxFilePaths:")
+	if idx < 0 {
+		return "onnx/model.onnx"
+	}
+	candidates := strings.Fields(errMsg[idx+len("onnxFilePaths:"):])
+	preferred := []string{"onnx/model.onnx", "model.onnx", "onnx/model_quantized.onnx", "onnx/model_qint8_avx2.onnx"}
+	for _, pref := range preferred {
+		for _, c := range candidates {
+			if c == pref {
+				return c
+			}
+		}
+	}
+	if len(candidates) > 0 {
+		return candidates[0]
+	}
+	return "onnx/model.onnx"
 }
 
 // Embed computes embeddings for a slice of texts in a thread-safe manner.
@@ -128,6 +188,9 @@ func (s *Service) Embed(ctx context.Context, texts []string) ([][]float32, error
 	}
 	if out == nil {
 		return [][]float32{}, nil
+	}
+	if len(out.Embeddings) > 0 && len(out.Embeddings[0]) > 0 {
+		s.dim = len(out.Embeddings[0])
 	}
 	return out.Embeddings, nil
 }
@@ -158,12 +221,19 @@ func (s *Service) Close() error {
 	return nil
 }
 
-func (s *Service) initPipeline(ctx context.Context, resolvedDir string) error {
+func (s *Service) initPipeline(ctx context.Context, modelID, resolvedDir string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if s.session != nil && s.pipeline != nil {
+	if s.session != nil && s.pipeline != nil && s.modelPath == resolvedDir {
 		return nil
+	}
+
+	// Close previous session if switching models
+	if s.session != nil {
+		_ = s.session.Destroy()
+		s.session = nil
+		s.pipeline = nil
 	}
 
 	var ortOpts []options.WithOption
@@ -176,14 +246,10 @@ func (s *Service) initPipeline(ctx context.Context, resolvedDir string) error {
 		return fmt.Errorf("initialize ONNX Runtime session: %w", err)
 	}
 
-	onnxFilename := "model.onnx"
-	if _, err := os.Stat(filepath.Join(resolvedDir, "onnx", "model.onnx")); err == nil {
-		onnxFilename = filepath.Join("onnx", "model.onnx")
-	}
-
+	onnxFilename := findOnnxFilename(resolvedDir)
 	cfg := hugot.FeatureExtractionConfig{
 		ModelPath:    resolvedDir,
-		Name:         "kancil-all-MiniLM-L6-v2",
+		Name:         "kancil-embedding",
 		OnnxFilename: onnxFilename,
 	}
 	pipeline, err := session.NewPipeline(cfg)
@@ -194,14 +260,36 @@ func (s *Service) initPipeline(ctx context.Context, resolvedDir string) error {
 
 	s.session = session
 	s.pipeline = pipeline
+	s.modelID = modelID
 	s.modelPath = resolvedDir
 	return nil
 }
 
-func (s *Service) findExistingModelDir() string {
+func findOnnxFilename(dir string) string {
+	if entries, err := os.ReadDir(dir); err == nil {
+		for _, e := range entries {
+			if !e.IsDir() && strings.HasSuffix(e.Name(), ".onnx") {
+				return e.Name()
+			}
+		}
+	}
+	if entries, err := os.ReadDir(filepath.Join(dir, "onnx")); err == nil {
+		for _, e := range entries {
+			if !e.IsDir() && strings.HasSuffix(e.Name(), ".onnx") {
+				return filepath.Join("onnx", e.Name())
+			}
+		}
+	}
+	return "model.onnx"
+}
+
+func (s *Service) findExistingModelDir(modelID string) string {
+	sanitized := strings.ReplaceAll(modelID, "/", "_")
 	candidates := []string{
-		s.modelPath,
-		filepath.Join(filepath.Dir(s.modelPath), "sentence-transformers_all-MiniLM-L6-v2"),
+		filepath.Join(s.baseDir, sanitized),
+	}
+	if modelID == DefaultModelID {
+		candidates = append(candidates, s.modelPath)
 	}
 	for _, dir := range candidates {
 		if dir == "" {
@@ -219,13 +307,18 @@ func hasONNXModelFiles(dir string) bool {
 	if _, err := os.Stat(tokPath); err != nil {
 		return false
 	}
-	onnxCandidates := []string{
-		filepath.Join(dir, "model.onnx"),
-		filepath.Join(dir, "onnx", "model.onnx"),
+	if entries, err := os.ReadDir(dir); err == nil {
+		for _, e := range entries {
+			if !e.IsDir() && strings.HasSuffix(e.Name(), ".onnx") {
+				return true
+			}
+		}
 	}
-	for _, p := range onnxCandidates {
-		if _, err := os.Stat(p); err == nil {
-			return true
+	if entries, err := os.ReadDir(filepath.Join(dir, "onnx")); err == nil {
+		for _, e := range entries {
+			if !e.IsDir() && strings.HasSuffix(e.Name(), ".onnx") {
+				return true
+			}
 		}
 	}
 	return false

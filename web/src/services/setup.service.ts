@@ -88,6 +88,55 @@ export const modelsResponseSchema = z.object({
   }),
 })
 
+export const deviceSpecsSchema = z.object({
+  cpu_cores: z.number(),
+  total_ram_mb: z.number(),
+  available_ram_mb: z.number(),
+  available_disk_mb: z.number(),
+  os: z.string(),
+  arch: z.string(),
+})
+
+export const aiRecommendationSchema = z.object({
+  recommended_model_id: z.string(),
+  alternative_model_id: z.string(),
+  reason: z.string(),
+  generated_by: z.string(),
+})
+
+export const catalogModelMetadataSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  params: z.string(),
+  size: z.string(),
+  min_spec: z.string(),
+  rec_spec: z.string(),
+  is_multivector: z.boolean(),
+  languages: z.array(z.string()),
+  pros: z.string(),
+  cons: z.string(),
+  notes: z.string(),
+})
+
+export const enrichedEmbeddingModelSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  tooltip: z.string(),
+  status: z.enum(['recommended', 'compatible', 'tight', 'insufficient']),
+  is_recommended: z.boolean(),
+  is_downloaded: z.boolean(),
+  metadata: catalogModelMetadataSchema,
+})
+
+export const embeddingCatalogResponseSchema = z.object({
+  success: z.boolean(),
+  data: z.object({
+    device_specs: deviceSpecsSchema,
+    ai_recommendation: aiRecommendationSchema,
+    models: z.array(enrichedEmbeddingModelSchema),
+  }),
+})
+
 export type ProviderSummary = z.infer<typeof providerSummarySchema>
 export type ImportedItem = z.infer<typeof importedItemSchema>
 export type SetupStatus = z.infer<typeof setupStatusSchema>['data']
@@ -95,6 +144,8 @@ export type GenerateSummaryResult = z.infer<typeof generateSummaryResponseSchema
 export type TestConnectionResult = z.infer<typeof testConnectionResponseSchema>['data']
 export type EmbeddingStatus = z.infer<typeof embeddingStatusSchema>['data']
 export type ListModelsResult = z.infer<typeof modelsResponseSchema>['data']
+export type EmbeddingCatalogResult = z.infer<typeof embeddingCatalogResponseSchema>['data']
+export type EnrichedEmbeddingModel = z.infer<typeof enrichedEmbeddingModelSchema>
 
 export interface GenerateSummaryPayload {
   provider_type: string
@@ -148,6 +199,51 @@ export const setupService = {
   async getEmbeddingStatus(): Promise<EmbeddingStatus> {
     const res = await parseResponse(http.get('setup/embedding/status').json(), embeddingStatusSchema)
     return res.data
+  },
+
+  async getEmbeddingCatalog(params?: {
+    use_case?: string
+    language?: string
+  }): Promise<EmbeddingCatalogResult> {
+    const searchParams: Record<string, string> = {}
+    if (params?.use_case) searchParams.use_case = params.use_case
+    if (params?.language) searchParams.language = params.language
+    const res = await parseResponse(
+      http.get('embedding-models', { searchParams }).json(),
+      embeddingCatalogResponseSchema,
+    )
+    return res.data
+  },
+
+  async recommendEmbeddingModels(payload: {
+    provider_type?: string
+    api_key?: string
+    base_url?: string
+    model_name?: string
+    use_case?: string
+    language?: string
+  }): Promise<EmbeddingCatalogResult> {
+    const res = await parseResponse(
+      http.post('embedding-models/recommend', { json: payload }).json(),
+      embeddingCatalogResponseSchema,
+    )
+    return res.data
+  },
+
+  async downloadSelectedEmbeddingModel(modelId: string): Promise<void> {
+    const resp = await fetch('/api/v1/embedding-models/download', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model_id: modelId }),
+    })
+    const json: unknown = await resp.json()
+    if (!resp.ok) {
+      const errMsg =
+        typeof json === 'object' && json !== null && 'message' in json
+          ? String((json as { message: unknown }).message)
+          : 'Failed to download embedding model'
+      throw new Error(errMsg)
+    }
   },
 
   async downloadEmbeddingModel(): Promise<EmbeddingStatus> {

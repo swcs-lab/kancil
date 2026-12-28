@@ -2,6 +2,9 @@ export interface DynamicFormFieldOption {
   label: string
   value: string | number | boolean
   disabled?: boolean
+  tooltip?: string
+  badge?: string
+  badgeTone?: 'recommended' | 'compatible' | 'tight' | 'insufficient'
 }
 
 export type DynamicFieldType =

@@ -17,6 +17,7 @@ exclude_dir = [
     "design",
     "dist",
     "docs",
+    "models",
     "server",
     "web",
     "graphify-out",

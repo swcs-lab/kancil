@@ -27,7 +27,9 @@ import type {
 } from '@/components/pkg/dynamic/types'
 import {
   setupService,
+  type EmbeddingCatalogResult,
   type EmbeddingStatus,
+  type EnrichedEmbeddingModel,
   type ImportedItem,
   type SetupStatus,
 } from '@/services/setup.service'
@@ -158,6 +160,7 @@ const formData = reactive<Record<string, unknown>>({
   base_url: '',
   api_key: '',
   model_name: '',
+  embedding_model_id: '',
   persona_name: '',
   persona_prompt: '',
   password_enabled: false,
@@ -309,17 +312,58 @@ const providerFieldErrors = computed<Record<string, string | null>>(() => ({
   model_name: modelError.value || null,
 }))
 
-// Step 3: Offline Embedding Model (hugot ONNX)
+// Step 3: Offline Embedding Model (hugot ONNX + hardware-aware AI recommendation)
 const embeddingStatus = ref<EmbeddingStatus>({
   ready: false,
   model_id: 'sentence-transformers/all-MiniLM-L6-v2',
   model_path: 'models/all-MiniLM-L6-v2',
   dimensions: 384,
 })
+const embeddingCatalog = ref<EmbeddingCatalogResult | null>(null)
+const loadingEmbeddingCatalog = ref(false)
 const downloadingEmbedding = ref(false)
 const embeddingError = ref('')
 const testingEmbedding = ref(false)
 const embeddingTestResult = ref('')
+
+const selectedEmbeddingId = computed(() => {
+  const chosen = String(formData.embedding_model_id || '').trim()
+  if (chosen) return chosen
+  return (
+    embeddingCatalog.value?.ai_recommendation.recommended_model_id ||
+    embeddingStatus.value.model_id
+  )
+})
+
+const selectedEmbeddingModel = computed<EnrichedEmbeddingModel | undefined>(() =>
+  embeddingCatalog.value?.models.find((m) => m.id === selectedEmbeddingId.value),
+)
+
+const isSelectedEmbeddingReady = computed(() => {
+  if (!embeddingStatus.value.ready) return false
+  return embeddingStatus.value.model_id === selectedEmbeddingId.value
+})
+
+const embeddingModelFields = computed<DynamicFormField[]>(() => [
+  {
+    key: 'embedding_model_id',
+    label: 'Local Embedding Model',
+    type: 'select',
+    col: 12,
+    required: true,
+    selectLoading: loadingEmbeddingCatalog.value,
+    placeholder: loadingEmbeddingCatalog.value
+      ? 'Detecting hardware & asking AI for recommendation...'
+      : 'Search & select local embedding model...',
+    selectOptions: (embeddingCatalog.value?.models ?? []).map((m) => ({
+      label: m.label,
+      value: m.id,
+      tooltip: m.tooltip,
+      badge: m.is_recommended ? 'AI Recommended' : m.status,
+      badgeTone: m.status,
+    })),
+  },
+])
 
 async function refreshEmbeddingStatus() {
   try {
@@ -329,12 +373,36 @@ async function refreshEmbeddingStatus() {
   }
 }
 
+async function loadEmbeddingCatalog() {
+  loadingEmbeddingCatalog.value = true
+  embeddingError.value = ''
+  try {
+    const res = await setupService.recommendEmbeddingModels({
+      provider_type: String(formData.provider_type || ''),
+      api_key: String(formData.api_key || '').trim(),
+      base_url: String(formData.base_url || '').trim(),
+      model_name: String(formData.model_name || '').trim(),
+    })
+    embeddingCatalog.value = res
+    if (!String(formData.embedding_model_id || '').trim()) {
+      formData.embedding_model_id = res.ai_recommendation.recommended_model_id
+    }
+  } catch (err) {
+    embeddingError.value =
+      err instanceof Error ? err.message : 'Failed to load embedding model catalog'
+  } finally {
+    loadingEmbeddingCatalog.value = false
+  }
+}
+
 async function handleDownloadEmbedding() {
   downloadingEmbedding.value = true
   embeddingError.value = ''
   embeddingTestResult.value = ''
   try {
-    embeddingStatus.value = await setupService.downloadEmbeddingModel()
+    await setupService.downloadSelectedEmbeddingModel(selectedEmbeddingId.value)
+    await refreshEmbeddingStatus()
+    await loadEmbeddingCatalog()
   } catch (err) {
     embeddingError.value =
       err instanceof Error ? err.message : 'Failed to download embedding model'
@@ -515,6 +583,7 @@ async function loadAISummary() {
 watch(currentStep, (step) => {
   if (step === 3) {
     void refreshEmbeddingStatus()
+    void loadEmbeddingCatalog()
   }
   if (step === 7) {
     void loadAISummary()
@@ -861,19 +930,73 @@ async function finishSetup() {
             <div
               class="space-y-4 rounded-xl border border-slate-200 bg-[#f8fafc] p-5 dark:border-slate-800 dark:bg-slate-950/40"
             >
-              <div class="flex items-start gap-3.5">
-                <div
-                  class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-[#1d63dc] dark:bg-sky-950/60 dark:text-sky-400"
-                >
-                  <HardDrive class="size-5" />
+              <!-- Host Specs & AI Recommendation Banner -->
+              <div
+                v-if="embeddingCatalog"
+                class="rounded-xl border border-sky-200/80 bg-sky-50/70 p-3.5 dark:border-sky-900/60 dark:bg-sky-950/30"
+              >
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-100">
+                    <Cpu class="size-4 text-[#1d63dc] dark:text-sky-400" />
+                    <span>
+                      {{ embeddingCatalog.device_specs.cpu_cores }} CPU Cores ·
+                      {{ Math.round(embeddingCatalog.device_specs.total_ram_mb / 1024) }} GB RAM
+                      ({{ Math.round(embeddingCatalog.device_specs.available_ram_mb / 1024) }} GB free) ·
+                      {{ embeddingCatalog.device_specs.os }}/{{ embeddingCatalog.device_specs.arch }}
+                    </span>
+                  </div>
+                  <span
+                    class="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide"
+                    :class="
+                      embeddingCatalog.ai_recommendation.generated_by === 'ai'
+                        ? 'bg-[#1d63dc] text-white'
+                        : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                    "
+                  >
+                    {{
+                      embeddingCatalog.ai_recommendation.generated_by === 'ai'
+                        ? 'AI Recommended'
+                        : 'Hardware Match'
+                    }}
+                  </span>
                 </div>
-                <div class="min-w-0 flex-1">
-                  <p class="text-sm font-extrabold text-slate-900 dark:text-white">
-                    {{ embeddingStatus.model_id }}
+                <p class="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                  {{ embeddingCatalog.ai_recommendation.reason }}
+                </p>
+              </div>
+
+              <!-- Searchable Dropdown with Hover Tooltips (Notes) -->
+              <DynamicForm
+                :fields="embeddingModelFields"
+                :form-data="formData"
+                :on-change="updateFormField"
+              />
+
+              <!-- Selected Model Details -->
+              <div
+                v-if="selectedEmbeddingModel"
+                class="flex items-start gap-3 rounded-xl border border-slate-200/80 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900/60"
+              >
+                <div
+                  class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-[#1d63dc] dark:bg-sky-950/60 dark:text-sky-400"
+                >
+                  <HardDrive class="size-4" />
+                </div>
+                <div class="min-w-0 flex-1 space-y-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <p class="truncate font-mono text-xs font-extrabold text-slate-900 dark:text-white">
+                      {{ selectedEmbeddingModel.id }}
+                    </p>
+                    <span class="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                      {{ selectedEmbeddingModel.metadata.size }}
+                    </span>
+                  </div>
+                  <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                    Min: {{ selectedEmbeddingModel.metadata.min_spec }} · Rec:
+                    {{ selectedEmbeddingModel.metadata.rec_spec }}
                   </p>
-                  <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                    Local offline {{ embeddingStatus.dimensions }}-dimensional sentence embeddings
-                    stored at <span class="font-mono">{{ embeddingStatus.model_path }}</span>.
+                  <p class="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+                    {{ selectedEmbeddingModel.tooltip }}
                   </p>
                 </div>
               </div>
@@ -881,20 +1004,20 @@ async function finishSetup() {
               <div class="flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
-                  :disabled="downloadingEmbedding || embeddingStatus.ready"
+                  :disabled="downloadingEmbedding || isSelectedEmbeddingReady || !selectedEmbeddingId"
                   class="inline-flex items-center gap-2 rounded-xl bg-[#1d63dc] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#1552bc] disabled:cursor-not-allowed disabled:opacity-55"
                   @click="handleDownloadEmbedding"
                 >
                   <Loader2 v-if="downloadingEmbedding" class="size-3.5 animate-spin" />
-                  <CheckCircle2 v-else-if="embeddingStatus.ready" class="size-3.5" />
+                  <CheckCircle2 v-else-if="isSelectedEmbeddingReady" class="size-3.5" />
                   <Download v-else class="size-3.5" />
                   <span>
                     {{
                       downloadingEmbedding
                         ? 'Downloading model...'
-                        : embeddingStatus.ready
+                        : isSelectedEmbeddingReady
                           ? 'Model Ready Offline'
-                          : 'Download Model'
+                          : 'Download Selected Model'
                     }}
                   </span>
                 </button>
@@ -918,7 +1041,7 @@ async function finishSetup() {
               >
                 <div class="flex items-center justify-between text-[11px] font-semibold text-[#1d63dc] dark:text-sky-400">
                   <span>Downloading ONNX model &amp; tokenizer from Hugging Face...</span>
-                  <span class="font-mono">all-MiniLM-L6-v2</span>
+                  <span class="font-mono">{{ selectedEmbeddingId }}</span>
                 </div>
                 <div class="h-1.5 w-full overflow-hidden rounded-full bg-sky-200/70 dark:bg-sky-900/60">
                   <div class="download-loader-bar h-full w-2/5 rounded-full bg-[#1d63dc]" />
