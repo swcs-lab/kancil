@@ -79,7 +79,7 @@ function getItemIcon(kind: AgentResultItem['kind']) {
       <div
         v-for="item in props.items"
         :key="item.id"
-        class="group flex gap-3 rounded-2xl border border-slate-200 bg-white p-2.5 transition hover:border-[#1d63dc]/40 hover:shadow-xs dark:border-slate-800 dark:bg-slate-900 dark:hover:border-sky-500/40"
+        class="group flex gap-3 rounded-2xl border border-slate-200 bg-white p-2.5 transition hover:border-[#1d63dc]/40 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-sky-500/40"
       >
         <div
           class="flex h-16 w-22 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-[#1d63dc] transition group-hover:bg-sky-50 dark:bg-slate-800 dark:text-sky-400 dark:group-hover:bg-sky-950/60"
@@ -91,7 +91,7 @@ function getItemIcon(kind: AgentResultItem['kind']) {
             {{ item.category }}
           </span>
           <h3
-            class="mt-0.5 line-clamp-2 text-xs leading-snug font-bold text-slate-900 group-hover:text-[#1d63dc]"
+            class="mt-0.5 line-clamp-2 text-xs leading-snug font-bold text-slate-900 group-hover:text-[#1d63dc] dark:text-slate-100 dark:group-hover:text-sky-400"
           >
             {{ item.title }}
           </h3>

@@ -242,7 +242,7 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
     <!-- Mobile Drawer Overlay -->
     <div
       v-if="mobileDrawerOpen"
-      class="fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-xs lg:hidden"
+      class="fixed inset-0 z-40 bg-slate-900/50 lg:hidden"
       @click="mobileDrawerOpen = false"
     />
 
@@ -611,7 +611,7 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
                   <div
                     v-for="res in msg.results"
                     :key="res.id"
-                    class="group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-gradient-to-br from-slate-900 via-slate-800 to-[#112a57] p-4 text-white transition hover:border-[#1d63dc]/60"
+                    class="group relative overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 p-4 text-white transition hover:border-[#1d63dc]/60 dark:border-slate-700/80 dark:bg-slate-900/90"
                   >
                     <div class="mb-3 flex items-center justify-between">
                       <span

@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""Detect common AI-design slop patterns and visual quality defects in web/src/."""
+
+import glob
+import re
+import sys
+
+RULES = [
+    (
+        "background_grid_slop",
+        re.compile(r"bg-\[radial-gradient\([^\]]*1px|background-size:\s*24px\s*24px"),
+        "Dot-grid / blueprint-grid background slop detected (antislop-ui: Background Grid).",
+    ),
+    (
+        "blurred_hero_orb",
+        re.compile(r"\bblur-(?:xl|2xl|3xl)\b"),
+        "Blurred ambient orb detected (antislop-ui: R-01/R-13 forbid decorative blur orbs).",
+    ),
+    (
+        "generic_gradient_slop",
+        re.compile(r"\bbg-gradient-to-(?:br|tr|r|b)\b[^\n]*(?:from-slate-900|from-purple|from-indigo|via-purple|to-pink)"),
+        "Generic decorative gradient detected (antislop-ui: Generic Gradient).",
+    ),
+    (
+        "glassmorphism_blur",
+        re.compile(r"\bbackdrop-blur-(?:xs|sm|md|lg|xl)\b"),
+        "Excessive glassmorphism/backdrop-blur detected (antislop-ui: R-10).",
+    ),
+]
+
+errors: list[str] = []
+files = sorted(
+    p
+    for p in glob.glob("web/src/**/*", recursive=True)
+    if p.endswith((".vue", ".css", ".ts")) and not p.endswith(".d.ts")
+)
+
+has_reduced_motion = False
+uses_motion = False
+
+for path in files:
+    with open(path, "r", encoding="utf-8") as fh:
+        content = fh.read()
+    if "prefers-reduced-motion" in content:
+        has_reduced_motion = True
+    if "gsap" in content or "@keyframes" in content:
+        uses_motion = True
+
+    for idx, line in enumerate(content.splitlines(), start=1):
+        for rule_id, pattern, message in RULES:
+            if pattern.search(line):
+                errors.append(f"{path}:{idx}: [{rule_id}] {message}")
+
+if uses_motion and not has_reduced_motion:
+    errors.append("web/src/style.css: [missing_reduced_motion] Motion/GSAP used without prefers-reduced-motion guard.")
+
+if errors:
+    print("AI design slop check failed:", file=sys.stderr)
+    for err in errors:
+        print(f"  - {err}", file=sys.stderr)
+    sys.exit(1)
+
+print(f"Anti-slop check passed across {len(files)} frontend files.")

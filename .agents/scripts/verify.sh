@@ -4,8 +4,9 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT_DIR"
 
-echo "==> [1/4] Checking i18n keys, linting & building frontend (web/dist)..."
+echo "==> [1/4] Checking i18n keys, anti-slop rules, linting & building frontend (web/dist)..."
 python3 .agents/scripts/check_i18n.py
+python3 .agents/scripts/check_slop.py
 (cd web && npm run lint && npm run build)
 
 echo "==> [2/4] Running golangci-lint..."

@@ -844,12 +844,9 @@ async function finishSetup() {
             v-if="currentStep === 1"
             class="flex min-h-[340px] flex-col items-center justify-center px-2 py-6 text-center"
           >
-            <div class="relative mb-6 flex items-center justify-center">
+            <div class="mb-6 flex items-center justify-center">
               <div
-                class="absolute size-28 rounded-full bg-[#1d63dc]/15 blur-xl dark:bg-[#1d63dc]/25"
-              />
-              <div
-                class="relative flex size-24 items-center justify-center rounded-3xl border border-sky-200/80 bg-white/90 p-3 shadow-lg shadow-[#1d63dc]/10 dark:border-sky-900/60 dark:bg-slate-900/90"
+                class="flex size-24 items-center justify-center rounded-3xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950"
               >
                 <img :src="kancilLogoUrl" alt="Kancil Agent AI" class="size-full object-contain" />
               </div>
@@ -1038,9 +1035,7 @@ async function finishSetup() {
               </span>
             </div>
 
-            <div
-              class="space-y-4 rounded-xl border border-slate-200 bg-[#f8fafc] p-5 dark:border-slate-800 dark:bg-slate-950/40"
-            >
+            <div class="space-y-4">
               <!-- Host Specs & AI Recommendation Banner -->
               <div
                 v-if="embeddingCatalog"

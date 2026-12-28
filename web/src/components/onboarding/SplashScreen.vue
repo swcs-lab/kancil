@@ -22,8 +22,13 @@ const emit = defineEmits<{
 const rootRef = ref<HTMLDivElement | null>(null)
 const contentRef = ref<HTMLDivElement | null>(null)
 
+const prefersReducedMotion =
+  typeof window !== 'undefined' &&
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
 onMounted(() => {
   if (!rootRef.value || !contentRef.value) return
+  if (prefersReducedMotion) return
   gsap.fromTo(
     rootRef.value,
     { opacity: 0 },
@@ -40,7 +45,7 @@ watch(
   () => props.exiting,
   (isExiting) => {
     if (!isExiting) return
-    if (!rootRef.value) {
+    if (!rootRef.value || prefersReducedMotion) {
       emit('exited')
       return
     }
@@ -60,17 +65,11 @@ watch(
     ref="rootRef"
     class="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#f7f9fc] px-6 text-slate-900 dark:bg-[#0b0f17] dark:text-slate-100"
   >
-    <!-- Subtle architectural grid backdrop -->
-    <div
-      aria-hidden="true"
-      class="pointer-events-none absolute inset-0 bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] [background-size:24px_24px] opacity-45 [mask-image:radial-gradient(ellipse_55%_55%_at_50%_50%,#000_40%,transparent_100%)] dark:bg-[radial-gradient(#1e293b_1px,transparent_1px)]"
-    />
-
     <div ref="contentRef" class="relative z-10 flex flex-col items-center text-center">
       <img
         :src="kancilLogoUrl"
         alt="Kancil Agent AI"
-        class="mb-4 size-20 drop-shadow-md"
+        class="mb-4 size-20"
       />
 
       <div class="flex items-center gap-2">
