@@ -749,6 +749,7 @@ async function removeImportedItem(index: number) {
 }
 
 async function loadAISummary() {
+  if (generatingSummary.value) return
   generatingSummary.value = true
   summaryWarning.value = ''
   const chosenModel = String(formData.model_name || '').trim()
@@ -859,13 +860,14 @@ watch(currentStep, (step) => {
 })
 
 onMounted(() => {
+  const prevStep = currentStep.value
   hydrateFromStatus(props.initialStatus)
   if (currentStep.value === 1) {
     startWelcomeRotation()
-  } else if (currentStep.value === 4) {
+  } else if (currentStep.value === 4 && prevStep === 4) {
     void refreshEmbeddingStatus()
     void loadEmbeddingCatalog()
-  } else if (currentStep.value === 8) {
+  } else if (currentStep.value === 8 && prevStep === 8) {
     void loadAISummary()
   }
   if (cardRef.value) {

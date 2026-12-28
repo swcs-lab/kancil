@@ -210,7 +210,7 @@ func (s *Service) GenerateSummary(ctx context.Context, req model.GenerateSummary
 		}
 	}
 
-	llmCtx, cancel := context.WithTimeout(ctx, 60*time.Second)
+	llmCtx, cancel := context.WithTimeout(ctx, 90*time.Second)
 	defer cancel()
 
 	llm, err := agent.NewLLM(llmCtx, agent.ProviderConfig{
@@ -232,8 +232,8 @@ func (s *Service) GenerateSummary(ctx context.Context, req model.GenerateSummary
 		llmCtx,
 		llm,
 		prompt,
-		fastCallOptions(1024),
-		[]llms.CallOption{llms.WithMaxTokens(2048)},
+		fastCallOptions(1536, llms.WithTemperature(0.4)),
+		[]llms.CallOption{llms.WithMaxTokens(3072), llms.WithTemperature(0.4)},
 	)
 	if err != nil || strings.TrimSpace(reply) == "" {
 		warn := "Live AI call unavailable; generated summary locally."
@@ -712,6 +712,8 @@ func buildSummaryPrompt(req model.GenerateSummaryRequest, modelName string) stri
 	personaPrompt := strings.TrimSpace(req.PersonaPrompt)
 	if personaPrompt == "" {
 		personaPrompt = "Default helpful assistant instructions"
+	} else if len(personaPrompt) > 400 {
+		personaPrompt = personaPrompt[:400] + "..."
 	}
 	access := "Open access (no password)"
 	if req.PasswordEnabled {
@@ -737,16 +739,23 @@ func buildSummaryPrompt(req model.GenerateSummaryRequest, modelName string) stri
 	langName := resolveSummaryLanguageName(req.Language)
 
 	return fmt.Sprintf(
-		"You are Kancil AI. Write a thorough, clear configuration review and launch summary in %s covering ALL of the user's onboarding choices below (including reviewing the Persona name and System Prompt):\n"+
+		"You are Kancil AI. Write a clean, consistent onboarding summary in %s using ONLY the exact 5-section + Launch Readiness structure below (translate the section titles naturally into %s, keep each item 1-2 concise sentences, plain text without markdown headings or code fences):\n\n"+
+			"1. Language & AI Provider: <summarize default language, provider, and model>\n"+
+			"2. Offline Embedding & Vector DB: <summarize offline embedding model and vector dimensions>\n"+
+			"3. Agent Identity & System Prompt Review: <briefly review the agent name and system prompt clarity/tone>\n"+
+			"4. Skills & Rules: <list imported skills/workflows/rules or note none were imported>\n"+
+			"5. Access Security: <state whether password protection is enabled or open access>\n"+
+			"Launch Readiness: <1 concise closing sentence>\n\n"+
+			"Configuration data:\n"+
 			"- Default Language: %s\n"+
 			"- AI Provider: %s (model: %s)\n"+
 			"- Offline Embedding Model: %s\n"+
-			"- Persona Name: %s\n"+
-			"- Persona System Prompt: %s\n"+
+			"- Agent Name: %s\n"+
+			"- System Prompt Excerpt: %s\n"+
 			"- Imported Skills/Workflows/Rules: %s\n"+
-			"- Access Security: %s\n"+
-			"Present a well-structured, easy-to-read review in %s. Respond ONLY in %s.",
-		langName, langName, providerLabel, modelName, embedInfo, persona, personaPrompt, importsLine, access, langName, langName,
+			"- Access Security: %s\n\n"+
+			"Respond ONLY in %s.",
+		langName, langName, langName, providerLabel, modelName, embedInfo, persona, personaPrompt, importsLine, access, langName,
 	)
 }
 
@@ -797,7 +806,12 @@ func buildFallbackSummary(req model.GenerateSummaryRequest, modelName string) st
 	}
 
 	return fmt.Sprintf(
-		"• AI Provider: %s (%s)\n• Offline Embedding: %s\n• Agent Persona: %s\n• Imported Skills & Rules: %s\n• Access Security: %s",
+		"1. Language & AI Provider: %s (%s)\n"+
+			"2. Offline Embedding & Vector DB: %s\n"+
+			"3. Agent Identity & System Prompt Review: %s\n"+
+			"4. Skills & Rules: %s\n"+
+			"5. Access Security: %s\n"+
+			"Launch Readiness: Ready for tool orchestration.",
 		providerLabel, modelName, embedDesc, persona, importDesc, access,
 	)
 }
