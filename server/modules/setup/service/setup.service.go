@@ -75,12 +75,14 @@ func (s *Service) GetStatus(ctx context.Context) (model.SetupStatusDTO, error) {
 	}
 
 	embedDim, _ := strconv.Atoi(settingsMap[settingEmbeddingVectorDim])
-	if embedDim <= 0 && s.embedder != nil {
-		embedDim = s.embedder.Dimensions()
-	}
 	embedModelID := settingsMap[settingEmbeddingModelID]
-	if embedModelID == "" && s.embedder != nil {
-		embedModelID = s.embedder.ModelID()
+	if initialized {
+		if embedDim <= 0 && s.embedder != nil {
+			embedDim = s.embedder.Dimensions()
+		}
+		if embedModelID == "" && s.embedder != nil {
+			embedModelID = s.embedder.ModelID()
+		}
 	}
 
 	step, _ := strconv.Atoi(settingsMap[settingOnboardingStep])

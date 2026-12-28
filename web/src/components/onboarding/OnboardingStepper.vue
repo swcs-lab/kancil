@@ -224,6 +224,8 @@ function updateFormField(key: string, value: unknown) {
   } else if (key === 'model_name') {
     connectionSuccess.value = false
     connectionStatusText.value = ''
+  } else if (key === 'embedding_model_id') {
+    hasUserPickedEmbedding.value = true
   }
 }
 
@@ -372,6 +374,7 @@ const embeddingStatus = ref<EmbeddingStatus>({
 })
 const embeddingCatalog = ref<EmbeddingCatalogResult | null>(null)
 const loadingEmbeddingCatalog = ref(false)
+const hasUserPickedEmbedding = ref(false)
 const downloadingEmbedding = ref(false)
 const embeddingError = ref('')
 const testingEmbedding = ref(false)
@@ -407,7 +410,9 @@ const embeddingModelFields = computed<DynamicFormField[]>(() => [
       ? language('onboarding.embedding.field.model.placeholder_loading')
       : language('onboarding.embedding.field.model.placeholder_ready'),
     selectOptions: (embeddingCatalog.value?.models ?? []).map((m) => ({
-      label: m.label,
+      label: m.is_recommended
+        ? `${m.label} (${language('onboarding.embedding.badge.ai_recommended')})`
+        : m.label,
       value: m.id,
       tooltip: language(m.notes_key),
       badge: m.is_recommended ? language('onboarding.embedding.badge.ai_recommended') : m.status,
@@ -429,7 +434,7 @@ async function refreshEmbeddingStatus() {
 async function loadEmbeddingCatalog(force = false) {
   const key = `${languageStore.languageCode}:${String(formData.provider_type || '')}:${String(formData.model_name || '')}`
   if (!force && embeddingCatalog.value && cachedCatalogKey.value === key) {
-    if (!String(formData.embedding_model_id || '').trim()) {
+    if (!hasUserPickedEmbedding.value || !String(formData.embedding_model_id || '').trim()) {
       formData.embedding_model_id = embeddingCatalog.value.ai_recommendation.recommended_model_id
     }
     return
@@ -447,7 +452,7 @@ async function loadEmbeddingCatalog(force = false) {
     })
     embeddingCatalog.value = res
     cachedCatalogKey.value = key
-    if (!String(formData.embedding_model_id || '').trim()) {
+    if (!hasUserPickedEmbedding.value || !String(formData.embedding_model_id || '').trim()) {
       formData.embedding_model_id = res.ai_recommendation.recommended_model_id
     }
   } catch (err) {
@@ -747,6 +752,7 @@ function hydrateFromStatus(st: SetupStatus | null | undefined) {
   if (st.embedding_model_id) {
     formData.embedding_model_id = st.embedding_model_id
     embeddingStatus.value.model_id = st.embedding_model_id
+    hasUserPickedEmbedding.value = true
   }
   if (st.embedding_vector_dim && st.embedding_vector_dim > 0) {
     embeddingStatus.value.dimensions = st.embedding_vector_dim
