@@ -162,8 +162,9 @@ type ProviderConfig struct {
 // ConnectionTestResult reports the outcome of testing a provider with a short prompt.
 type ConnectionTestResult struct {
 	Connected bool   `json:"connected"`
-	Message   string `json:"message"`
+	LatencyMS int64  `json:"latency_ms,omitempty"`
 	Reply     string `json:"reply,omitempty"`
+	Error     string `json:"error,omitempty"`
 }
 
 // DefaultBaseURLForProvider returns the built-in API base URL for each provider.
@@ -254,7 +255,7 @@ func TestProviderConnection(ctx context.Context, cfg ProviderConfig) ConnectionT
 	if strings.TrimSpace(cfg.ModelName) == "" {
 		return ConnectionTestResult{
 			Connected: false,
-			Message:   "Please select a model before testing.",
+			Error:     "model_required",
 		}
 	}
 
@@ -265,7 +266,7 @@ func TestProviderConnection(ctx context.Context, cfg ProviderConfig) ConnectionT
 	if err != nil {
 		return ConnectionTestResult{
 			Connected: false,
-			Message:   err.Error(),
+			Error:     err.Error(),
 		}
 	}
 
@@ -274,7 +275,7 @@ func TestProviderConnection(ctx context.Context, cfg ProviderConfig) ConnectionT
 	if err != nil {
 		return ConnectionTestResult{
 			Connected: false,
-			Message:   fmt.Sprintf("Prompt test failed: %v", err),
+			Error:     err.Error(),
 		}
 	}
 
@@ -282,7 +283,7 @@ func TestProviderConnection(ctx context.Context, cfg ProviderConfig) ConnectionT
 	if trimmed == "" {
 		return ConnectionTestResult{
 			Connected: false,
-			Message:   "Model returned an empty response.",
+			Error:     "empty_reply",
 		}
 	}
 	if len(trimmed) > 60 {
@@ -292,7 +293,7 @@ func TestProviderConnection(ctx context.Context, cfg ProviderConfig) ConnectionT
 	elapsedMs := time.Since(started).Milliseconds()
 	return ConnectionTestResult{
 		Connected: true,
-		Message:   fmt.Sprintf("Connection OK (%d ms) — reply: %q", elapsedMs, trimmed),
+		LatencyMS: elapsedMs,
 		Reply:     trimmed,
 	}
 }

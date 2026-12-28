@@ -8,6 +8,7 @@ description: Standard for authoring, organizing, and scaling compact, reusable J
 ## 1. Core Principles
 - **Code Identifiers in English**: All variables, functions, DB tables, columns, and API JSON keys MUST be in **English**.
 - **Zero Hardcoded UI Copy**: Every user-facing label, heading, button, placeholder, badge, and validation error MUST use `useLanguageStore().language("...")`.
+- **Pure FE i18n & Backend Chain Keys**: Never put `notes_i18n` maps or localized prose in `web/public/*.json` or Go backend responses. Return only structured booleans/metrics (`connected`, `latency_ms`, `reply`) or i18n chain keys (`notes_key`, `error_key`) and resolve them on the frontend with `language(chainKey, params)`.
 - **Bundle-Compiled Locales**: All locale JSON files (`en.json`, `id.json`, `zh.json`, `ja.json`, `ar.json`, `ru.json`) live in `web/src/languages/locales/` and are imported in `web/src/languages/index.ts`. **Never** place locale JSON files in `web/public/`.
 
 ---

@@ -63,7 +63,9 @@
       },
       "button": {
         "test_connection": "Uji Koneksi"
-      }
+      },
+      "connection_ok": "Koneksi Berhasil ({latency} ms) — balasan: \"{reply}\"",
+      "connection_failed": "Koneksi gagal: {error}"
     },
     "embedding": {
       "title": "Unduh Model Embedding",
@@ -99,7 +101,8 @@
         "free": "tersedia",
         "min": "Min",
         "rec": "Disarankan"
-      }
+      },
+      "test_verified": "Vektor {dim}-dimensi terverifikasi secara luring: [{sample}, ...]"
     },
     "persona": {
       "title": "Atur Persona",
@@ -113,6 +116,13 @@
           "label": "Instruksi Sistem",
           "placeholder": "Jelaskan gaya bahasa, fokus bidang, atau aturan format..."
         }
+      },
+      "button": {
+        "generate_name": "Buat nama persona dengan AI",
+        "improve": "Perbaiki"
+      },
+      "hint": {
+        "min_chars": "{count}/100 karakter (tanpa spasi)"
       }
     },
     "import": {
@@ -174,6 +184,73 @@
     "button": {
       "get_started": "Mulai Sekarang",
       "launch": "Buka Kancil"
+    }
+  },
+  "embedding": {
+    "models": {
+      "sentence_transformers_all_minilm_l6_v2": {
+        "notes": "Kelebihan: Sangat ringan, cepat di CPU, single-vector (384 dimensi), hemat penyimpanan basis data. Kekurangan: Kurang akurat untuk teks sangat panjang atau sangat teknis. Bahasa: Inggris (terbatas untuk bahasa Indonesia/lainnya)."
+      },
+      "mixedbread_ai_mxbai_edge_colbert_v0_32m": {
+        "notes": "Kelebihan: Multi-vector (ColBERT) sangat kecil dan cepat, ideal untuk perangkat edge/CPU rendah. Kekurangan: Multi-vector membutuhkan ruang penyimpanan basis data lebih besar daripada MiniLM. Bahasa: Inggris."
+      },
+      "answerdotai_answerai_colbert_small_v1": {
+        "notes": "Kelebihan: Efisiensi tinggi; akurasi pencarian melampaui banyak model yang lebih besar. Kekurangan: Membutuhkan basis data vektor dengan dukungan late-interaction. Bahasa: Inggris."
+      },
+      "colbert_ir_colbertv2_0": {
+        "notes": "Kelebihan: Standar industri klasik untuk ColBERT; pencarian kata kunci dan semantik yang akurat. Kekurangan: Arsitektur BERT lama terbatas hingga 512 token. Bahasa: Inggris."
+      },
+      "lightonai_colbertv2_0": {
+        "notes": "Kelebihan: ColBERTv2 yang didistribusikan ulang dan dioptimalkan oleh LightOn agar lebih mudah diintegrasikan. Kekurangan: Terbatas hingga 512 token. Bahasa: Inggris."
+      },
+      "lightonai_gte_moderncolbert_v1": {
+        "notes": "Kelebihan: Basis ModernBERT, mendukung konteks panjang (hingga 8192 token), akurasi sangat tinggi. Kekurangan: Lebih berat di CPU dibanding model 30M. Bahasa: Inggris."
+      },
+      "lightonai_reason_moderncolbert": {
+        "notes": "Kelebihan: Disetel untuk pencarian yang membutuhkan penalaran dan kueri logika kompleks. Kekurangan: Kurang optimal untuk pencocokan kata kunci sederhana. Bahasa: Inggris."
+      },
+      "lightonai_agent_moderncolbert": {
+        "notes": "Kelebihan: Dirancang untuk alur kerja Agen AI (pencarian alat, memori, dokumentasi API). Kekurangan: Kurang cocok untuk artikel atau berita umum. Bahasa: Inggris."
+      },
+      "lightonai_colbert_zero": {
+        "notes": "Kelebihan: Pencarian zero-shot yang kuat pada domain yang belum pernah dilihat. Kekurangan: Mungkin memerlukan konversi/penyiapan ONNX manual. Bahasa: Inggris."
+      },
+      "lightonai_lateon_code": {
+        "notes": "Pros: LateOn-Code excels at source code and technical doc search. Cons: Less relevant for general narrative text. Lang: English & Programming Languages."
+      },
+      "topk_io_iso_moderncolbert": {
+        "notes": "Kelebihan: Berbasis ModernBERT dengan representasi vektor lebih bersih dan optimasi efisiensi. Kekurangan: Ekosistem dan benchmark lebih kecil dibanding ColBERTv2. Bahasa: Inggris."
+      },
+      "neuml_biomedbert_base_colbert": {
+        "notes": "Kelebihan: Sangat akurat untuk istilah medis, jurnal kesehatan, dan biomedis. Kekurangan: Terlalu terspesialisasi; performa lebih rendah di luar domain medis. Bahasa: Inggris (Medis)."
+      },
+      "vagosolutions_sauerkrautlm_multi_moderncolbert": {
+        "notes": "Kelebihan: ModernColBERT multibahasa dengan dukungan konteks panjang. Kekurangan: Sedikit lebih berat di CPU untuk tokenisasi multibahasa. Bahasa: Multibahasa (fokus Inggris/Jerman/Eropa, terbatas Asia/Indonesia)."
+      },
+      "vagosolutions_sauerkrautlm_eurocolbert": {
+        "notes": "Kelebihan: Performa sangat tinggi untuk pencarian dokumen multibahasa Eropa. Kekurangan: Ukuran lebih besar di daftar CPU-only, butuh RAM lebih banyak. Bahasa: Multibahasa (fokus Eropa)."
+      },
+      "vagosolutions_sauerkrautlm_reason_eurocolbert": {
+        "notes": "Kelebihan: Menggabungkan kemampuan penalaran dengan dukungan multibahasa. Kekurangan: Penggunaan RAM dan waktu inferensi CPU tertinggi di daftar ini. Bahasa: Multibahasa (fokus Eropa)."
+      },
+      "intfloat_multilingual_e5_small": {
+        "notes": "Kelebihan: Paling ringan dan cepat di CPU untuk multibahasa; akurasi solid untuk teks pendek-menengah (384 dimensi). Kekurangan: Memerlukan awalan 'query: ' dan 'passage: '; maks 512 token. Bahasa: Multibahasa Penuh (100+ bahasa, termasuk Indonesia & Inggris)."
+      },
+      "sentence_transformers_paraphrase_multilingual_minilm_l12_v2": {
+        "notes": "Kelebihan: MiniLM multibahasa; integrasi hugot/ONNX mudah tanpa perlu awalan khusus. Kekurangan: Akurasi pencarian dokumen modern sedikit di bawah E5/BGE-M3. Bahasa: Multibahasa Penuh (50+ bahasa, termasuk Indonesia & Inggris)."
+      },
+      "sentence_transformers_labse": {
+        "notes": "Kelebihan: Pencocokan lintas bahasa sangat kuat (mis. kueri Indonesia mencari dokumen Inggris). Kekurangan: Ukuran lebih besar dan inferensi CPU lebih lambat daripada e5-small. Bahasa: Multibahasa Penuh (109 bahasa, termasuk Indonesia & Inggris)."
+      },
+      "intfloat_multilingual_e5_base": {
+        "notes": "Kelebihan: Titik seimbang antara kecepatan CPU dan akurasi tinggi (768 dimensi) untuk RAG/pencarian dokumen. Kekurangan: Memerlukan awalan 'query: ' dan 'passage: '; maks 512 token. Bahasa: Multibahasa Penuh (100+ bahasa, termasuk Indonesia & Inggris)."
+      },
+      "baai_bge_m3": {
+        "notes": "Kelebihan: Salah satu model sumber terbuka terbaik untuk bahasa Indonesia; mendukung konteks panjang (8192 token) serta mode dense + sparse + multi-vector. Kekurangan: Paling berat di CPU; versi ONNX terkuantisasi (int8) sangat disarankan tanpa GPU. Bahasa: Multibahasa Penuh (100+ bahasa, termasuk Indonesia & Inggris)."
+      },
+      "intfloat_multilingual_e5_large": {
+        "notes": "Kelebihan: Akurasi semantik sangat tinggi (1024 dimensi) untuk dokumen kompleks atau formal. Kekurangan: Penggunaan CPU dan RAM tinggi saat embedding batch; maks 512 token. Bahasa: Multibahasa Penuh (100+ bahasa, termasuk Indonesia & Inggris)."
+      }
     }
   }
 }

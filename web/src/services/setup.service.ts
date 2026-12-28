@@ -80,8 +80,9 @@ export const testConnectionResponseSchema = z.object({
   success: z.boolean(),
   data: z.object({
     connected: z.boolean(),
-    message: z.string(),
+    latency_ms: z.number().optional(),
     reply: z.string().optional(),
+    error: z.string().optional(),
   }),
 })
 
@@ -119,19 +120,25 @@ export const catalogModelMetadataSchema = z.object({
   vector_dim: z.number(),
   is_multivector: z.boolean(),
   languages: z.array(z.string()),
-  pros: z.string(),
-  cons: z.string(),
-  notes: z.string(),
+  notes_key: z.string(),
 })
 
 export const enrichedEmbeddingModelSchema = z.object({
   id: z.string(),
   label: z.string(),
-  tooltip: z.string(),
+  notes_key: z.string(),
   status: z.enum(['recommended', 'compatible', 'tight', 'insufficient']),
   is_recommended: z.boolean(),
   is_downloaded: z.boolean(),
   metadata: catalogModelMetadataSchema,
+})
+
+export const personaAIResponseSchema = z.object({
+  success: z.boolean(),
+  data: z.object({
+    name: z.string().optional(),
+    prompt: z.string().optional(),
+  }),
 })
 
 export const embeddingCatalogResponseSchema = z.object({
@@ -345,6 +352,38 @@ export const setupService = {
       setupStatusSchema,
     )
     return res.data
+  },
+
+  async generatePersonaName(payload: {
+    provider_type: string
+    api_key: string
+    base_url: string
+    model_name: string
+    language: string
+    persona_name: string
+    persona_prompt: string
+  }): Promise<string> {
+    const res = await parseResponse(
+      http.post('setup/persona/generate-name', { json: payload }).json(),
+      personaAIResponseSchema,
+    )
+    return res.data.name ?? ''
+  },
+
+  async improvePersonaPrompt(payload: {
+    provider_type: string
+    api_key: string
+    base_url: string
+    model_name: string
+    language: string
+    persona_name: string
+    persona_prompt: string
+  }): Promise<string> {
+    const res = await parseResponse(
+      http.post('setup/persona/improve-prompt', { json: payload }).json(),
+      personaAIResponseSchema,
+    )
+    return res.data.prompt ?? ''
   },
 
   async unlock(password: string): Promise<boolean> {

@@ -63,7 +63,9 @@
       },
       "button": {
         "test_connection": "Test Connection"
-      }
+      },
+      "connection_ok": "Connection OK ({latency} ms) — reply: \"{reply}\"",
+      "connection_failed": "Connection failed: {error}"
     },
     "embedding": {
       "title": "Download Embedding Model",
@@ -99,7 +101,8 @@
         "free": "free",
         "min": "Min",
         "rec": "Rec"
-      }
+      },
+      "test_verified": "Verified {dim}-dim vector offline: [{sample}, ...]"
     },
     "persona": {
       "title": "Setup Persona",
@@ -113,6 +116,13 @@
           "label": "System Prompt",
           "placeholder": "Describe tone, domain focus, or formatting rules..."
         }
+      },
+      "button": {
+        "generate_name": "Generate persona name with AI",
+        "improve": "Improve"
+      },
+      "hint": {
+        "min_chars": "{count}/100 characters (excluding spaces)"
       }
     },
     "import": {
@@ -174,6 +184,73 @@
     "button": {
       "get_started": "Get Started",
       "launch": "Launch Kancil"
+    }
+  },
+  "embedding": {
+    "models": {
+      "sentence_transformers_all_minilm_l6_v2": {
+        "notes": "Pros: Very lightweight, fast on CPU, single-vector (384 dim), saves DB storage. Cons: Less accurate for very long or highly technical texts. Lang: English (limited Indonesian/other)."
+      },
+      "mixedbread_ai_mxbai_edge_colbert_v0_32m": {
+        "notes": "Pros: Very small & fast multi-vector (ColBERT), ideal for edge/low-CPU devices. Cons: Multi-vector requires more DB storage than MiniLM. Lang: English."
+      },
+      "answerdotai_answerai_colbert_small_v1": {
+        "notes": "Pros: High efficiency; retrieval accuracy surpasses many larger models. Cons: Requires vector DB with late-interaction support. Lang: English."
+      },
+      "colbert_ir_colbertv2_0": {
+        "notes": "Pros: Classic industry standard for ColBERT; accurate keyword + semantic search. Cons: Older BERT architecture limited to 512 tokens. Lang: English."
+      },
+      "lightonai_colbertv2_0": {
+        "notes": "Pros: Redistributed/optimized ColBERTv2 by LightOn for easier integration. Cons: Limited to 512 tokens. Lang: English."
+      },
+      "lightonai_gte_moderncolbert_v1": {
+        "notes": "Pros: ModernBERT backbone, long context support (up to 8192 tokens), very high accuracy. Cons: Heavier on CPU than 30M models. Lang: English."
+      },
+      "lightonai_reason_moderncolbert": {
+        "notes": "Pros: Tuned for retrieval requiring reasoning / complex logical queries. Cons: Less optimal for simple keyword matching. Lang: English."
+      },
+      "lightonai_agent_moderncolbert": {
+        "notes": "Pros: Built for AI Agent workflows (tool search, memory, API docs). Cons: Less suited for general articles/news. Lang: English."
+      },
+      "lightonai_colbert_zero": {
+        "notes": "Pros: Strong zero-shot retrieval on unseen domains. Cons: May require manual ONNX conversion/setup. Lang: English."
+      },
+      "lightonai_lateon_code": {
+        "notes": "Pros: LateOn-Code excels at source code and technical doc search. Cons: Less relevant for general narrative text. Lang: English & Programming Languages."
+      },
+      "topk_io_iso_moderncolbert": {
+        "notes": "Pros: ModernBERT-based with cleaner vector representation and efficiency optimizations. Cons: Smaller ecosystem/benchmarks than ColBERTv2. Lang: English."
+      },
+      "neuml_biomedbert_base_colbert": {
+        "notes": "Pros: Highly accurate for medical terms, health journals, and biomedicine. Cons: Overly specialized; lower performance outside medical domain. Lang: English (Medical)."
+      },
+      "vagosolutions_sauerkrautlm_multi_moderncolbert": {
+        "notes": "Pros: Multilingual ModernColBERT with long context support. Cons: Slightly heavier on CPU for multilingual tokenization. Lang: Multilingual (focus on English/German/European, limited Asian/Indonesian)."
+      },
+      "vagosolutions_sauerkrautlm_eurocolbert": {
+        "notes": "Pros: Very high performance for European multilingual document retrieval. Cons: Larger footprint in CPU-only list, needs more RAM. Lang: Multilingual (European focus)."
+      },
+      "vagosolutions_sauerkrautlm_reason_eurocolbert": {
+        "notes": "Pros: Combines reasoning capability with multilingual support. Cons: Highest RAM usage and CPU inference time in this list. Lang: Multilingual (European focus)."
+      },
+      "intfloat_multilingual_e5_small": {
+        "notes": "Pros: Lightest and fastest on CPU for multilingual; solid accuracy for short-medium text (384 dim). Cons: Requires 'query: ' and 'passage: ' prefixes; max 512 tokens. Lang: Full Multilingual (100+ languages, including Indonesian & English)."
+      },
+      "sentence_transformers_paraphrase_multilingual_minilm_l12_v2": {
+        "notes": "Pros: Multilingual MiniLM; easy hugot/ONNX integration, no special prefix needed. Cons: Slightly lower modern document retrieval accuracy than E5/BGE-M3. Lang: Full Multilingual (50+ languages, including Indonesian & English)."
+      },
+      "sentence_transformers_labse": {
+        "notes": "Pros: Very strong cross-lingual matching (e.g., Indonesian query matching English document). Cons: Larger size and slower CPU inference than e5-small. Lang: Full Multilingual (109 languages, including Indonesian & English)."
+      },
+      "intfloat_multilingual_e5_base": {
+        "notes": "Pros: Sweet spot between CPU speed and high accuracy (768 dim) for RAG/document search. Cons: Requires 'query: ' and 'passage: ' prefixes; max 512 tokens. Lang: Full Multilingual (100+ languages, including Indonesian & English)."
+      },
+      "baai_bge_m3": {
+        "notes": "Pros: One of the best open-source models for Indonesian; supports long context (8192 tokens) and dense + sparse + multi-vector modes. Cons: Heaviest on CPU; quantized (int8) ONNX version strongly recommended without GPU. Lang: Full Multilingual (100+ languages, including Indonesian & English)."
+      },
+      "intfloat_multilingual_e5_large": {
+        "notes": "Pros: Very high semantic accuracy (1024 dim) for complex or formal documents. Cons: High CPU and RAM usage during batch embedding; max 512 tokens. Lang: Full Multilingual (100+ languages, including Indonesian & English)."
+      }
     }
   }
 }

@@ -71,7 +71,11 @@ func (s *Service) GetCatalog(ctx context.Context, req RecommendRequest) (*Catalo
 	specs := sysinfo.GetDeviceSpecs(targetPath)
 
 	providerCfg := s.resolveProviderConfig(req)
-	rec := embedding.RecommendModel(ctx, specs, catalog, providerCfg, req.UseCase, req.Language)
+	rec, ok := s.loadCachedRecommendation(ctx, req.Language, catalog)
+	if !ok {
+		rec = embedding.RecommendModel(ctx, specs, catalog, providerCfg, req.UseCase, req.Language)
+		s.saveCachedRecommendation(ctx, req.Language, rec)
+	}
 
 	enriched := make([]embedding.EnrichedModel, 0, len(catalog))
 	for _, m := range catalog {
@@ -79,17 +83,14 @@ func (s *Service) GetCatalog(ctx context.Context, req RecommendRequest) (*Catalo
 		if s.embedder != nil {
 			downloaded = s.embedder.IsModelDownloaded(m.ID)
 		}
-		localizedNotes := m.ResolveNotes(req.Language)
-		meta := m
-		meta.Notes = localizedNotes
 		enriched = append(enriched, embedding.EnrichedModel{
 			ID:            m.ID,
 			Label:         fmt.Sprintf("%s (%s)", m.ID, m.Size),
-			Tooltip:       localizedNotes,
+			NotesKey:      m.NotesKey,
 			Status:        embedding.EvaluateCompatibility(m, specs),
 			IsRecommended: m.ID == rec.RecommendedModelID,
 			IsDownloaded:  downloaded,
-			Metadata:      meta,
+			Metadata:      m,
 		})
 	}
 
@@ -153,9 +154,16 @@ func (s *Service) DownloadModel(ctx context.Context, modelID string) (int, error
 
 func (s *Service) resolveProviderConfig(req RecommendRequest) agent.ProviderConfig {
 	if strings.TrimSpace(req.ProviderType) != "" {
+		apiKey := strings.TrimSpace(req.APIKey)
+		if apiKey == "" && s.db != nil {
+			var active setupmodel.AIProvider
+			if s.db.WithContext(context.Background()).Where("is_active = ? AND provider_type = ?", true, req.ProviderType).Order("id desc").First(&active).Error == nil {
+				apiKey = active.APIKey
+			}
+		}
 		return agent.ProviderConfig{
 			ProviderType: req.ProviderType,
-			APIKey:       req.APIKey,
+			APIKey:       apiKey,
 			BaseURL:      req.BaseURL,
 			ModelName:    req.ModelName,
 		}
@@ -175,5 +183,69 @@ func (s *Service) resolveProviderConfig(req RecommendRequest) agent.ProviderConf
 		APIKey:       active.APIKey,
 		BaseURL:      active.BaseURL,
 		ModelName:    active.ModelName,
+	}
+}
+
+func (s *Service) loadCachedRecommendation(ctx context.Context, langCode string, catalog []embedding.CatalogModel) (embedding.AIRecommendation, bool) {
+	if s.db == nil {
+		return embedding.AIRecommendation{}, false
+	}
+	targetLang := strings.ToLower(strings.TrimSpace(langCode))
+	if targetLang == "" {
+		targetLang = "en"
+	}
+
+	var rows []settingsModel.Setting
+	if err := s.db.WithContext(ctx).Where("key IN ?", []string{
+		"embedding_rec_lang",
+		"embedding_rec_model_id",
+		"embedding_rec_alt_id",
+		"embedding_rec_reason",
+		"embedding_rec_by",
+	}).Find(&rows).Error; err != nil {
+		return embedding.AIRecommendation{}, false
+	}
+
+	m := make(map[string]string, len(rows))
+	for _, r := range rows {
+		m[r.Key] = r.Value
+	}
+	if m["embedding_rec_lang"] != targetLang || m["embedding_rec_model_id"] == "" {
+		return embedding.AIRecommendation{}, false
+	}
+	valid := false
+	for _, c := range catalog {
+		if c.ID == m["embedding_rec_model_id"] {
+			valid = true
+			break
+		}
+	}
+	if !valid {
+		return embedding.AIRecommendation{}, false
+	}
+	return embedding.AIRecommendation{
+		RecommendedModelID: m["embedding_rec_model_id"],
+		AlternativeModelID: m["embedding_rec_alt_id"],
+		Reason:             m["embedding_rec_reason"],
+		GeneratedBy:        m["embedding_rec_by"],
+	}, true
+}
+
+func (s *Service) saveCachedRecommendation(ctx context.Context, langCode string, rec embedding.AIRecommendation) {
+	if s.db == nil || rec.RecommendedModelID == "" {
+		return
+	}
+	targetLang := strings.ToLower(strings.TrimSpace(langCode))
+	if targetLang == "" {
+		targetLang = "en"
+	}
+	for k, v := range map[string]string{
+		"embedding_rec_lang":     targetLang,
+		"embedding_rec_model_id": rec.RecommendedModelID,
+		"embedding_rec_alt_id":   rec.AlternativeModelID,
+		"embedding_rec_reason":   rec.Reason,
+		"embedding_rec_by":       rec.GeneratedBy,
+	} {
+		_ = s.db.WithContext(ctx).Save(&settingsModel.Setting{Key: k, Value: v}).Error
 	}
 }

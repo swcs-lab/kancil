@@ -86,18 +86,37 @@ type TestConnectionRequest struct {
 	ModelName    string `json:"model_name"`
 }
 
+// PersonaAIRequest carries provider context and draft persona fields for AI generation/refinement.
+type PersonaAIRequest struct {
+	ProviderType  string `json:"provider_type"`
+	APIKey        string `json:"api_key"`
+	BaseURL       string `json:"base_url"`
+	ModelName     string `json:"model_name"`
+	Language      string `json:"language"`
+	PersonaName   string `json:"persona_name"`
+	PersonaPrompt string `json:"persona_prompt"`
+}
+
+// PersonaAIResponse returns the AI-generated persona name or improved system prompt.
+type PersonaAIResponse struct {
+	Name   string `json:"name,omitempty"`
+	Prompt string `json:"prompt,omitempty"`
+}
+
 // GenerateSummaryRequest holds onboarding selections to summarize with AI.
 type GenerateSummaryRequest struct {
-	ProviderType    string            `json:"provider_type" validate:"required"`
-	ProviderLabel   string            `json:"provider_label"`
-	APIKey          string            `json:"api_key"`
-	BaseURL         string            `json:"base_url"`
-	ModelName       string            `json:"model_name"`
-	PersonaName     string            `json:"persona_name"`
-	PersonaPrompt   string            `json:"persona_prompt"`
-	Language        string            `json:"language"`
-	ImportedItems   []ImportedItemDTO `json:"imported_items"`
-	PasswordEnabled bool              `json:"password_enabled"`
+	ProviderType       string            `json:"provider_type" validate:"required"`
+	ProviderLabel      string            `json:"provider_label"`
+	APIKey             string            `json:"api_key"`
+	BaseURL            string            `json:"base_url"`
+	ModelName          string            `json:"model_name"`
+	PersonaName        string            `json:"persona_name"`
+	PersonaPrompt      string            `json:"persona_prompt"`
+	Language           string            `json:"language"`
+	EmbeddingModelID   string            `json:"embedding_model_id"`
+	EmbeddingVectorDim int               `json:"embedding_vector_dim"`
+	ImportedItems      []ImportedItemDTO `json:"imported_items"`
+	PasswordEnabled    bool              `json:"password_enabled"`
 }
 
 // GenerateSummaryResponse returns the generated summary and whether live AI was used.

@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/tmc/langchaingo/llms"
 	"golang.org/x/crypto/bcrypt"
@@ -599,6 +600,95 @@ func normalizeKind(kind string) string {
 	}
 }
 
+// GeneratePersonaName uses the configured AI provider to generate a persona name, passing persona_prompt as context.
+func (s *Service) GeneratePersonaName(ctx context.Context, req model.PersonaAIRequest) (model.PersonaAIResponse, error) {
+	apiKey := s.resolveAPIKey(ctx, req.ProviderType, req.APIKey)
+	llmCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+
+	llm, err := agent.NewLLM(llmCtx, agent.ProviderConfig{
+		ProviderType: req.ProviderType,
+		APIKey:       apiKey,
+		BaseURL:      req.BaseURL,
+		ModelName:    req.ModelName,
+	})
+	if err != nil {
+		return model.PersonaAIResponse{}, err
+	}
+
+	langName := resolveSummaryLanguageName(req.Language)
+	draftPrompt := strings.TrimSpace(req.PersonaPrompt)
+	if draftPrompt == "" {
+		draftPrompt = "(empty — generate a creative, versatile AI assistant persona name)"
+	}
+
+	prompt := fmt.Sprintf(
+		"Generate a single concise, memorable AI assistant persona name (2 to 4 words max) in %s.\n"+
+			"Use the following system prompt as context (if empty, invent a fitting general-purpose assistant name):\n%s\n\n"+
+			"Reply ONLY with the persona name itself, with no quotes, no markdown, and no explanation.",
+		langName, draftPrompt,
+	)
+
+	reply, err := llms.GenerateFromSinglePrompt(llmCtx, llm, prompt)
+	if err != nil {
+		return model.PersonaAIResponse{}, err
+	}
+
+	name := strings.Trim(strings.TrimSpace(reply), "\"'`*")
+	return model.PersonaAIResponse{Name: name}, nil
+}
+
+// ImprovePersonaPrompt refines and structures a draft system prompt (>= 100 non-space characters) in the selected language.
+func (s *Service) ImprovePersonaPrompt(ctx context.Context, req model.PersonaAIRequest) (model.PersonaAIResponse, error) {
+	if countNonSpaceRunes(req.PersonaPrompt) < 100 {
+		return model.PersonaAIResponse{}, errors.New("system prompt must be at least 100 non-space characters")
+	}
+
+	apiKey := s.resolveAPIKey(ctx, req.ProviderType, req.APIKey)
+	llmCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+
+	llm, err := agent.NewLLM(llmCtx, agent.ProviderConfig{
+		ProviderType: req.ProviderType,
+		APIKey:       apiKey,
+		BaseURL:      req.BaseURL,
+		ModelName:    req.ModelName,
+	})
+	if err != nil {
+		return model.PersonaAIResponse{}, err
+	}
+
+	langName := resolveSummaryLanguageName(req.Language)
+	personaName := strings.TrimSpace(req.PersonaName)
+	if personaName == "" {
+		personaName = "Kancil Assistant"
+	}
+
+	prompt := fmt.Sprintf(
+		"You are an expert prompt engineer. Rewrite and improve the following AI system prompt in %s so it is clear, structured, actionable, and detailed (preserving the user's intent, persona name %q, role, tone, constraints, and response guidelines).\n\n"+
+			"Draft system prompt:\n%s\n\n"+
+			"Reply ONLY with the improved system prompt text in %s, without meta-commentary or wrapping quotes.",
+		langName, personaName, strings.TrimSpace(req.PersonaPrompt), langName,
+	)
+
+	reply, err := llms.GenerateFromSinglePrompt(llmCtx, llm, prompt)
+	if err != nil {
+		return model.PersonaAIResponse{}, err
+	}
+
+	return model.PersonaAIResponse{Prompt: strings.TrimSpace(reply)}, nil
+}
+
+func countNonSpaceRunes(s string) int {
+	n := 0
+	for _, r := range s {
+		if !unicode.IsSpace(r) {
+			n++
+		}
+	}
+	return n
+}
+
 func buildSummaryPrompt(req model.GenerateSummaryRequest, modelName string) string {
 	providerLabel := req.ProviderLabel
 	if providerLabel == "" {
@@ -608,9 +698,20 @@ func buildSummaryPrompt(req model.GenerateSummaryRequest, modelName string) stri
 	if persona == "" {
 		persona = "Default Kancil Assistant"
 	}
+	personaPrompt := strings.TrimSpace(req.PersonaPrompt)
+	if personaPrompt == "" {
+		personaPrompt = "Default helpful assistant instructions"
+	}
 	access := "Open access (no password)"
 	if req.PasswordEnabled {
 		access = "Password protected"
+	}
+	embedInfo := strings.TrimSpace(req.EmbeddingModelID)
+	if embedInfo == "" {
+		embedInfo = "Default offline model"
+	}
+	if req.EmbeddingVectorDim > 0 {
+		embedInfo = fmt.Sprintf("%s (%d-dim SQLite vector)", embedInfo, req.EmbeddingVectorDim)
 	}
 
 	importNames := make([]string, 0, len(req.ImportedItems))
@@ -625,14 +726,16 @@ func buildSummaryPrompt(req model.GenerateSummaryRequest, modelName string) stri
 	langName := resolveSummaryLanguageName(req.Language)
 
 	return fmt.Sprintf(
-		"You are Kancil AI. Write a concise, friendly 2-3 sentence onboarding completion summary in %s confirming the user's configuration:\n"+
+		"You are Kancil AI. Write a thorough, clear configuration review and launch summary in %s covering ALL of the user's onboarding choices below (including reviewing the Persona name and System Prompt):\n"+
 			"- Default Language: %s\n"+
 			"- AI Provider: %s (model: %s)\n"+
-			"- Persona: %s\n"+
+			"- Offline Embedding Model: %s\n"+
+			"- Persona Name: %s\n"+
+			"- Persona System Prompt: %s\n"+
 			"- Imported Skills/Workflows/Rules: %s\n"+
 			"- Access Security: %s\n"+
-			"Keep it clear, accurate, and ready to launch. Respond ONLY in %s.",
-		langName, langName, providerLabel, modelName, persona, importsLine, access, langName,
+			"Present a well-structured, easy-to-read review in %s. Respond ONLY in %s.",
+		langName, langName, providerLabel, modelName, embedInfo, persona, personaPrompt, importsLine, access, langName, langName,
 	)
 }
 

@@ -9,15 +9,11 @@ import {
   HiOutlineArrowUpTray as FileUp,
   HiOutlineCheck as Check,
   HiOutlineCheckCircle as CheckCircle2,
-  HiOutlineCodeBracket as FileCode2,
   HiOutlineCpuChip as Cpu,
-  HiOutlineGlobeAlt as Globe,
-  HiOutlineLockClosed as Lock,
   HiOutlineServer as HardDrive,
   HiOutlineSparkles as Sparkles,
   HiOutlineTrash as Trash2,
 } from 'vue-icons-plus/hi2'
-import { RiUserFollowLine as UserCheck } from 'vue-icons-plus/ri'
 import ThemeToggleButton from '@/components/common/ThemeToggleButton.vue'
 import DynamicForm from '@/components/pkg/DynamicForm.vue'
 import type {
@@ -128,24 +124,6 @@ const PROVIDERS: ProviderOption[] = [
     label: 'OpenAI Compatible',
     description: 'Custom Ollama, vLLM, LM Studio, or proxy endpoint',
     needsBaseUrl: true,
-  },
-]
-
-const PERSONA_PRESETS = [
-  {
-    name: 'Kancil Engineering Assistant',
-    prompt:
-      'You are a concise, pragmatic software engineering assistant focused on clean architecture and reliable tooling.',
-  },
-  {
-    name: 'Research & Synthesis Analyst',
-    prompt:
-      'You summarize complex topics into clear, structured bullet points with verifiable facts.',
-  },
-  {
-    name: 'Automation Helper',
-    prompt:
-      'You help automate repetitive workflows safely with clear explanations and step-by-step checks.',
   },
 ]
 
@@ -309,10 +287,19 @@ async function handleTestConnection() {
       model_name: chosenModel,
     })
     connectionSuccess.value = res.connected
-    connectionStatusText.value = res.message
+    connectionStatusText.value = res.connected
+      ? language('onboarding.provider.connection_ok', {
+          latency: res.latency_ms ?? 0,
+          reply: res.reply ?? 'OK',
+        })
+      : language('onboarding.provider.connection_failed', {
+          error: res.error || 'Unknown error',
+        })
   } catch (err) {
     connectionSuccess.value = false
-    connectionStatusText.value = err instanceof Error ? err.message : 'Connection test failed'
+    connectionStatusText.value = language('onboarding.provider.connection_failed', {
+      error: err instanceof Error ? err.message : 'Request failed',
+    })
   } finally {
     testingConnection.value = false
   }
@@ -422,12 +409,14 @@ const embeddingModelFields = computed<DynamicFormField[]>(() => [
     selectOptions: (embeddingCatalog.value?.models ?? []).map((m) => ({
       label: m.label,
       value: m.id,
-      tooltip: m.tooltip,
+      tooltip: language(m.notes_key),
       badge: m.is_recommended ? language('onboarding.embedding.badge.ai_recommended') : m.status,
       badgeTone: m.status,
     })),
   },
 ])
+
+const cachedCatalogKey = ref('')
 
 async function refreshEmbeddingStatus() {
   try {
@@ -437,7 +426,15 @@ async function refreshEmbeddingStatus() {
   }
 }
 
-async function loadEmbeddingCatalog() {
+async function loadEmbeddingCatalog(force = false) {
+  const key = `${languageStore.languageCode}:${String(formData.provider_type || '')}:${String(formData.model_name || '')}`
+  if (!force && embeddingCatalog.value && cachedCatalogKey.value === key) {
+    if (!String(formData.embedding_model_id || '').trim()) {
+      formData.embedding_model_id = embeddingCatalog.value.ai_recommendation.recommended_model_id
+    }
+    return
+  }
+
   loadingEmbeddingCatalog.value = true
   embeddingError.value = ''
   try {
@@ -449,6 +446,7 @@ async function loadEmbeddingCatalog() {
       language: languageStore.languageCode,
     })
     embeddingCatalog.value = res
+    cachedCatalogKey.value = key
     if (!String(formData.embedding_model_id || '').trim()) {
       formData.embedding_model_id = res.ai_recommendation.recommended_model_id
     }
@@ -467,7 +465,7 @@ async function handleDownloadEmbedding() {
   try {
     await setupService.downloadSelectedEmbeddingModel(selectedEmbeddingId.value)
     await refreshEmbeddingStatus()
-    await loadEmbeddingCatalog()
+    await loadEmbeddingCatalog(true)
   } catch (err) {
     embeddingError.value =
       err instanceof Error ? err.message : 'Failed to download embedding model'
@@ -481,7 +479,10 @@ async function handleTestEmbedding() {
   embeddingError.value = ''
   try {
     const res = await setupService.testEmbedding('Kancil offline ONNX embedding check')
-    embeddingTestResult.value = `Verified ${res.dimensions}-dim vector offline: [${res.sample.map((n) => n.toFixed(4)).join(', ')}, ...]`
+    embeddingTestResult.value = language('onboarding.embedding.test_verified', {
+      dim: res.dimensions,
+      sample: res.sample.map((n) => n.toFixed(4)).join(', '),
+    })
   } catch (err) {
     embeddingError.value = err instanceof Error ? err.message : 'Offline embedding test failed'
   } finally {
@@ -489,22 +490,95 @@ async function handleTestEmbedding() {
   }
 }
 
-// Step 5: Persona
+// Step 5: Persona (AI Name & Prompt Improvement)
+const generatingPersonaName = ref(false)
+const improvingPersonaPrompt = ref(false)
+const personaAIError = ref('')
+const isPersonaBusy = computed(() => generatingPersonaName.value || improvingPersonaPrompt.value)
+const promptNonSpaceLength = computed(() =>
+  String(formData.persona_prompt || '').replace(/\s+/g, '').length,
+)
+
+async function handleGeneratePersonaName() {
+  if (isPersonaBusy.value) return
+  generatingPersonaName.value = true
+  personaAIError.value = ''
+  try {
+    const name = await setupService.generatePersonaName({
+      provider_type: selectedProvider.value.id,
+      api_key: String(formData.api_key || '').trim(),
+      base_url: String(formData.base_url || '').trim(),
+      model_name: String(formData.model_name || '').trim(),
+      language: languageStore.languageCode,
+      persona_name: String(formData.persona_name || '').trim(),
+      persona_prompt: String(formData.persona_prompt || '').trim(),
+    })
+    if (name) {
+      formData.persona_name = name
+    }
+  } catch (err) {
+    personaAIError.value = err instanceof Error ? err.message : 'Failed to generate persona name'
+  } finally {
+    generatingPersonaName.value = false
+  }
+}
+
+async function handleImprovePersonaPrompt() {
+  if (isPersonaBusy.value || promptNonSpaceLength.value < 100) return
+  improvingPersonaPrompt.value = true
+  personaAIError.value = ''
+  try {
+    const improved = await setupService.improvePersonaPrompt({
+      provider_type: selectedProvider.value.id,
+      api_key: String(formData.api_key || '').trim(),
+      base_url: String(formData.base_url || '').trim(),
+      model_name: String(formData.model_name || '').trim(),
+      language: languageStore.languageCode,
+      persona_name: String(formData.persona_name || '').trim(),
+      persona_prompt: String(formData.persona_prompt || '').trim(),
+    })
+    if (improved) {
+      formData.persona_prompt = improved
+    }
+  } catch (err) {
+    personaAIError.value = err instanceof Error ? err.message : 'Failed to improve system prompt'
+  } finally {
+    improvingPersonaPrompt.value = false
+  }
+}
+
 const personaFields = computed<DynamicFormField[]>(() => [
   {
     key: 'persona_name',
     label: language('onboarding.persona.field.name.label'),
     type: 'text',
     col: 12,
+    disabled: isPersonaBusy.value,
     placeholder: language('onboarding.persona.field.name.placeholder'),
+    actionButton: {
+      title: language('onboarding.persona.button.generate_name'),
+      disabled: isPersonaBusy.value,
+      loading: generatingPersonaName.value,
+      onClick: handleGeneratePersonaName,
+    },
   },
   {
     key: 'persona_prompt',
     label: language('onboarding.persona.field.prompt.label'),
     type: 'textarea',
     col: 12,
-    rows: 4,
+    rows: 5,
+    disabled: isPersonaBusy.value,
     placeholder: language('onboarding.persona.field.prompt.placeholder'),
+    hintText: language('onboarding.persona.hint.min_chars', {
+      count: promptNonSpaceLength.value,
+    }),
+    actionButton: {
+      label: language('onboarding.persona.button.improve'),
+      disabled: isPersonaBusy.value || promptNonSpaceLength.value < 100,
+      loading: improvingPersonaPrompt.value,
+      onClick: handleImprovePersonaPrompt,
+    },
   },
 ])
 
@@ -618,11 +692,6 @@ async function uploadFiles(files: File[]) {
 
 function removeImportedItem(index: number) {
   importedItems.value.splice(index, 1)
-}
-
-function applyPreset(preset: { name: string; prompt: string }) {
-  formData.persona_name = preset.name
-  formData.persona_prompt = preset.prompt
 }
 
 async function loadAISummary() {
@@ -805,13 +874,6 @@ async function persistProgress(targetStep: number) {
 
 async function nextStep() {
   if (!canProceed.value || currentStep.value >= STEPS.value.length) return
-  const target = currentStep.value + 1
-  await persistProgress(target)
-  goToStep(target)
-}
-
-async function skipStep() {
-  if (currentStep.value >= STEPS.value.length) return
   const target = currentStep.value + 1
   await persistProgress(target)
   goToStep(target)
@@ -1054,14 +1116,9 @@ async function finishSetup() {
                   "
                   @click="selectProvider(p)"
                 >
-                  <div>
-                    <p class="text-xs font-extrabold text-slate-900 dark:text-white">
-                      {{ p.label }}
-                    </p>
-                    <p class="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                      {{ p.description }}
-                    </p>
-                  </div>
+                  <p class="text-xs font-extrabold text-slate-900 dark:text-white">
+                    {{ p.label }}
+                  </p>
                   <span
                     class="flex size-5 shrink-0 items-center justify-center rounded-full border"
                     :class="
@@ -1192,7 +1249,7 @@ async function finishSetup() {
                     {{ language('onboarding.embedding.spec.rec') }}: {{ selectedEmbeddingModel.metadata.rec_spec }}
                   </p>
                   <p class="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
-                    {{ selectedEmbeddingModel.tooltip }}
+                    {{ language(selectedEmbeddingModel.metadata.notes_key) }}
                   </p>
                 </div>
               </div>
@@ -1273,34 +1330,15 @@ async function finishSetup() {
             </div>
           </section>
 
-          <!-- STEP 5: Setup Persona (Optional) -->
+          <!-- STEP 5: Setup Persona -->
           <section v-else-if="currentStep === 5" class="space-y-4">
-            <div class="flex items-start justify-between gap-2">
-              <div>
-                <h2 class="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-                  {{ language('onboarding.persona.title') }}
-                </h2>
-                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  {{ language('onboarding.persona.subtitle') }}
-                </p>
-              </div>
-              <span
-                class="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400"
-              >
-                Optional
-              </span>
-            </div>
-
-            <div class="flex flex-wrap gap-2">
-              <button
-                v-for="preset in PERSONA_PRESETS"
-                :key="preset.name"
-                type="button"
-                class="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] font-semibold text-slate-700 transition hover:border-[#1d63dc]/40 hover:bg-sky-50 hover:text-[#1d63dc] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-sky-500/40 dark:hover:text-sky-400"
-                @click="applyPreset(preset)"
-              >
-                + {{ preset.name }}
-              </button>
+            <div>
+              <h2 class="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+                {{ language('onboarding.persona.title') }}
+              </h2>
+              <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                {{ language('onboarding.persona.subtitle') }}
+              </p>
             </div>
 
             <div
@@ -1311,25 +1349,21 @@ async function finishSetup() {
                 :form-data="formData"
                 :on-change="updateFormField"
               />
+              <p v-if="personaAIError" class="mt-2 text-xs font-semibold text-red-600 dark:text-red-400">
+                {{ personaAIError }}
+              </p>
             </div>
           </section>
 
-          <!-- STEP 6: Import Skills / Workflows / Rules (Optional) -->
+          <!-- STEP 6: Import Skills / Workflows / Rules -->
           <section v-else-if="currentStep === 6" class="space-y-4">
-            <div class="flex items-start justify-between gap-2">
-              <div>
-                <h2 class="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-                  {{ language('onboarding.import.title') }}
-                </h2>
-                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  {{ language('onboarding.import.subtitle') }}
-                </p>
-              </div>
-              <span
-                class="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400"
-              >
-                Optional
-              </span>
+            <div>
+              <h2 class="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+                {{ language('onboarding.import.title') }}
+              </h2>
+              <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                {{ language('onboarding.import.subtitle') }}
+              </p>
             </div>
 
             <div
@@ -1423,160 +1457,49 @@ async function finishSetup() {
             </div>
           </section>
 
-          <!-- STEP 7: Setup Done & AI-Generated Summary -->
+          <!-- STEP 8: Setup Done & AI-Generated Summary -->
           <section v-else class="space-y-4">
-            <div class="flex items-center gap-3">
-              <div
-                class="flex size-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400"
-              >
-                <CheckCircle2 class="size-5" />
-              </div>
-              <div>
-                <h2 class="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-                  {{ language('onboarding.summary.title') }}
-                </h2>
-                <p class="text-xs text-slate-500 dark:text-slate-400">
-                  {{ language('onboarding.summary.subtitle') }}
-                </p>
-              </div>
+            <div>
+              <h2 class="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+                {{ language('onboarding.summary.title') }}
+              </h2>
+              <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                {{ language('onboarding.summary.subtitle') }}
+              </p>
             </div>
 
-            <!-- AI-Generated Summary Box -->
+            <!-- Scrollable AI-Generated Summary Box (Clean, De-Slopped) -->
             <div
-              class="rounded-xl border border-sky-200 bg-sky-50/60 p-4 dark:border-sky-900/60 dark:bg-sky-950/30"
+              class="rounded-xl border border-slate-200 bg-[#f8fafc] p-4 dark:border-slate-800 dark:bg-slate-950/40"
             >
-              <div class="mb-2 flex items-center justify-between">
-                <span
-                  class="inline-flex items-center gap-1.5 text-xs font-bold text-[#1d63dc] dark:text-sky-400"
-                >
-                  <Sparkles class="size-3.5" :class="generatingSummary ? 'animate-pulse' : ''" />
-                  <span :class="generatingSummary ? 'ai-text-shimmer' : ''">
-                    {{
-                      generatingSummary
-                        ? language('onboarding.summary.generating')
-                        : language('onboarding.step.summary')
-                    }}
-                  </span>
-                </span>
-                <span
-                  v-if="!generatingSummary"
-                  class="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-slate-500 dark:bg-slate-900 dark:text-slate-400"
-                >
+              <div class="mb-2.5 flex items-center gap-2 text-xs font-bold text-[#1d63dc] dark:text-sky-400">
+                <Sparkles class="size-3.5" :class="generatingSummary ? 'animate-pulse' : ''" />
+                <span :class="generatingSummary ? 'ai-text-shimmer' : ''">
                   {{
-                    summarySource === 'ai'
-                      ? language('onboarding.summary.badge.ai')
-                      : language('onboarding.summary.badge.default')
+                    generatingSummary
+                      ? language('onboarding.summary.generating')
+                      : language('onboarding.step.summary')
                   }}
                 </span>
               </div>
 
               <div v-if="generatingSummary" class="space-y-2 py-1">
-                <div class="h-3 w-full animate-pulse rounded bg-sky-200/70 dark:bg-sky-900/60" />
-                <div class="h-3 w-5/6 animate-pulse rounded bg-sky-200/70 dark:bg-sky-900/60" />
+                <div class="h-3 w-full animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
+                <div class="h-3 w-5/6 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
+                <div class="h-3 w-4/6 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
               </div>
-              <p v-else class="text-xs leading-relaxed text-slate-700 dark:text-slate-300">
+              <div
+                v-else
+                class="max-h-72 overflow-y-auto pr-1 text-xs leading-relaxed whitespace-pre-line text-slate-700 dark:text-slate-300"
+              >
                 {{ generatedSummary }}
-              </p>
+              </div>
               <p
                 v-if="summaryWarning && !generatingSummary"
                 class="mt-2 text-[11px] text-amber-700 dark:text-amber-400"
               >
                 {{ summaryWarning }}
               </p>
-            </div>
-
-            <!-- Structured Summary Cards -->
-            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div
-                class="rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-950/40"
-              >
-                <div class="flex items-center gap-2 text-xs font-bold text-slate-500 dark:text-slate-400">
-                  <Cpu class="size-3.5 text-[#1d63dc] dark:text-sky-400" />
-                  <span>{{ language('onboarding.summary.card.provider') }}</span>
-                </div>
-                <p class="mt-1 text-sm font-extrabold text-slate-900 dark:text-white">
-                  {{ selectedProvider.label }}
-                </p>
-                <p class="mt-0.5 font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                  {{ String(formData.model_name || '') || '-' }}
-                </p>
-              </div>
-
-              <div
-                class="rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-950/40"
-              >
-                <div class="flex items-center gap-2 text-xs font-bold text-slate-500 dark:text-slate-400">
-                  <Globe class="size-3.5 text-[#1d63dc] dark:text-sky-400" />
-                  <span>{{ language('onboarding.summary.card.language') }}</span>
-                </div>
-                <p class="mt-1 text-sm font-extrabold text-slate-900 dark:text-white">
-                  {{ languages.find((l) => l.code === languageStore.languageCode)?.nativeLabel }}
-                </p>
-                <p class="mt-0.5 font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                  {{ languageStore.direction.toUpperCase() }}
-                </p>
-              </div>
-
-              <div
-                class="rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-950/40"
-              >
-                <div class="flex items-center gap-2 text-xs font-bold text-slate-500 dark:text-slate-400">
-                  <UserCheck class="size-3.5 text-[#1d63dc] dark:text-sky-400" />
-                  <span>{{ language('onboarding.summary.card.persona') }}</span>
-                </div>
-                <p class="mt-1 text-sm font-extrabold text-slate-900 dark:text-white">
-                  {{ String(formData.persona_name || '').trim() || language('onboarding.summary.card.persona_default') }}
-                </p>
-                <p class="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
-                  {{
-                    String(formData.persona_prompt || '').trim()
-                      ? language('onboarding.summary.card.persona_custom_desc')
-                      : language('onboarding.summary.card.persona_default_desc')
-                  }}
-                </p>
-              </div>
-
-              <div
-                class="rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-950/40"
-              >
-                <div class="flex items-center gap-2 text-xs font-bold text-slate-500 dark:text-slate-400">
-                  <FileCode2 class="size-3.5 text-[#1d63dc] dark:text-sky-400" />
-                  <span>{{ language('onboarding.summary.card.imports') }}</span>
-                </div>
-                <p class="mt-1 text-sm font-extrabold text-slate-900 dark:text-white">
-                  {{ importedItems.length }} {{ language('onboarding.summary.card.imports_unit') }}
-                </p>
-                <p class="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
-                  {{
-                    importedItems.length
-                      ? importedItems.map((i) => i.name).join(', ')
-                      : language('onboarding.summary.card.imports_none')
-                  }}
-                </p>
-              </div>
-
-              <div
-                class="rounded-xl border border-slate-200 bg-white p-3.5 sm:col-span-2 dark:border-slate-800 dark:bg-slate-950/40"
-              >
-                <div class="flex items-center gap-2 text-xs font-bold text-slate-500 dark:text-slate-400">
-                  <Lock class="size-3.5 text-[#1d63dc] dark:text-sky-400" />
-                  <span>{{ language('onboarding.summary.card.security') }}</span>
-                </div>
-                <p class="mt-1 text-sm font-extrabold text-slate-900 dark:text-white">
-                  {{
-                    formData.password_enabled
-                      ? language('onboarding.summary.card.security_protected')
-                      : language('onboarding.summary.card.security_open')
-                  }}
-                </p>
-                <p class="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                  {{
-                    formData.password_enabled
-                      ? language('onboarding.summary.card.security_protected_desc')
-                      : language('onboarding.summary.card.security_open_desc')
-                  }}
-                </p>
-              </div>
             </div>
 
             <p v-if="submitError" class="text-xs font-semibold text-red-600 dark:text-red-400">
@@ -1605,15 +1528,6 @@ async function finishSetup() {
           </div>
 
           <div class="flex items-center gap-2">
-            <button
-              v-if="currentStep >= 5 && currentStep < STEPS.length"
-              type="button"
-              class="rounded-xl px-3.5 py-2 text-xs font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-              @click="skipStep"
-            >
-              {{ language('common.action.skip') }}
-            </button>
-
             <button
               v-if="currentStep < STEPS.length"
               type="button"

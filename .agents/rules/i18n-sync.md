@@ -32,14 +32,12 @@ Setiap kali menambahkan atau memperbarui kunci bahasa (`language("lang_key")` at
 
 ---
 
-## 🔄 3. Format Auto-Detection Debounce & Debounce Service
+## 🔄 3. Pure Frontend i18n & Backend Chain-Key Rule
 
-1. **Backend (`debounce.service.go`)**:
-   - Endpoint backend debounce (`/api/debounce/*`) **DILARANG KERAS** mengembalikan map pesan 2 bahasa (`fiber.Map{"id": "...", "en": "..."}`).
-   - Backend hanya bertugas mengembalikan status ketersediaan: `{ "available": boolean }`.
-2. **Frontend (`DynamicDebouncedInput.vue`)**:
-   - Frontend secara otomatis menyusun dan mencari i18n translation key dengan pola:
-     `debounce_${data.available}_${f.value.debounce}`
-     *(Contoh: `debounce_true_product-sku`, `debounce_false_product-sku`, `debounce_true_username`, `debounce_false_username`)*.
-3. **Registrasi Kunci Debounce**:
-   - Seluruh kunci debounce otomatis tersebut **WAJIB** didaftarkan secara identik di seluruh `web/src/languages/locales/*.json`.
+1. **Zero Backend UI Prose / Zero Embedded `*_i18n` Maps**:
+   - The Go backend (`server/`) and static data catalogs (`web/public/*.json`) **MUST NOT** return hardcoded human-readable sentences (e.g., `"Connection OK (2062 ms)"`) or embed multi-language maps (`notes_i18n: { en, id, ... }`).
+   - Backend endpoints **MUST** return only structured state/metrics (e.g., `connected: true`, `latency_ms: 2062`, `reply: "OK"`) or an **i18n chain key** (e.g., `"notes_key": "embedding.models.all_minilm_l6_v2.notes"`, `"error_key": "onboarding.provider.error.auth_failed"`).
+2. **Frontend Resolution (`language(key, params)`)**:
+   - The Vue frontend resolves every chain key and formats metrics cleanly via `useLanguageStore().language(key, params)` against compiled `web/src/languages/locales/*.json`.
+3. **Debounce Auto-Detection**:
+   - Debounce endpoints return `{ "available": boolean }` only, resolved by the frontend as `debounce_${data.available}_${field.debounce}`.

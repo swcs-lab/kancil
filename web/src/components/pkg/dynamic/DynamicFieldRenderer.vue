@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import {
   HiOutlineArrowPath as Loader2,
   HiOutlineCheckCircle as CheckCircle2,
+  HiOutlineSparkles as Sparkles,
   HiOutlineXCircle as XCircle,
 } from 'vue-icons-plus/hi2'
 import { RiPlugLine as PlugZap } from 'vue-icons-plus/ri'
@@ -50,6 +51,12 @@ async function handleButtonClick() {
   if (typeof props.field.onButtonClick === 'function') {
     await props.field.onButtonClick(props.formData)
   }
+}
+
+async function handleActionButtonClick() {
+  const act = props.field.actionButton
+  if (!act || act.disabled || act.loading || props.disabled || props.field.disabled) return
+  await act.onClick(props.formData)
 }
 </script>
 
@@ -142,27 +149,75 @@ async function handleButtonClick() {
         :on-change="(val, opt) => onChange(field.key, val, opt)"
       />
 
-      <textarea
-        v-else-if="field.type === 'textarea'"
-        :id="field.key"
-        :value="stringValue"
-        :rows="field.rows ?? 4"
-        :placeholder="field.placeholder"
-        :disabled="disabled || field.disabled"
-        class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-[#1d63dc] focus:ring-2 focus:ring-[#1d63dc]/15 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-        @input="handleInput"
-      />
+      <div v-else-if="field.type === 'textarea'" class="space-y-1.5">
+        <textarea
+          :id="field.key"
+          :value="stringValue"
+          :rows="field.rows ?? 4"
+          :placeholder="field.placeholder"
+          :disabled="disabled || field.disabled"
+          class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-[#1d63dc] focus:ring-2 focus:ring-[#1d63dc]/15 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+          @input="handleInput"
+        />
+        <div
+          v-if="field.hintText || field.actionButton"
+          class="flex items-center justify-between gap-2"
+        >
+          <span class="text-[11px] text-slate-500 dark:text-slate-400">
+            {{ field.hintText }}
+          </span>
+          <button
+            v-if="field.actionButton"
+            type="button"
+            :title="field.actionButton.title"
+            :disabled="
+              disabled ||
+              field.disabled ||
+              field.actionButton.disabled ||
+              field.actionButton.loading
+            "
+            class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1 text-[11px] font-bold text-slate-700 transition hover:border-[#1d63dc]/50 hover:bg-sky-50 hover:text-[#1d63dc] disabled:cursor-not-allowed disabled:opacity-45 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-sky-500/50 dark:hover:bg-slate-800 dark:hover:text-sky-400"
+            @click="handleActionButtonClick"
+          >
+            <Sparkles
+              class="size-3.5 text-[#1d63dc] dark:text-sky-400"
+              :class="field.actionButton.loading ? 'animate-pulse' : ''"
+            />
+            <span v-if="field.actionButton.label">{{ field.actionButton.label }}</span>
+          </button>
+        </div>
+      </div>
 
-      <input
-        v-else
-        :id="field.key"
-        :type="field.type === 'url' ? 'url' : 'text'"
-        :value="stringValue"
-        :placeholder="field.placeholder"
-        :disabled="disabled || field.disabled"
-        class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-[#1d63dc] focus:ring-2 focus:ring-[#1d63dc]/15 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-        @input="handleInput"
-      />
+      <div v-else class="relative">
+        <input
+          :id="field.key"
+          :type="field.type === 'url' ? 'url' : 'text'"
+          :value="stringValue"
+          :placeholder="field.placeholder"
+          :disabled="disabled || field.disabled"
+          class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-[#1d63dc] focus:ring-2 focus:ring-[#1d63dc]/15 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+          :class="field.actionButton ? 'pe-9' : ''"
+          @input="handleInput"
+        />
+        <button
+          v-if="field.actionButton"
+          type="button"
+          :title="field.actionButton.title"
+          :disabled="
+            disabled ||
+            field.disabled ||
+            field.actionButton.disabled ||
+            field.actionButton.loading
+          "
+          class="absolute inset-y-0 end-1.5 my-auto flex size-7 items-center justify-center rounded-md text-[#1d63dc] transition hover:bg-sky-50 disabled:cursor-not-allowed disabled:opacity-45 dark:text-sky-400 dark:hover:bg-slate-800"
+          @click="handleActionButtonClick"
+        >
+          <Sparkles
+            class="size-4"
+            :class="field.actionButton.loading ? 'animate-pulse' : ''"
+          />
+        </button>
+      </div>
 
       <p
         v-if="errorMessage && field.type !== 'select'"

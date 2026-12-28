@@ -134,6 +134,32 @@ func (h *Handler) SaveProgress(c *fiber.Ctx) error {
 	return response.Success(c, status)
 }
 
+// GeneratePersonaName generates a persona name using the configured AI provider and optional system prompt context.
+func (h *Handler) GeneratePersonaName(c *fiber.Ctx) error {
+	var req model.PersonaAIRequest
+	if err := c.BodyParser(&req); err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "invalid request body", "invalid_body")
+	}
+	res, err := h.svc.GeneratePersonaName(c.UserContext(), req)
+	if err != nil {
+		return response.Error(c, fiber.StatusUnprocessableEntity, err.Error(), "persona_name_failed")
+	}
+	return response.Success(c, res)
+}
+
+// ImprovePersonaPrompt refines a draft system prompt (>= 100 non-space characters) using the configured AI provider.
+func (h *Handler) ImprovePersonaPrompt(c *fiber.Ctx) error {
+	var req model.PersonaAIRequest
+	if err := c.BodyParser(&req); err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "invalid request body", "invalid_body")
+	}
+	res, err := h.svc.ImprovePersonaPrompt(c.UserContext(), req)
+	if err != nil {
+		return response.Error(c, fiber.StatusUnprocessableEntity, err.Error(), "persona_improve_failed")
+	}
+	return response.Success(c, res)
+}
+
 // Unlock verifies the access password for a password-protected instance.
 func (h *Handler) Unlock(c *fiber.Ctx) error {
 	var req model.UnlockRequest

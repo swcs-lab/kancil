@@ -33,21 +33,7 @@ type CatalogModel struct {
 	VectorDim     int      `json:"vector_dim"`
 	IsMultivector bool     `json:"is_multivector"`
 	Languages     []string `json:"languages"`
-	Pros          string            `json:"pros"`
-	Cons          string            `json:"cons"`
-	Notes         string            `json:"notes"`
-	NotesI18n     map[string]string `json:"notes_i18n,omitempty"`
-}
-
-// ResolveNotes returns the localized model notes for langCode, falling back to English Notes.
-func (m CatalogModel) ResolveNotes(langCode string) string {
-	code := strings.ToLower(strings.TrimSpace(langCode))
-	if code != "" && m.NotesI18n != nil {
-		if localized, ok := m.NotesI18n[code]; ok && strings.TrimSpace(localized) != "" {
-			return localized
-		}
-	}
-	return m.Notes
+	NotesKey      string   `json:"notes_key"`
 }
 
 // AIRecommendation holds the LLM-selected (or rule-based fallback) model recommendation.
@@ -62,7 +48,7 @@ type AIRecommendation struct {
 type EnrichedModel struct {
 	ID            string       `json:"id"`
 	Label         string       `json:"label"`
-	Tooltip       string       `json:"tooltip"`
+	NotesKey      string       `json:"notes_key"`
 	Status        string       `json:"status"` // recommended | compatible | tight | insufficient
 	IsRecommended bool         `json:"is_recommended"`
 	IsDownloaded  bool         `json:"is_downloaded"`
@@ -170,22 +156,22 @@ func buildRecommendationPrompt(specs sysinfo.DeviceSpecs, catalog []CatalogModel
 	type compactEntry struct {
 		ID            string   `json:"id"`
 		Size          string   `json:"size"`
+		VectorDim     int      `json:"vector_dim"`
 		MinSpec       string   `json:"min_spec"`
 		RecSpec       string   `json:"rec_spec"`
 		IsMultivector bool     `json:"is_multivector"`
 		Languages     []string `json:"languages"`
-		Notes         string   `json:"notes"`
 	}
 	compact := make([]compactEntry, 0, len(catalog))
 	for _, m := range catalog {
 		compact = append(compact, compactEntry{
 			ID:            m.ID,
 			Size:          m.Size,
+			VectorDim:     m.VectorDim,
 			MinSpec:       m.MinSpec,
 			RecSpec:       m.RecSpec,
 			IsMultivector: m.IsMultivector,
 			Languages:     m.Languages,
-			Notes:         m.Notes,
 		})
 	}
 	catalogJSON, _ := json.Marshal(compact)
@@ -331,8 +317,8 @@ func buildRuleBasedRecommendation(specs sysinfo.DeviceSpecs, catalog []CatalogMo
 		RecommendedModelID: chosen.ID,
 		AlternativeModelID: altID,
 		Reason: fmt.Sprintf(
-			"Recommended %s (%s) for your %d-core CPU and %d MB RAM (%s).",
-			chosen.ID, chosen.Size, specs.CPUCores, specs.TotalRAMMB, chosen.Pros,
+			"Recommended %s (%s, %d-dim) for your %d-core CPU and %d MB RAM (%s).",
+			chosen.ID, chosen.Size, chosen.VectorDim, specs.CPUCores, specs.TotalRAMMB, strings.Join(chosen.Languages, ", "),
 		),
 		GeneratedBy: "fallback",
 	}

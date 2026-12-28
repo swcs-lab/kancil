@@ -63,7 +63,9 @@
       },
       "button": {
         "test_connection": "测试连接"
-      }
+      },
+      "connection_ok": "连接成功 ({latency} ms) — 回复: \"{reply}\"",
+      "connection_failed": "连接失败: {error}"
     },
     "embedding": {
       "title": "下载嵌入模型",
@@ -99,7 +101,8 @@
         "free": "可用",
         "min": "最低配置",
         "rec": "推荐配置"
-      }
+      },
+      "test_verified": "已离线验证 {dim} 维向量: [{sample}, ...]"
     },
     "persona": {
       "title": "设置角色",
@@ -113,6 +116,13 @@
           "label": "系统提示词",
           "placeholder": "描述语气、专业领域或格式规则..."
         }
+      },
+      "button": {
+        "generate_name": "使用 AI 生成角色名称",
+        "improve": "优化"
+      },
+      "hint": {
+        "min_chars": "{count}/100 字符（不含空格）"
       }
     },
     "import": {
@@ -174,6 +184,73 @@
     "button": {
       "get_started": "开始使用",
       "launch": "启动 Kancil"
+    }
+  },
+  "embedding": {
+    "models": {
+      "sentence_transformers_all_minilm_l6_v2": {
+        "notes": "优点：非常轻量、CPU 推理快、单向量（384 维）、节省数据库空间。缺点：对超长文本或高度专业文本精度略低。语言：英语（印尼语/其他语言有限）。"
+      },
+      "mixedbread_ai_mxbai_edge_colbert_v0_32m": {
+        "notes": "优点：极小且快速的 ColBERT 多向量模型，适合边缘/低功耗 CPU 设备。缺点：多向量比 MiniLM 需要更多数据库存储空间。语言：英语。"
+      },
+      "answerdotai_answerai_colbert_small_v1": {
+        "notes": "优点：高效率，检索精度超越许多更大模型。缺点：需要支持延迟交互（late-interaction）的向量数据库。语言：英语。"
+      },
+      "colbert_ir_colbertv2_0": {
+        "notes": "优点：ColBERT 经典行业标准，兼顾关键词与语义精确检索。缺点：旧版 BERT 架构最多仅支持 512 个 token。语言：英语。"
+      },
+      "lightonai_colbertv2_0": {
+        "notes": "优点：由 LightOn 重新分发并优化的 ColBERTv2，更易于集成。缺点：最多仅支持 512 个 token。语言：英语。"
+      },
+      "lightonai_gte_moderncolbert_v1": {
+        "notes": "优点：基于 ModernBERT 主干，支持长上下文（高达 8192 token），精度极高。缺点：在 CPU 上比 30M 模型更耗资源。语言：英语。"
+      },
+      "lightonai_reason_moderncolbert": {
+        "notes": "优点：针对需要推理和复杂逻辑查询的检索进行了微调。缺点：对于简单关键词匹配不如通用模型高效。语言：英语。"
+      },
+      "lightonai_agent_moderncolbert": {
+        "notes": "优点：专为 AI 智能体工作流（工具检索、记忆、API 文档）打造。缺点：不太适合普通文章或新闻检索。语言：英语。"
+      },
+      "lightonai_colbert_zero": {
+        "notes": "优点：在未见过的领域具备强大的零样本检索能力。缺点：可能需要手动转换或配置 ONNX。语言：英语。"
+      },
+      "lightonai_lateon_code": {
+        "notes": "Pros: LateOn-Code excels at source code and technical doc search. Cons: Less relevant for general narrative text. Lang: English & Programming Languages."
+      },
+      "topk_io_iso_moderncolbert": {
+        "notes": "优点：基于 ModernBERT，具有更清晰的向量表示和效率优化。缺点：生态和基准测试规模小于 ColBERTv2。语言：英语。"
+      },
+      "neuml_biomedbert_base_colbert": {
+        "notes": "优点：对医学术语、健康期刊和生物医学文本极为准确。缺点：过于专业化，在医疗领域之外表现较弱。语言：英语（医学）。"
+      },
+      "vagosolutions_sauerkrautlm_multi_moderncolbert": {
+        "notes": "优点：支持长上下文的多语言 ModernColBERT。缺点：多语言分词在 CPU 上略重。语言：多语言（侧重英语/德语/欧洲语言，亚洲/印尼语有限）。"
+      },
+      "vagosolutions_sauerkrautlm_eurocolbert": {
+        "notes": "优点：欧洲多语言文档检索性能非常高。缺点：在纯 CPU 列表中体积较大，需要更多内存。语言：多语言（侧重欧洲语言）。"
+      },
+      "vagosolutions_sauerkrautlm_reason_eurocolbert": {
+        "notes": "优点：将推理能力与多语言支持相结合。缺点：本列表中内存占用最高且 CPU 推理耗时最长。语言：多语言（侧重欧洲语言）。"
+      },
+      "intfloat_multilingual_e5_small": {
+        "notes": "优点：多语言场景下 CPU 上最轻量、最快；中短文本精度可靠（384 维）。缺点：需要 'query: ' 和 'passage: ' 前缀；最多 512 token。语言：全多语言（100+ 种语言，含印尼语和英语）。"
+      },
+      "sentence_transformers_paraphrase_multilingual_minilm_l12_v2": {
+        "notes": "优点：多语言 MiniLM，hugot/ONNX 集成简单且无需特殊前缀。缺点：现代文档检索精度略低于 E5/BGE-M3。语言：全多语言（50+ 种语言，含印尼语和英语）。"
+      },
+      "sentence_transformers_labse": {
+        "notes": "优点：跨语言匹配能力极强（例如用印尼语查询匹配英文文档）。缺点：体积更大且 CPU 推理比 e5-small 慢。语言：全多语言（109 种语言，含印尼语和英语）。"
+      },
+      "intfloat_multilingual_e5_base": {
+        "notes": "优点：兼顾 CPU 速度与高精度（768 维），非常适合 RAG 与文档检索。缺点：需要 'query: ' 和 'passage: ' 前缀；最多 512 token。语言：全多语言（100+ 种语言，含印尼语和英语）。"
+      },
+      "baai_bge_m3": {
+        "notes": "优点：最优秀的开源多语言模型之一；支持长上下文（8192 token）及稠密+稀疏+多向量模式。缺点：CPU 负载最重；无 GPU 时强烈建议使用 int8 量化 ONNX 版本。语言：全多语言（100+ 种语言）。"
+      },
+      "intfloat_multilingual_e5_large": {
+        "notes": "优点：语义精度极高（1024 维），适合复杂或正式文档。缺点：批量嵌入时 CPU 和内存占用高；最多 512 token。语言：全多语言（100+ 种语言，含印尼语和英语）。"
+      }
     }
   }
 }

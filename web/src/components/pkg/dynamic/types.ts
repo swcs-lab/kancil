@@ -16,6 +16,14 @@ export type DynamicFieldType =
   | 'switch'
   | 'button'
 
+export interface DynamicFormFieldActionButton {
+  label?: string
+  title?: string
+  disabled?: boolean
+  loading?: boolean
+  onClick: (formData: Record<string, unknown>) => void | Promise<void>
+}
+
 export interface DynamicFormFieldNormal {
   key: string
   label?: string
@@ -26,6 +34,8 @@ export interface DynamicFormFieldNormal {
   disabled?: boolean
   rows?: number
   disableAutofill?: boolean
+  hintText?: string
+  actionButton?: DynamicFormFieldActionButton
   defaultValue?: unknown
   booleanDefault?: boolean
   selectOptions?: DynamicFormFieldOption[]
