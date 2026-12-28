@@ -64,6 +64,12 @@ Direction is not optional for shippable UI. Check for `DESIGN.md` or `design.md`
 - **Why:** it restates the heading or adds micro-tag clutter where the heading already speaks for itself — one of the most recognizable AI-generated hero clichés.
 - **Fix:** remove the decorative pill completely so the hero icon, heading, and description breathe cleanly without micro-badge noise.
 
+### Decorative Header Icon Boxes
+
+- **Tell:** a non-interactive icon (e.g., Globe, Sparkles, Shield) wrapped inside a tinted `rounded-lg`/`rounded-xl` square placed in the top-right corner of a page/section header.
+- **Why:** it provides neither action nor information; it acts as filler decoration next to a title that already explains the section.
+- **Fix:** keep section headers focused on heading + concise subtitle (plus genuine status/action controls only). Remove non-interactive corner icon boxes.
+
 ### Background Grid
 
 - **Tell:** grid squares, blueprint lines, graph paper, dot grids, or thin repeating lines behind content.

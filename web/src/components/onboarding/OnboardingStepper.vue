@@ -865,20 +865,13 @@ async function finishSetup() {
 
           <!-- STEP 2: Choose Language -->
           <section v-else-if="currentStep === 2" class="space-y-4">
-            <div class="flex items-start justify-between gap-2">
-              <div>
-                <h2 class="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-                  {{ language('onboarding.language.title') }}
-                </h2>
-                <p class="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                  {{ language('onboarding.language.subtitle') }}
-                </p>
-              </div>
-              <div
-                class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-[#1d63dc] dark:bg-sky-950/60 dark:text-sky-400"
-              >
-                <Globe class="size-4" />
-              </div>
+            <div>
+              <h2 class="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+                {{ language('onboarding.language.title') }}
+              </h2>
+              <p class="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                {{ language('onboarding.language.subtitle') }}
+              </p>
             </div>
 
             <div class="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">

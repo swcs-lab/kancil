@@ -41,7 +41,7 @@ Use one of these classes:
 
 ### Decorative stacking
 
-Flag combinations of glow, gradient text, glass, borders, shadows, grids, particles, beams, noise, floating shapes, or browser chrome when multiple layers perform the same decorative job or compete with the content.
+Flag combinations of glow, gradient text, glass, borders, shadows, grids, particles, beams, noise, floating shapes, non-interactive tinted icon boxes in section headers, or browser chrome when multiple layers perform the same decorative job or compete with the content.
 
 ### Component and template repetition
 

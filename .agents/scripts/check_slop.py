@@ -31,6 +31,11 @@ RULES = [
         re.compile(r"rounded-full[^\n]*(?:tracking-wider[^\n]*uppercase|uppercase[^\n]*tracking-wider)"),
         "Decorative uppercase eyebrow pill detected above heading (antislop-ui: Decorative Eyebrow Pills).",
     ),
+    (
+        "decorative_header_icon_box",
+        re.compile(r"flex\s+size-(?:9|10)\s+shrink-0\s+items-center\s+justify-center\s+rounded-xl\s+bg-sky-50"),
+        "Decorative non-interactive tinted icon box detected (antislop-ui: Decorative Header Icon Boxes).",
+    ),
 ]
 
 errors: list[str] = []
