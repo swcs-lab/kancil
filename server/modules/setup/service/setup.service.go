@@ -675,7 +675,7 @@ func (s *Service) ImprovePersonaPrompt(ctx context.Context, req model.PersonaAIR
 	}
 
 	apiKey := s.resolveAPIKey(ctx, req.ProviderType, req.APIKey)
-	llmCtx, cancel := context.WithTimeout(ctx, 25*time.Second)
+	llmCtx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
 
 	llm, err := agent.NewLLM(llmCtx, agent.ProviderConfig{
@@ -695,7 +695,7 @@ func (s *Service) ImprovePersonaPrompt(ctx context.Context, req model.PersonaAIR
 	}
 
 	prompt := fmt.Sprintf(
-		"You are an expert prompt engineer. Rewrite and improve the following AI system prompt in %s so it is clear, structured, actionable, and detailed (preserving the user's intent, persona name %q, role, tone, constraints, and response guidelines).\n\n"+
+		"You are an expert prompt engineer. Rewrite and improve the following AI system prompt in %s so it is clear, structured, actionable, and concise (around 150-300 words, using short bullet points without filler, preserving the user's intent, agent name %q, role, tone, constraints, and response guidelines).\n\n"+
 			"Draft system prompt:\n%s\n\n"+
 			"Reply ONLY with the improved system prompt text in %s, without meta-commentary or wrapping quotes.",
 		langName, personaName, strings.TrimSpace(req.PersonaPrompt), langName,
@@ -705,8 +705,8 @@ func (s *Service) ImprovePersonaPrompt(ctx context.Context, req model.PersonaAIR
 		llmCtx,
 		llm,
 		prompt,
-		fastCallOptions(2048),
-		[]llms.CallOption{llms.WithMaxTokens(4096)},
+		fastCallOptions(1024),
+		[]llms.CallOption{llms.WithMaxTokens(2048)},
 	)
 	if err != nil {
 		return model.PersonaAIResponse{}, err
@@ -755,6 +755,12 @@ func generatePromptWithRetry(
 		if cleaned := stripThinkingTags(reply); cleaned != "" {
 			return cleaned, nil
 		}
+	}
+	if ctx.Err() != nil {
+		if err != nil {
+			return "", err
+		}
+		return "", ctx.Err()
 	}
 
 	retryReply, retryErr := llms.GenerateFromSinglePrompt(ctx, llm, prompt, fallbackOpts...)

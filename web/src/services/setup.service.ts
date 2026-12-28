@@ -380,7 +380,7 @@ export const setupService = {
     persona_prompt: string
   }): Promise<string> {
     const res = await parseResponse(
-      http.post('setup/persona/improve-prompt', { json: payload, timeout: 30000 }).json(),
+      http.post('setup/persona/improve-prompt', { json: payload, timeout: 65000 }).json(),
       personaAIResponseSchema,
     )
     return res.data.prompt ?? ''
