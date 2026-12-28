@@ -232,8 +232,8 @@ func (s *Service) GenerateSummary(ctx context.Context, req model.GenerateSummary
 		llmCtx,
 		llm,
 		prompt,
-		fastCallOptions(1536, llms.WithTemperature(0.4)),
-		[]llms.CallOption{llms.WithMaxTokens(3072), llms.WithTemperature(0.4)},
+		fastCallOptions(2560, llms.WithTemperature(0.4)),
+		[]llms.CallOption{llms.WithMaxTokens(4096), llms.WithTemperature(0.4)},
 	)
 	if err != nil || strings.TrimSpace(reply) == "" {
 		warn := "Live AI call unavailable; generated summary locally."
@@ -739,13 +739,18 @@ func buildSummaryPrompt(req model.GenerateSummaryRequest, modelName string) stri
 	langName := resolveSummaryLanguageName(req.Language)
 
 	return fmt.Sprintf(
-		"You are Kancil AI. Write a clean, consistent onboarding summary in %s using ONLY the exact 5-section + Launch Readiness structure below (translate the section titles naturally into %s, keep each item 1-2 concise sentences, plain text without markdown headings or code fences):\n\n"+
-			"1. Language & AI Provider: <summarize default language, provider, and model>\n"+
-			"2. Offline Embedding & Vector DB: <summarize offline embedding model and vector dimensions>\n"+
-			"3. Agent Identity & System Prompt Review: <briefly review the agent name and system prompt clarity/tone>\n"+
-			"4. Skills & Rules: <list imported skills/workflows/rules or note none were imported>\n"+
-			"5. Access Security: <state whether password protection is enabled or open access>\n"+
-			"Launch Readiness: <1 concise closing sentence>\n\n"+
+		"You are Kancil AI. Write a concise, complete onboarding summary in %s using ONLY the exact 5-section + Launch Readiness structure below.\n"+
+			"Strict rules:\n"+
+			"- Translate the section titles naturally into %s.\n"+
+			"- Keep the ENTIRE output strictly under 120 words (1 short sentence, max ~18 words per line).\n"+
+			"- Plain text only (no markdown headings, bolding, or code fences).\n"+
+			"- Every line MUST end as a complete sentence; never stop mid-sentence.\n\n"+
+			"1. Language & AI Provider: <1 short sentence: language, provider, model>\n"+
+			"2. Offline Embedding & Vector DB: <1 short sentence: embedding model and vector dimensions>\n"+
+			"3. Agent Identity & System Prompt Review: <1 short sentence: agent name and concise tone/clarity review>\n"+
+			"4. Skills & Rules: <1 short sentence: imported skills/rules names or none>\n"+
+			"5. Access Security: <1 short sentence: password-protected or open access>\n"+
+			"Launch Readiness: <1 short complete closing sentence>\n\n"+
 			"Configuration data:\n"+
 			"- Default Language: %s\n"+
 			"- AI Provider: %s (model: %s)\n"+
