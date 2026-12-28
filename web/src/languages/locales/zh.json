@@ -1,4 +1,24 @@
 {
+  "common": {
+    "action": {
+      "back": "返回",
+      "cancel": "取消",
+      "close": "关闭",
+      "confirm": "确认",
+      "continue": "继续",
+      "delete": "删除",
+      "edit": "编辑",
+      "save": "保存",
+      "saving": "保存中...",
+      "skip": "跳过"
+    },
+    "status": {
+      "loading": "加载中...",
+      "ready": "已就绪",
+      "error": "错误",
+      "success": "成功"
+    }
+  },
   "onboarding": {
     "brand": {
       "footer": "快速设置 · SWCS Foundation"
@@ -146,11 +166,7 @@
       }
     },
     "button": {
-      "back": "返回",
-      "skip": "跳过",
       "get_started": "开始使用",
-      "continue": "继续",
-      "saving": "保存中...",
       "launch": "启动 Kancil"
     }
   }

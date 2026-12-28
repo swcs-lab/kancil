@@ -7,7 +7,7 @@ import re
 import sys
 
 KEYS: set[str] = set()
-PATTERN = re.compile(r"""language\(\s*['"]([a-zA-Z0-9_.-]+)['"]\s*\)""")
+PATTERN = re.compile(r"""language\(\s*['"]([a-zA-Z0-9_.-]+)['"](?:\s*,|\s*\))""")
 
 for path in glob.glob("web/src/**/*", recursive=True):
     if path.endswith((".vue", ".ts", ".tsx", ".js")) and not path.endswith(".d.ts"):

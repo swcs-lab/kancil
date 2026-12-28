@@ -56,7 +56,7 @@ export const useLanguageStore = defineStore('language', () => {
     }
   }
 
-  const language = (key: string): string => {
+  const language = (key: string, params?: Record<string, string | number>): string => {
     const parts = key.split('.')
     let cur: unknown = currentText.value
     for (const part of parts) {
@@ -65,7 +65,11 @@ export const useLanguageStore = defineStore('language', () => {
       }
       cur = (cur as Record<string, unknown>)[part]
     }
-    return typeof cur === 'string' ? cur : key
+    if (typeof cur !== 'string') return key
+    if (!params) return cur
+    return cur.replace(/\{([a-zA-Z0-9_]+)\}/g, (_, token: string) =>
+      token in params ? String(params[token]) : `{${token}}`,
+    )
   }
 
   return {

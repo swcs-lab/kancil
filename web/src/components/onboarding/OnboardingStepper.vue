@@ -1507,7 +1507,7 @@ async function finishSetup() {
               @click="prevStep"
             >
               <ArrowLeft class="size-3.5 rtl:rotate-180" />
-              <span>{{ language('onboarding.button.back') }}</span>
+              <span>{{ language('common.action.back') }}</span>
             </button>
             <span class="text-xs font-medium text-slate-400 dark:text-slate-500">
               {{ currentStep }} / {{ STEPS.length }}
@@ -1521,7 +1521,7 @@ async function finishSetup() {
               class="rounded-xl px-3.5 py-2 text-xs font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
               @click="skipStep"
             >
-              {{ language('onboarding.button.skip') }}
+              {{ language('common.action.skip') }}
             </button>
 
             <button
@@ -1535,7 +1535,7 @@ async function finishSetup() {
                 {{
                   currentStep === 1
                     ? language('onboarding.button.get_started')
-                    : language('onboarding.button.continue')
+                    : language('common.action.continue')
                 }}
               </span>
               <ArrowRight class="size-3.5 rtl:rotate-180" />
@@ -1552,7 +1552,7 @@ async function finishSetup() {
               <span>
                 {{
                   completing
-                    ? language('onboarding.button.saving')
+                    ? language('common.action.saving')
                     : language('onboarding.button.launch')
                 }}
               </span>

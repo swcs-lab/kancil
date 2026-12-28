@@ -1,4 +1,24 @@
 {
+  "common": {
+    "action": {
+      "back": "戻る",
+      "cancel": "キャンセル",
+      "close": "閉じる",
+      "confirm": "確認",
+      "continue": "次へ",
+      "delete": "削除",
+      "edit": "編集",
+      "save": "保存",
+      "saving": "保存中...",
+      "skip": "スキップ"
+    },
+    "status": {
+      "loading": "読み込み中...",
+      "ready": "準備完了",
+      "error": "エラー",
+      "success": "成功"
+    }
+  },
   "onboarding": {
     "brand": {
       "footer": "クイックセットアップ · SWCS Foundation"
@@ -146,11 +166,7 @@
       }
     },
     "button": {
-      "back": "戻る",
-      "skip": "スキップ",
       "get_started": "始める",
-      "continue": "次へ",
-      "saving": "保存中...",
       "launch": "Kancil を起動"
     }
   }

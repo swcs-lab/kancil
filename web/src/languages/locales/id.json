@@ -1,4 +1,24 @@
 {
+  "common": {
+    "action": {
+      "back": "Kembali",
+      "cancel": "Batal",
+      "close": "Tutup",
+      "confirm": "Konfirmasi",
+      "continue": "Lanjutkan",
+      "delete": "Hapus",
+      "edit": "Ubah",
+      "save": "Simpan",
+      "saving": "Menyimpan...",
+      "skip": "Lewati"
+    },
+    "status": {
+      "loading": "Memuat...",
+      "ready": "Siap",
+      "error": "Galat",
+      "success": "Berhasil"
+    }
+  },
   "onboarding": {
     "brand": {
       "footer": "Pengaturan Cepat · SWCS Foundation"
@@ -146,11 +166,7 @@
       }
     },
     "button": {
-      "back": "Kembali",
-      "skip": "Lewati",
       "get_started": "Mulai Sekarang",
-      "continue": "Lanjutkan",
-      "saving": "Menyimpan...",
       "launch": "Buka Kancil"
     }
   }

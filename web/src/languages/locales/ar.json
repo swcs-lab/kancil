@@ -1,4 +1,24 @@
 {
+  "common": {
+    "action": {
+      "back": "رجوع",
+      "cancel": "إلغاء",
+      "close": "إغلاق",
+      "confirm": "تأكيد",
+      "continue": "متابعة",
+      "delete": "حذف",
+      "edit": "تعديل",
+      "save": "حفظ",
+      "saving": "جاري الحفظ...",
+      "skip": "تخطي"
+    },
+    "status": {
+      "loading": "جاري التحميل...",
+      "ready": "جاهز",
+      "error": "خطأ",
+      "success": "تم بنجاح"
+    }
+  },
   "onboarding": {
     "brand": {
       "footer": "إعداد سريع · SWCS Foundation"
@@ -146,11 +166,7 @@
       }
     },
     "button": {
-      "back": "رجوع",
-      "skip": "تخطي",
       "get_started": "ابدأ الآن",
-      "continue": "متابعة",
-      "saving": "جاري الحفظ...",
       "launch": "تشغيل Kancil"
     }
   }

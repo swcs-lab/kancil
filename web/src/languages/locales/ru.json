@@ -1,4 +1,24 @@
 {
+  "common": {
+    "action": {
+      "back": "Назад",
+      "cancel": "Отмена",
+      "close": "Закрыть",
+      "confirm": "Подтвердить",
+      "continue": "Продолжить",
+      "delete": "Удалить",
+      "edit": "Редактировать",
+      "save": "Сохранить",
+      "saving": "Сохранение...",
+      "skip": "Пропустить"
+    },
+    "status": {
+      "loading": "Загрузка...",
+      "ready": "Готово",
+      "error": "Ошибка",
+      "success": "Успешно"
+    }
+  },
   "onboarding": {
     "brand": {
       "footer": "Быстрая настройка · SWCS Foundation"
@@ -146,11 +166,7 @@
       }
     },
     "button": {
-      "back": "Назад",
-      "skip": "Пропустить",
       "get_started": "Начать",
-      "continue": "Продолжить",
-      "saving": "Сохранение...",
       "launch": "Запустить Kancil"
     }
   }
