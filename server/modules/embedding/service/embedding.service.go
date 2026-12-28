@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io/fs"
+	"strconv"
 	"strings"
 
 	"gorm.io/gorm"
@@ -11,6 +12,8 @@ import (
 	"kancil/server/core/agent"
 	"kancil/server/core/embedding"
 	"kancil/server/core/sysinfo"
+	"kancil/server/core/vector"
+	settingsModel "kancil/server/modules/settings/model"
 	setupmodel "kancil/server/modules/setup/model"
 )
 
@@ -31,24 +34,26 @@ type DownloadRequest struct {
 
 // CatalogResponse matches the frontend dropdown payload with device specs, AI recommendation, and enriched models.
 type CatalogResponse struct {
-	DeviceSpecs      sysinfo.DeviceSpecs       `json:"device_specs"`
+	DeviceSpecs      sysinfo.DeviceSpecs        `json:"device_specs"`
 	AIRecommendation embedding.AIRecommendation `json:"ai_recommendation"`
-	Models           []embedding.EnrichedModel `json:"models"`
+	Models           []embedding.EnrichedModel  `json:"models"`
 }
 
 // Service manages embedding catalog inspection, hardware-aware recommendation, and local model downloads.
 type Service struct {
-	db       *gorm.DB
-	embedder embedding.Embedder
-	webFS    fs.FS
+	db          *gorm.DB
+	embedder    embedding.Embedder
+	vectorStore *vector.SQLiteVectorStore
+	webFS       fs.FS
 }
 
 // New creates a new embedding Service.
-func New(db *gorm.DB, embedder embedding.Embedder, webFS fs.FS) *Service {
+func New(db *gorm.DB, embedder embedding.Embedder, vectorStore *vector.SQLiteVectorStore, webFS fs.FS) *Service {
 	return &Service{
-		db:       db,
-		embedder: embedder,
-		webFS:    webFS,
+		db:          db,
+		embedder:    embedder,
+		vectorStore: vectorStore,
+		webFS:       webFS,
 	}
 }
 
@@ -95,31 +100,55 @@ func (s *Service) GetCatalog(ctx context.Context, req RecommendRequest) (*Catalo
 	}, nil
 }
 
-// DownloadModel downloads and initializes the selected local embedding model into EMBEDDING_MODEL_PATH.
-func (s *Service) DownloadModel(ctx context.Context, modelID string) error {
+// DownloadModel downloads and initializes the selected local embedding model and syncs its vector_dim to Pure-Go SQLite.
+func (s *Service) DownloadModel(ctx context.Context, modelID string) (int, error) {
 	if s.embedder == nil {
-		return fmt.Errorf("embedding service is not initialized")
+		return 0, fmt.Errorf("embedding service is not initialized")
 	}
 	modelID = strings.TrimSpace(modelID)
 	if modelID == "" {
 		modelID = embedding.DefaultModelID
 	}
 
+	vectorDim := 0
 	catalog, err := embedding.LoadCatalog(s.webFS)
 	if err == nil && len(catalog) > 0 {
 		found := false
 		for _, m := range catalog {
 			if m.ID == modelID {
 				found = true
+				vectorDim = m.VectorDim
 				break
 			}
 		}
 		if !found {
-			return fmt.Errorf("unknown embedding model %q", modelID)
+			return 0, fmt.Errorf("unknown embedding model %q", modelID)
 		}
 	}
 
-	return s.embedder.DownloadAndInitModel(ctx, modelID)
+	if err := s.embedder.DownloadAndInitModel(ctx, modelID); err != nil {
+		return 0, err
+	}
+	if vectorDim > 0 {
+		s.embedder.SetDimensions(vectorDim)
+	} else {
+		vectorDim = s.embedder.Dimensions()
+	}
+
+	if s.vectorStore != nil {
+		s.vectorStore.SetVectorConfig(vectorDim, modelID)
+	}
+
+	if s.db != nil {
+		for k, v := range map[string]string{
+			"embedding_model_id":   modelID,
+			"embedding_vector_dim": strconv.Itoa(vectorDim),
+		} {
+			_ = s.db.WithContext(ctx).Save(&settingsModel.Setting{Key: k, Value: v}).Error
+		}
+	}
+
+	return vectorDim, nil
 }
 
 func (s *Service) resolveProviderConfig(req RecommendRequest) agent.ProviderConfig {

@@ -49,11 +49,13 @@ func (h *Handler) Download(c *fiber.Ctx) error {
 	if err := c.BodyParser(&req); err != nil {
 		return response.Error(c, fiber.StatusBadRequest, "invalid request body", "invalid_body")
 	}
-	if err := h.svc.DownloadModel(c.UserContext(), req.ModelID); err != nil {
+	vectorDim, err := h.svc.DownloadModel(c.UserContext(), req.ModelID)
+	if err != nil {
 		return response.Error(c, fiber.StatusUnprocessableEntity, err.Error(), "embedding_download_failed")
 	}
 	return response.Success(c, fiber.Map{
 		"downloaded": true,
 		"model_id":   req.ModelID,
+		"vector_dim": vectorDim,
 	})
 }

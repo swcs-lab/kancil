@@ -22,6 +22,7 @@ import (
 	"kancil/server/core/embedding"
 	"kancil/server/core/realtime"
 	"kancil/server/core/response"
+	"kancil/server/core/vector"
 	embeddingmod "kancil/server/modules/embedding"
 	"kancil/server/modules/setup"
 )
@@ -43,7 +44,7 @@ type embedRequest struct {
 }
 
 // NewApp configures Fiber v2 routes, /ws/hot-reload, /api/v1 endpoints, and embedded Vue SPA serving.
-func NewApp(db *gorm.DB, embedder embedding.Embedder, webFS fs.FS, version string, hotReload bool) *fiber.App {
+func NewApp(db *gorm.DB, embedder embedding.Embedder, vectorStore *vector.SQLiteVectorStore, webFS fs.FS, version string, hotReload bool) *fiber.App {
 	app := fiber.New(fiber.Config{
 		AppName:               "Kancil",
 		DisableStartupMessage: true,
@@ -107,7 +108,7 @@ func NewApp(db *gorm.DB, embedder embedding.Embedder, webFS fs.FS, version strin
 	})
 
 	setup.Routes(v1, db, embedder)
-	embeddingmod.Routes(v1, db, embedder, webFS)
+	embeddingmod.Routes(v1, db, embedder, vectorStore, webFS)
 
 	// Never fall back to SPA index.html for unknown API routes.
 	app.Use("/api/*", func(c *fiber.Ctx) error {

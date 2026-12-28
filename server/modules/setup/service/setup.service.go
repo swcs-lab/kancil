@@ -9,6 +9,7 @@ import (
 	"io"
 	"mime/multipart"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -30,6 +31,8 @@ const (
 	settingPersonaName         = "persona_name"
 	settingPersonaPrompt       = "persona_prompt"
 	settingDefaultLanguage     = "default_language"
+	settingEmbeddingModelID    = "embedding_model_id"
+	settingEmbeddingVectorDim  = "embedding_vector_dim"
 	settingOnboardingSummary   = "onboarding_summary"
 	maxImportFileBytes         = 2 << 20 // 2 MiB per file
 )
@@ -69,15 +72,26 @@ func (s *Service) GetStatus(ctx context.Context) (model.SetupStatusDTO, error) {
 		return model.SetupStatusDTO{}, err
 	}
 
+	embedDim, _ := strconv.Atoi(settingsMap[settingEmbeddingVectorDim])
+	if embedDim <= 0 && s.embedder != nil {
+		embedDim = s.embedder.Dimensions()
+	}
+	embedModelID := settingsMap[settingEmbeddingModelID]
+	if embedModelID == "" && s.embedder != nil {
+		embedModelID = s.embedder.ModelID()
+	}
+
 	dto := model.SetupStatusDTO{
-		Initialized:      initialized,
-		PasswordRequired: passwordRequired,
-		PersonaName:      settingsMap[settingPersonaName],
-		PersonaPrompt:    settingsMap[settingPersonaPrompt],
-		DefaultLanguage:  settingsMap[settingDefaultLanguage],
-		ImportedCount:    count,
-		EmbeddingReady:   s.embedder != nil && s.embedder.IsReady(),
-		Summary:          settingsMap[settingOnboardingSummary],
+		Initialized:        initialized,
+		PasswordRequired:   passwordRequired,
+		PersonaName:        settingsMap[settingPersonaName],
+		PersonaPrompt:      settingsMap[settingPersonaPrompt],
+		DefaultLanguage:    settingsMap[settingDefaultLanguage],
+		EmbeddingModelID:   embedModelID,
+		EmbeddingVectorDim: embedDim,
+		ImportedCount:      count,
+		EmbeddingReady:     s.embedder != nil && s.embedder.IsReady(),
+		Summary:            settingsMap[settingOnboardingSummary],
 	}
 
 	var provider model.AIProvider
@@ -314,6 +328,14 @@ func (s *Service) CompleteSetup(ctx context.Context, req model.CompleteSetupRequ
 		if langCode == "" {
 			langCode = "en"
 		}
+		embedModelID := strings.TrimSpace(req.EmbeddingModelID)
+		if embedModelID == "" && s.embedder != nil {
+			embedModelID = s.embedder.ModelID()
+		}
+		embedDim := req.EmbeddingVectorDim
+		if embedDim <= 0 && s.embedder != nil {
+			embedDim = s.embedder.Dimensions()
+		}
 
 		pairs := map[string]string{
 			settingOnboardingCompleted: "true",
@@ -323,6 +345,12 @@ func (s *Service) CompleteSetup(ctx context.Context, req model.CompleteSetupRequ
 			settingPersonaPrompt:       strings.TrimSpace(req.PersonaPrompt),
 			settingDefaultLanguage:     langCode,
 			settingOnboardingSummary:   summary,
+		}
+		if embedModelID != "" {
+			pairs[settingEmbeddingModelID] = embedModelID
+		}
+		if embedDim > 0 {
+			pairs[settingEmbeddingVectorDim] = strconv.Itoa(embedDim)
 		}
 		for k, v := range pairs {
 			setting := settingsModel.Setting{Key: k, Value: v}

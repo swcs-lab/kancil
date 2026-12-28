@@ -25,6 +25,8 @@ export const setupStatusSchema = z.object({
     persona_name: z.string().optional(),
     persona_prompt: z.string().optional(),
     default_language: z.string().optional(),
+    embedding_model_id: z.string().optional(),
+    embedding_vector_dim: z.number().optional(),
     imported_count: z.number(),
     embedding_ready: z.boolean().optional(),
     summary: z.string().optional(),
@@ -112,6 +114,7 @@ export const catalogModelMetadataSchema = z.object({
   size: z.string(),
   min_spec: z.string(),
   rec_spec: z.string(),
+  vector_dim: z.number(),
   is_multivector: z.boolean(),
   languages: z.array(z.string()),
   pros: z.string(),
@@ -157,6 +160,8 @@ export interface GenerateSummaryPayload {
   persona_name: string
   persona_prompt: string
   language: string
+  embedding_model_id?: string
+  embedding_vector_dim?: number
   imported_items: ImportedItem[]
   password_enabled: boolean
 }

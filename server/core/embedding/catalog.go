@@ -30,6 +30,7 @@ type CatalogModel struct {
 	RecRAMMB      uint64   `json:"rec_ram_mb"`
 	MinSpec       string   `json:"min_spec"`
 	RecSpec       string   `json:"rec_spec"`
+	VectorDim     int      `json:"vector_dim"`
 	IsMultivector bool     `json:"is_multivector"`
 	Languages     []string `json:"languages"`
 	Pros          string            `json:"pros"`

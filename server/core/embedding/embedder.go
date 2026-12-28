@@ -30,6 +30,7 @@ type Embedder interface {
 	ModelPath() string
 	ModelID() string
 	Dimensions() int
+	SetDimensions(dim int)
 	IsModelDownloaded(modelID string) bool
 	DownloadAndInit(ctx context.Context) error
 	DownloadAndInitModel(ctx context.Context, modelID string) error
@@ -49,6 +50,11 @@ type Service struct {
 
 // NewService creates an embedding Service and eagerly loads the pipeline if a local model is already present.
 func NewService(modelPath string) (*Service, error) {
+	return NewServiceWithModel(modelPath, DefaultModelID, DefaultDim)
+}
+
+// NewServiceWithModel creates an embedding Service targeting a persisted modelID and vectorDim.
+func NewServiceWithModel(modelPath, modelID string, vectorDim int) (*Service, error) {
 	if strings.TrimSpace(modelPath) == "" {
 		modelPath = filepath.Join("models", "all-MiniLM-L6-v2")
 	}
@@ -56,15 +62,21 @@ func NewService(modelPath string) (*Service, error) {
 	if baseDir == "" || baseDir == "." {
 		baseDir = "models"
 	}
+	if strings.TrimSpace(modelID) == "" {
+		modelID = DefaultModelID
+	}
+	if vectorDim <= 0 {
+		vectorDim = DefaultDim
+	}
 	svc := &Service{
 		baseDir:   baseDir,
-		modelID:   DefaultModelID,
+		modelID:   modelID,
 		modelPath: modelPath,
-		dim:       DefaultDim,
+		dim:       vectorDim,
 	}
 
-	if resolved := svc.findExistingModelDir(DefaultModelID); resolved != "" {
-		if err := svc.initPipeline(context.Background(), DefaultModelID, resolved); err != nil {
+	if resolved := svc.findExistingModelDir(modelID); resolved != "" {
+		if err := svc.initPipeline(context.Background(), modelID, resolved); err != nil {
 			return svc, err
 		}
 	}
@@ -93,6 +105,16 @@ func (s *Service) Dimensions() int {
 		return s.dim
 	}
 	return DefaultDim
+}
+
+// SetDimensions updates the active model vector dimension.
+func (s *Service) SetDimensions(dim int) {
+	if dim <= 0 {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.dim = dim
 }
 
 // IsReady reports whether the ONNX session and embedding pipeline are initialized.

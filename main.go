@@ -8,10 +8,13 @@ import (
 	"log"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 
 	"kancil/server/config"
 	"kancil/server/core/embedding"
+	"kancil/server/core/vector"
+	settingsModel "kancil/server/modules/settings/model"
 	"kancil/server/router"
 	"kancil/server/version"
 )
@@ -35,19 +38,27 @@ func main() {
 		log.Fatalf("failed to initialize database: %v", err)
 	}
 
-	embedder, err := embedding.NewService(cfg.EmbeddingModelPath)
+	var modelSetting, dimSetting settingsModel.Setting
+	_ = db.Where("key = ?", "embedding_model_id").First(&modelSetting).Error
+	_ = db.Where("key = ?", "embedding_vector_dim").First(&dimSetting).Error
+	persistedDim, _ := strconv.Atoi(dimSetting.Value)
+
+	embedder, err := embedding.NewServiceWithModel(cfg.EmbeddingModelPath, modelSetting.Value, persistedDim)
 	if err != nil {
 		log.Printf("Embedding model not loaded yet (%v); available for download in onboarding.", err)
 	} else if embedder.IsReady() {
-		log.Printf("Offline Embedding (ONNX): %s ready", embedder.ModelPath())
+		log.Printf("Offline Embedding (ONNX): %s (%d-dim) ready", embedder.ModelPath(), embedder.Dimensions())
 	}
+
+	vectorStore := vector.NewSQLiteVectorStore(db, embedder.Dimensions(), embedder.ModelID())
+	log.Printf("Pure-Go SQLite Vector Store: %d-dim (model: %s)", vectorStore.VectorDim(), vectorStore.ModelID())
 
 	webFS, err := fs.Sub(embeddedFrontend, "web/dist")
 	if err != nil {
 		log.Fatalf("failed to load embedded frontend: %v", err)
 	}
 
-	app := router.NewApp(db, embedder, webFS, Version, cfg.HotReload)
+	app := router.NewApp(db, embedder, vectorStore, webFS, Version, cfg.HotReload)
 
 	fmt.Printf("Kancil v%s (SWCS Foundation)\n", Version)
 	log.Printf("Main SQLite (Pure Go): %s", cfg.DBPath)

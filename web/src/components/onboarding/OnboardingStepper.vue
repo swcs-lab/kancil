@@ -622,6 +622,9 @@ async function loadAISummary() {
       persona_name: String(formData.persona_name || '').trim(),
       persona_prompt: String(formData.persona_prompt || '').trim(),
       language: languageStore.languageCode,
+      embedding_model_id: selectedEmbeddingId.value,
+      embedding_vector_dim:
+        selectedEmbeddingModel.value?.metadata.vector_dim ?? embeddingStatus.value.dimensions,
       imported_items: importedItems.value,
       password_enabled: Boolean(formData.password_enabled),
     })
@@ -735,6 +738,9 @@ async function finishSetup() {
       persona_name: String(formData.persona_name || '').trim(),
       persona_prompt: String(formData.persona_prompt || '').trim(),
       language: languageStore.languageCode,
+      embedding_model_id: selectedEmbeddingId.value,
+      embedding_vector_dim:
+        selectedEmbeddingModel.value?.metadata.vector_dim ?? embeddingStatus.value.dimensions,
       imported_items: importedItems.value,
       password_enabled: Boolean(formData.password_enabled),
       new_password: String(formData.new_password || ''),
@@ -1078,6 +1084,9 @@ async function finishSetup() {
                     </p>
                     <span class="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                       {{ selectedEmbeddingModel.metadata.size }}
+                    </span>
+                    <span class="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                      {{ selectedEmbeddingModel.metadata.vector_dim }}-dim
                     </span>
                   </div>
                   <p class="text-[11px] text-slate-500 dark:text-slate-400">
