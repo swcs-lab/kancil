@@ -50,8 +50,16 @@ func main() {
 		log.Printf("Offline Embedding (ONNX): %s (%d-dim) ready", embedder.ModelPath(), embedder.Dimensions())
 	}
 
-	vectorStore := vector.NewSQLiteVectorStore(db, embedder.Dimensions(), embedder.ModelID())
-	log.Printf("Pure-Go SQLite Vector Store: %d-dim (model: %s)", vectorStore.VectorDim(), vectorStore.ModelID())
+	vectorStore, err := vector.NewSQLiteVectorStore(cfg.VectorDBPath, embedder.Dimensions(), embedder.ModelID())
+	if err != nil {
+		log.Fatalf("failed to initialize sqlite-vec store: %v", err)
+	}
+	defer func() {
+		if closeErr := vectorStore.Close(); closeErr != nil {
+			log.Printf("warning: failed to close sqlite-vec store: %v", closeErr)
+		}
+	}()
+	log.Printf("SQLite Vector (viant/sqlite-vec): %s (%d-dim, model: %s)", cfg.VectorDBPath, vectorStore.VectorDim(), vectorStore.ModelID())
 
 	webFS, err := fs.Sub(embeddedFrontend, "web/dist")
 	if err != nil {

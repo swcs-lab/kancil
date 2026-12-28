@@ -12,7 +12,6 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 
-	"kancil/server/core/vector"
 	"kancil/server/modules/settings"
 	"kancil/server/modules/setup"
 )
@@ -83,9 +82,6 @@ func NewDatabase(dbPath string) (*gorm.DB, error) {
 	}
 	if err := setup.Migrate(db); err != nil {
 		return nil, fmt.Errorf("auto-migrate setup: %w", err)
-	}
-	if err := vector.Migrate(db); err != nil {
-		return nil, fmt.Errorf("auto-migrate vector: %w", err)
 	}
 
 	return db, nil

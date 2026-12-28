@@ -2,30 +2,17 @@ package vector
 
 import (
 	"context"
+	"path/filepath"
 	"testing"
-
-	"github.com/glebarez/sqlite"
-	"gorm.io/gorm"
-	"gorm.io/gorm/logger"
 )
 
-func openTestVectorDB(t *testing.T) *gorm.DB {
-	t.Helper()
-	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{
-		Logger: logger.Default.LogMode(logger.Silent),
-	})
-	if err != nil {
-		t.Fatalf("open in-memory sqlite: %v", err)
-	}
-	if err := Migrate(db); err != nil {
-		t.Fatalf("migrate vector_documents: %v", err)
-	}
-	return db
-}
-
 func TestSQLiteVectorStoreEnforcesModelDimension(t *testing.T) {
-	db := openTestVectorDB(t)
-	store := NewSQLiteVectorStore(db, 768, "intfloat/multilingual-e5-base")
+	vecDBPath := filepath.Join(t.TempDir(), "vec_test.db")
+	store, err := NewSQLiteVectorStore(vecDBPath, 768, "intfloat/multilingual-e5-base")
+	if err != nil {
+		t.Fatalf("open sqlite-vec store: %v", err)
+	}
+	defer func() { _ = store.Close() }()
 
 	if store.VectorDim() != 768 {
 		t.Fatalf("expected VectorDim 768, got %d", store.VectorDim())
@@ -42,7 +29,7 @@ func TestSQLiteVectorStoreEnforcesModelDimension(t *testing.T) {
 		t.Fatalf("expected dimension mismatch error, got nil")
 	}
 
-	// Accept exact 768-dim vector and return it on Search
+	// Accept exact 768-dim vector and return it via sqlite-vec MATCH
 	vec1 := make([]float32, 768)
 	vec1[0] = 1.0
 	vec2 := make([]float32, 768)
@@ -51,7 +38,7 @@ func TestSQLiteVectorStoreEnforcesModelDimension(t *testing.T) {
 	if _, err := store.Upsert(context.Background(), UpsertInput{
 		Namespace: "docs",
 		SourceID:  "doc-1",
-		Content:   "Kancil Pure-Go SQLite vector",
+		Content:   "Kancil Pure-Go viant/sqlite-vec",
 		Vector:    vec1,
 	}); err != nil {
 		t.Fatalf("upsert doc-1 failed: %v", err)
@@ -67,7 +54,7 @@ func TestSQLiteVectorStoreEnforcesModelDimension(t *testing.T) {
 
 	results, err := store.Search(context.Background(), "docs", vec1, 2)
 	if err != nil {
-		t.Fatalf("search failed: %v", err)
+		t.Fatalf("sqlite-vec search failed: %v", err)
 	}
 	if len(results) != 2 {
 		t.Fatalf("expected 2 results, got %d", len(results))
