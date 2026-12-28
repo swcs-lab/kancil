@@ -3,7 +3,6 @@ module kancil
 go 1.27.3
 
 require (
-	github.com/glebarez/sqlite v1.11.0
 	github.com/gofiber/fiber/v2 v2.52.16
 	github.com/gofiber/websocket/v2 v2.2.1
 	github.com/joho/godotenv v1.5.1
@@ -13,6 +12,7 @@ require (
 	github.com/viant/sqlite-vec v0.3.1
 	golang.org/x/crypto v0.62.0
 	gorm.io/gorm v1.31.2
+	modernc.org/sqlite v1.45.0
 )
 
 require (
@@ -34,7 +34,6 @@ require (
 	github.com/eliben/go-sentencepiece v0.7.0 // indirect
 	github.com/fasthttp/websocket v1.5.3 // indirect
 	github.com/felixge/httpsnoop v1.1.0 // indirect
-	github.com/glebarez/go-sqlite v1.21.2 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
 	github.com/go-ole/go-ole v1.3.0 // indirect
@@ -99,5 +98,4 @@ require (
 	modernc.org/libc v1.67.6 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.11.0 // indirect
-	modernc.org/sqlite v1.45.0 // indirect
 )

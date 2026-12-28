@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/glebarez/sqlite"
+	"kancil/server/config/sqlite"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 
