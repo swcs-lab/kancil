@@ -53,7 +53,7 @@ type SQLiteVectorStore struct {
 // NewSQLiteVectorStore opens a Pure-Go viant/sqlite-vec database and configures defaultDim and modelID.
 func NewSQLiteVectorStore(dbPath string, defaultDim int, modelID string) (*SQLiteVectorStore, error) {
 	if strings.TrimSpace(dbPath) == "" {
-		dbPath = filepath.Join("storage", "kancil_vec.db")
+		dbPath = filepath.Join("storage", "vector.db")
 	}
 	if dbPath != ":memory:" && !strings.HasPrefix(dbPath, "file::memory:") {
 		if dir := filepath.Dir(dbPath); dir != "" && dir != "." {
