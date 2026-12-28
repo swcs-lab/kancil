@@ -93,7 +93,13 @@
         "testing": "Menguji...",
         "test": "Uji Embedding Luring"
       },
-      "downloading_hint": "Mengunduh model ONNX & tokenizer dari Hugging Face..."
+      "downloading_hint": "Mengunduh model ONNX & tokenizer dari Hugging Face...",
+      "spec": {
+        "cpu_cores": "Core CPU",
+        "free": "tersedia",
+        "min": "Min",
+        "rec": "Disarankan"
+      }
     },
     "persona": {
       "title": "Atur Persona",

@@ -93,7 +93,13 @@
         "testing": "Тестирование...",
         "test": "Проверить офлайн-эмбеддинг"
       },
-      "downloading_hint": "Скачивание модели ONNX и токенизатора с Hugging Face..."
+      "downloading_hint": "Скачивание модели ONNX и токенизатора с Hugging Face...",
+      "spec": {
+        "cpu_cores": "ядер CPU",
+        "free": "свободно",
+        "min": "Мин",
+        "rec": "Рек"
+      }
     },
     "persona": {
       "title": "Настройка персоны",

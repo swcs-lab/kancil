@@ -13,10 +13,20 @@
     "min_spec": "1–2 Core CPU, 512 MB RAM",
     "rec_spec": "2 Core CPU, 1 GB RAM",
     "is_multivector": false,
-    "languages": ["English"],
+    "languages": [
+      "English"
+    ],
     "pros": "Very lightweight, fast on CPU, single-vector (384 dim), saves DB storage.",
     "cons": "Less accurate for very long or highly technical texts.",
-    "notes": "Pros: Very lightweight, fast on CPU, single-vector (384 dim), saves DB storage. Cons: Less accurate for very long or highly technical texts. Lang: English (limited Indonesian/other)."
+    "notes": "Pros: Very lightweight, fast on CPU, single-vector (384 dim), saves DB storage. Cons: Less accurate for very long or highly technical texts. Lang: English (limited Indonesian/other).",
+    "notes_i18n": {
+      "en": "Pros: Very lightweight, fast on CPU, single-vector (384 dim), saves DB storage. Cons: Less accurate for very long or highly technical texts. Lang: English (limited Indonesian/other).",
+      "id": "Kelebihan: Sangat ringan, cepat di CPU, single-vector (384 dimensi), hemat penyimpanan basis data. Kekurangan: Kurang akurat untuk teks sangat panjang atau sangat teknis. Bahasa: Inggris (terbatas untuk bahasa Indonesia/lainnya).",
+      "zh": "优点：非常轻量、CPU 推理快、单向量（384 维）、节省数据库空间。缺点：对超长文本或高度专业文本精度略低。语言：英语（印尼语/其他语言有限）。",
+      "ja": "長所：非常に軽量で CPU 上で高速、単一ベクトル（384 次元）、DB 容量を節約。短所：非常に長い文章や高度な専門文書では精度が低下。対応言語：英語（インドネシア語等は限定的）。",
+      "ar": "المزايا: خفيف جداً وسريع على المعالج، متجه أحادي (384 بُعداً)، يوفر مساحة قاعدة البيانات. العيوب: أقل دقة للنصوص الطويلة جداً أو التقنية المعقدة. اللغة: الإنجليزية (دعم محدود للإندونيسية وغيرها).",
+      "ru": "Плюсы: Очень лёгкая, быстрая на CPU, одно-векторная (384 размерности), экономит место в БД. Минусы: Ниже точность на очень длинных или узкотехнических текстах. Язык: Английский (ограниченно другие)."
+    }
   },
   {
     "id": "mixedbread-ai/mxbai-edge-colbert-v0-32m",
@@ -32,10 +42,20 @@
     "min_spec": "1–2 Core CPU, 512 MB RAM",
     "rec_spec": "2 Core CPU, 1 GB RAM",
     "is_multivector": true,
-    "languages": ["English"],
+    "languages": [
+      "English"
+    ],
     "pros": "Very small & fast multi-vector (ColBERT), ideal for edge/low-CPU devices.",
     "cons": "Multi-vector requires more DB storage than MiniLM.",
-    "notes": "Pros: Very small & fast multi-vector (ColBERT), ideal for edge/low-CPU devices. Cons: Multi-vector requires more DB storage than MiniLM. Lang: English."
+    "notes": "Pros: Very small & fast multi-vector (ColBERT), ideal for edge/low-CPU devices. Cons: Multi-vector requires more DB storage than MiniLM. Lang: English.",
+    "notes_i18n": {
+      "en": "Pros: Very small & fast multi-vector (ColBERT), ideal for edge/low-CPU devices. Cons: Multi-vector requires more DB storage than MiniLM. Lang: English.",
+      "id": "Kelebihan: Multi-vector (ColBERT) sangat kecil dan cepat, ideal untuk perangkat edge/CPU rendah. Kekurangan: Multi-vector membutuhkan ruang penyimpanan basis data lebih besar daripada MiniLM. Bahasa: Inggris.",
+      "zh": "优点：极小且快速的 ColBERT 多向量模型，适合边缘/低功耗 CPU 设备。缺点：多向量比 MiniLM 需要更多数据库存储空间。语言：英语。",
+      "ja": "長所：非常に小型で高速な ColBERT マルチベクトル、エッジ・低スペック CPU 向け。短所：MiniLM より多くの DB 容量が必要。対応言語：英語。",
+      "ar": "المزايا: نموذج متعدد المتجهات (ColBERT) صغير وسريع جداً، مثالي للأجهزة منخفضة الموارد. العيوب: يتطلب مساحة تخزين أكبر مقارنة بـ MiniLM. اللغة: الإنجليزية.",
+      "ru": "Плюсы: Очень компактная и быстрая мульти-векторная модель (ColBERT) для слабых CPU. Минусы: Требует больше места в БД, чем MiniLM. Язык: Английский."
+    }
   },
   {
     "id": "answerdotai/answerai-colbert-small-v1",
@@ -51,10 +71,20 @@
     "min_spec": "1–2 Core CPU, 512 MB RAM",
     "rec_spec": "2 Core CPU, 1 GB RAM",
     "is_multivector": true,
-    "languages": ["English"],
+    "languages": [
+      "English"
+    ],
     "pros": "High efficiency; retrieval accuracy surpasses many larger models.",
     "cons": "Requires vector DB with late-interaction support.",
-    "notes": "Pros: High efficiency; retrieval accuracy surpasses many larger models. Cons: Requires vector DB with late-interaction support. Lang: English."
+    "notes": "Pros: High efficiency; retrieval accuracy surpasses many larger models. Cons: Requires vector DB with late-interaction support. Lang: English.",
+    "notes_i18n": {
+      "en": "Pros: High efficiency; retrieval accuracy surpasses many larger models. Cons: Requires vector DB with late-interaction support. Lang: English.",
+      "id": "Kelebihan: Efisiensi tinggi; akurasi pencarian melampaui banyak model yang lebih besar. Kekurangan: Membutuhkan basis data vektor dengan dukungan late-interaction. Bahasa: Inggris.",
+      "zh": "优点：高效率，检索精度超越许多更大模型。缺点：需要支持延迟交互（late-interaction）的向量数据库。语言：英语。",
+      "ja": "長所：高効率で多くの大型モデルを上回る検索精度。短所：late-interaction 対応のベクトル DB が必要。対応言語：英語。",
+      "ar": "المزايا: كفاءة عالية؛ دقة الاسترجاع تتفوق على العديد من النماذج الأكبر. العيوب: يتطلب قاعدة بيانات متجهات تدعم late-interaction. اللغة: الإنجليزية.",
+      "ru": "Плюсы: Высокая эффективность; точность поиска выше многих более крупных моделей. Минусы: Нужна векторная БД с поддержкой late-interaction. Язык: Английский."
+    }
   },
   {
     "id": "colbert-ir/colbertv2.0",
@@ -70,10 +100,20 @@
     "min_spec": "2 Core CPU, 1 GB RAM",
     "rec_spec": "4 Core CPU, 2 GB RAM",
     "is_multivector": true,
-    "languages": ["English"],
+    "languages": [
+      "English"
+    ],
     "pros": "Classic industry standard for ColBERT; accurate keyword + semantic search.",
     "cons": "Older BERT architecture limited to 512 tokens.",
-    "notes": "Pros: Classic industry standard for ColBERT; accurate keyword + semantic search. Cons: Older BERT architecture limited to 512 tokens. Lang: English."
+    "notes": "Pros: Classic industry standard for ColBERT; accurate keyword + semantic search. Cons: Older BERT architecture limited to 512 tokens. Lang: English.",
+    "notes_i18n": {
+      "en": "Pros: Classic industry standard for ColBERT; accurate keyword + semantic search. Cons: Older BERT architecture limited to 512 tokens. Lang: English.",
+      "id": "Kelebihan: Standar industri klasik untuk ColBERT; pencarian kata kunci dan semantik yang akurat. Kekurangan: Arsitektur BERT lama terbatas hingga 512 token. Bahasa: Inggris.",
+      "zh": "优点：ColBERT 经典行业标准，兼顾关键词与语义精确检索。缺点：旧版 BERT 架构最多仅支持 512 个 token。语言：英语。",
+      "ja": "長所：ColBERT の定番標準モデルで、キーワード検索と意味検索の両方に高精度。短所：旧 BERT 構造のため最大 512 トークンまで。対応言語：英語。",
+      "ar": "المزايا: المعيار الكلاسيكي لنماذج ColBERT؛ بحث دقيق بالكلمات المفتاحية والمعاني. العيوب: بنية BERT القديمة محدودة بـ 512 رمزاً. اللغة: الإنجليزية.",
+      "ru": "Плюсы: Классический стандарт ColBERT; точный ключевой и семантический поиск. Минусы: Устаревшая архитектура BERT с лимитом 512 токенов. Язык: Английский."
+    }
   },
   {
     "id": "lightonai/colbertv2.0",
@@ -89,10 +129,20 @@
     "min_spec": "2 Core CPU, 1 GB RAM",
     "rec_spec": "4 Core CPU, 2 GB RAM",
     "is_multivector": true,
-    "languages": ["English"],
+    "languages": [
+      "English"
+    ],
     "pros": "Redistributed/optimized ColBERTv2 by LightOn for easier integration.",
     "cons": "Limited to 512 tokens.",
-    "notes": "Pros: Redistributed/optimized ColBERTv2 by LightOn for easier integration. Cons: Limited to 512 tokens. Lang: English."
+    "notes": "Pros: Redistributed/optimized ColBERTv2 by LightOn for easier integration. Cons: Limited to 512 tokens. Lang: English.",
+    "notes_i18n": {
+      "en": "Pros: Redistributed/optimized ColBERTv2 by LightOn for easier integration. Cons: Limited to 512 tokens. Lang: English.",
+      "id": "Kelebihan: ColBERTv2 yang didistribusikan ulang dan dioptimalkan oleh LightOn agar lebih mudah diintegrasikan. Kekurangan: Terbatas hingga 512 token. Bahasa: Inggris.",
+      "zh": "优点：由 LightOn 重新分发并优化的 ColBERTv2，更易于集成。缺点：最多仅支持 512 个 token。语言：英语。",
+      "ja": "長所：LightOn により最適化・再配布された ColBERTv2 で統合が容易。短所：最大 512 トークンまで。対応言語：英語。",
+      "ar": "المزايا: نسخة محسّنة ومُعاد توزيعها من ColBERTv2 بواسطة LightOn لسهولة التكامل. العيوب: محدود بـ 512 رمزاً. اللغة: الإنجليزية.",
+      "ru": "Плюсы: Оптимизированный LightOn вариант ColBERTv2 для удобной интеграции. Минусы: Лимит 512 токенов. Язык: Английский."
+    }
   },
   {
     "id": "lightonai/GTE-ModernColBERT-v1",
@@ -108,10 +158,20 @@
     "min_spec": "2 Core CPU, 1 GB RAM",
     "rec_spec": "4 Core CPU, 2–4 GB RAM",
     "is_multivector": true,
-    "languages": ["English"],
+    "languages": [
+      "English"
+    ],
     "pros": "ModernBERT backbone, long context support (up to 8192 tokens), very high accuracy.",
     "cons": "Heavier on CPU than 30M models.",
-    "notes": "Pros: ModernBERT backbone, long context support (up to 8192 tokens), very high accuracy. Cons: Heavier on CPU than 30M models. Lang: English."
+    "notes": "Pros: ModernBERT backbone, long context support (up to 8192 tokens), very high accuracy. Cons: Heavier on CPU than 30M models. Lang: English.",
+    "notes_i18n": {
+      "en": "Pros: ModernBERT backbone, long context support (up to 8192 tokens), very high accuracy. Cons: Heavier on CPU than 30M models. Lang: English.",
+      "id": "Kelebihan: Basis ModernBERT, mendukung konteks panjang (hingga 8192 token), akurasi sangat tinggi. Kekurangan: Lebih berat di CPU dibanding model 30M. Bahasa: Inggris.",
+      "zh": "优点：基于 ModernBERT 主干，支持长上下文（高达 8192 token），精度极高。缺点：在 CPU 上比 30M 模型更耗资源。语言：英语。",
+      "ja": "長所：ModernBERT 基盤で最大 8192 トークンの長文に対応し非常に高精度。短所：30M 規模のモデルより CPU 負荷が高い。対応言語：英語。",
+      "ar": "المزايا: يعتمد على ModernBERT مع دعم السياق الطويل (حتى 8192 رمزاً) ودقة عالية جداً. العيوب: أثقل على المعالج من نماذج 30M. اللغة: الإنجليزية.",
+      "ru": "Плюсы: На базе ModernBERT, длинный контекст (до 8192 токенов), очень высокая точность. Минусы: Тяжелее на CPU, чем модели 30M. Язык: Английский."
+    }
   },
   {
     "id": "lightonai/Reason-ModernColBERT",
@@ -127,10 +187,20 @@
     "min_spec": "2 Core CPU, 1 GB RAM",
     "rec_spec": "4 Core CPU, 2–4 GB RAM",
     "is_multivector": true,
-    "languages": ["English"],
+    "languages": [
+      "English"
+    ],
     "pros": "Tuned for retrieval requiring reasoning / complex logical queries.",
     "cons": "Less optimal for simple keyword matching.",
-    "notes": "Pros: Tuned for retrieval requiring reasoning / complex logical queries. Cons: Less optimal for simple keyword matching. Lang: English."
+    "notes": "Pros: Tuned for retrieval requiring reasoning / complex logical queries. Cons: Less optimal for simple keyword matching. Lang: English.",
+    "notes_i18n": {
+      "en": "Pros: Tuned for retrieval requiring reasoning / complex logical queries. Cons: Less optimal for simple keyword matching. Lang: English.",
+      "id": "Kelebihan: Disetel untuk pencarian yang membutuhkan penalaran dan kueri logika kompleks. Kekurangan: Kurang optimal untuk pencocokan kata kunci sederhana. Bahasa: Inggris.",
+      "zh": "优点：针对需要推理和复杂逻辑查询的检索进行了微调。缺点：对于简单关键词匹配不如通用模型高效。语言：英语。",
+      "ja": "長所：推論や複雑な論理クエリを伴う検索向けに調整済み。短所：単純なキーワード一致には最適ではない。対応言語：英語。",
+      "ar": "المزايا: مضبوط للاسترجاع الذي يتطلب الاستنتاج والاستعلامات المنطقية المعقدة. العيوب: أقل كفاءة لمطابقة الكلمات المفتاحية البسيطة. اللغة: الإنجليزية.",
+      "ru": "Плюсы: Настроен для поиска со сложными логическими запросами и рассуждением. Минусы: Менее оптимален для простого поиска по ключевым словам. Язык: Английский."
+    }
   },
   {
     "id": "lightonai/Agent-ModernColBERT",
@@ -146,10 +216,20 @@
     "min_spec": "2 Core CPU, 1 GB RAM",
     "rec_spec": "4 Core CPU, 2–4 GB RAM",
     "is_multivector": true,
-    "languages": ["English"],
+    "languages": [
+      "English"
+    ],
     "pros": "Built for AI Agent workflows (tool search, memory, API docs).",
     "cons": "Less suited for general articles/news.",
-    "notes": "Pros: Built for AI Agent workflows (tool search, memory, API docs). Cons: Less suited for general articles/news. Lang: English."
+    "notes": "Pros: Built for AI Agent workflows (tool search, memory, API docs). Cons: Less suited for general articles/news. Lang: English.",
+    "notes_i18n": {
+      "en": "Pros: Built for AI Agent workflows (tool search, memory, API docs). Cons: Less suited for general articles/news. Lang: English.",
+      "id": "Kelebihan: Dirancang untuk alur kerja Agen AI (pencarian alat, memori, dokumentasi API). Kekurangan: Kurang cocok untuk artikel atau berita umum. Bahasa: Inggris.",
+      "zh": "优点：专为 AI 智能体工作流（工具检索、记忆、API 文档）打造。缺点：不太适合普通文章或新闻检索。语言：英语。",
+      "ja": "長所：AI エージェントのワークフロー（ツール検索、メモリ、API 文書）向けに構築。短所：一般的な記事やニュースには不向き。対応言語：英語。",
+      "ar": "المزايا: مصمم لسير عمل وكلاء الذكاء الاصطناعي (البحث عن الأدوات، الذاكرة، وثائق API). العيوب: أقل ملاءمة للمقالات والأخبار العامة. اللغة: الإنجليزية.",
+      "ru": "Плюсы: Создан для сценариев ИИ-агентов (поиск инструментов, память, документация API). Минусы: Менее подходит для обычных статей и новостей. Язык: Английский."
+    }
   },
   {
     "id": "lightonai/ColBERT-Zero",
@@ -165,10 +245,20 @@
     "min_spec": "2 Core CPU, 1 GB RAM",
     "rec_spec": "4 Core CPU, 2 GB RAM",
     "is_multivector": true,
-    "languages": ["English"],
+    "languages": [
+      "English"
+    ],
     "pros": "Strong zero-shot retrieval on unseen domains.",
     "cons": "May require manual ONNX conversion/setup.",
-    "notes": "Pros: Strong zero-shot retrieval on unseen domains. Cons: May require manual ONNX conversion/setup. Lang: English."
+    "notes": "Pros: Strong zero-shot retrieval on unseen domains. Cons: May require manual ONNX conversion/setup. Lang: English.",
+    "notes_i18n": {
+      "en": "Pros: Strong zero-shot retrieval on unseen domains. Cons: May require manual ONNX conversion/setup. Lang: English.",
+      "id": "Kelebihan: Pencarian zero-shot yang kuat pada domain yang belum pernah dilihat. Kekurangan: Mungkin memerlukan konversi/penyiapan ONNX manual. Bahasa: Inggris.",
+      "zh": "优点：在未见过的领域具备强大的零样本检索能力。缺点：可能需要手动转换或配置 ONNX。语言：英语。",
+      "ja": "長所：未知ドメインに対する高いゼロショット検索性能。短所：手動での ONNX 変換や設定が必要な場合がある。対応言語：英語。",
+      "ar": "المزايا: استرجاع قوي بدون تدريب مسبق (zero-shot) في المجالات غير المرئية. العيوب: قد يتطلب تحويل أو إعداد ONNX يدوياً. اللغة: الإنجليزية.",
+      "ru": "Плюсы: Сильный zero-shot поиск в незнакомых доменах. Минусы: Может потребовать ручной конвертации/настройки ONNX. Язык: Английский."
+    }
   },
   {
     "id": "lightonai/LateOn-Code",
@@ -184,10 +274,21 @@
     "min_spec": "2 Core CPU, 1 GB RAM",
     "rec_spec": "4 Core CPU, 2 GB RAM",
     "is_multivector": true,
-    "languages": ["English", "Code"],
+    "languages": [
+      "English",
+      "Code"
+    ],
     "pros": "LateOn-Code excels at source code and technical doc search.",
     "cons": "Less relevant for general narrative text.",
-    "notes": "Pros: LateOn-Code excels at source code and technical doc search. Cons: Less relevant for general narrative text. Lang: English & Programming Languages."
+    "notes": "Pros: LateOn-Code excels at source code and technical doc search. Cons: Less relevant for general narrative text. Lang: English & Programming Languages.",
+    "notes_i18n": {
+      "en": "Pros: LateOn-Code excels at source code and technical doc search. Cons: Less relevant for general narrative text. Lang: English & Programming Languages.",
+      "id": "Pros: LateOn-Code excels at source code and technical doc search. Cons: Less relevant for general narrative text. Lang: English & Programming Languages.",
+      "zh": "Pros: LateOn-Code excels at source code and technical doc search. Cons: Less relevant for general narrative text. Lang: English & Programming Languages.",
+      "ja": "Pros: LateOn-Code excels at source code and technical doc search. Cons: Less relevant for general narrative text. Lang: English & Programming Languages.",
+      "ar": "Pros: LateOn-Code excels at source code and technical doc search. Cons: Less relevant for general narrative text. Lang: English & Programming Languages.",
+      "ru": "Pros: LateOn-Code excels at source code and technical doc search. Cons: Less relevant for general narrative text. Lang: English & Programming Languages."
+    }
   },
   {
     "id": "topk-io/Iso-ModernColBERT",
@@ -203,10 +304,20 @@
     "min_spec": "2 Core CPU, 1 GB RAM",
     "rec_spec": "4 Core CPU, 2–4 GB RAM",
     "is_multivector": true,
-    "languages": ["English"],
+    "languages": [
+      "English"
+    ],
     "pros": "ModernBERT-based with cleaner vector representation and efficiency optimizations.",
     "cons": "Smaller ecosystem/benchmarks than ColBERTv2.",
-    "notes": "Pros: ModernBERT-based with cleaner vector representation and efficiency optimizations. Cons: Smaller ecosystem/benchmarks than ColBERTv2. Lang: English."
+    "notes": "Pros: ModernBERT-based with cleaner vector representation and efficiency optimizations. Cons: Smaller ecosystem/benchmarks than ColBERTv2. Lang: English.",
+    "notes_i18n": {
+      "en": "Pros: ModernBERT-based with cleaner vector representation and efficiency optimizations. Cons: Smaller ecosystem/benchmarks than ColBERTv2. Lang: English.",
+      "id": "Kelebihan: Berbasis ModernBERT dengan representasi vektor lebih bersih dan optimasi efisiensi. Kekurangan: Ekosistem dan benchmark lebih kecil dibanding ColBERTv2. Bahasa: Inggris.",
+      "zh": "优点：基于 ModernBERT，具有更清晰的向量表示和效率优化。缺点：生态和基准测试规模小于 ColBERTv2。语言：英语。",
+      "ja": "長所：ModernBERT ベースでよりクリーンなベクトル表現と効率最適化を実現。短所：ColBERTv2 に比べエコシステムやベンチマークが小規模。対応言語：英語。",
+      "ar": "المزايا: يعتمد على ModernBERT مع تمثيل متجهي أنظف وتحسينات في الكفاءة. العيوب: منظومة ومقاييس أصغر مقارنة بـ ColBERTv2. اللغة: الإنجليزية.",
+      "ru": "Плюсы: На базе ModernBERT с более чистым векторным представлением и оптимизацией. Минусы: Меньше экосистема и бенчмарки, чем у ColBERTv2. Язык: Английский."
+    }
   },
   {
     "id": "NeuML/biomedbert-base-colbert",
@@ -222,10 +333,20 @@
     "min_spec": "2 Core CPU, 1 GB RAM",
     "rec_spec": "4 Core CPU, 2 GB RAM",
     "is_multivector": true,
-    "languages": ["English (Medical)"],
+    "languages": [
+      "English (Medical)"
+    ],
     "pros": "Highly accurate for medical terms, health journals, and biomedicine.",
     "cons": "Overly specialized; lower performance outside medical domain.",
-    "notes": "Pros: Highly accurate for medical terms, health journals, and biomedicine. Cons: Overly specialized; lower performance outside medical domain. Lang: English (Medical)."
+    "notes": "Pros: Highly accurate for medical terms, health journals, and biomedicine. Cons: Overly specialized; lower performance outside medical domain. Lang: English (Medical).",
+    "notes_i18n": {
+      "en": "Pros: Highly accurate for medical terms, health journals, and biomedicine. Cons: Overly specialized; lower performance outside medical domain. Lang: English (Medical).",
+      "id": "Kelebihan: Sangat akurat untuk istilah medis, jurnal kesehatan, dan biomedis. Kekurangan: Terlalu terspesialisasi; performa lebih rendah di luar domain medis. Bahasa: Inggris (Medis).",
+      "zh": "优点：对医学术语、健康期刊和生物医学文本极为准确。缺点：过于专业化，在医疗领域之外表现较弱。语言：英语（医学）。",
+      "ja": "長所：医学用語、保健論文、生物医学分野で極めて高精度。短所：特化型のため医療分野以外では性能が低下。対応言語：英語（医学）。",
+      "ar": "المزايا: دقيق جداً للمصطلحات الطبية والمجلات الصحية والطب الحيوي. العيوب: متخصص للغاية؛ أداؤه أقل خارج المجال الطبي. اللغة: الإنجليزية (طبية).",
+      "ru": "Плюсы: Очень точен для медицинских терминов, журналов и биомедицины. Минусы: Слишком специализирован; слабее вне медицинской сферы. Язык: Английский (медицина)."
+    }
   },
   {
     "id": "VAGOsolutions/SauerkrautLM-Multi-ModernColBERT",
@@ -241,10 +362,20 @@
     "min_spec": "2 Core CPU, 1 GB RAM",
     "rec_spec": "4 Core CPU, 2–4 GB RAM",
     "is_multivector": true,
-    "languages": ["Multilingual"],
+    "languages": [
+      "Multilingual"
+    ],
     "pros": "Multilingual ModernColBERT with long context support.",
     "cons": "Slightly heavier on CPU for multilingual tokenization.",
-    "notes": "Pros: Multilingual ModernColBERT with long context support. Cons: Slightly heavier on CPU for multilingual tokenization. Lang: Multilingual (focus on English/German/European, limited Asian/Indonesian)."
+    "notes": "Pros: Multilingual ModernColBERT with long context support. Cons: Slightly heavier on CPU for multilingual tokenization. Lang: Multilingual (focus on English/German/European, limited Asian/Indonesian).",
+    "notes_i18n": {
+      "en": "Pros: Multilingual ModernColBERT with long context support. Cons: Slightly heavier on CPU for multilingual tokenization. Lang: Multilingual (focus on English/German/European, limited Asian/Indonesian).",
+      "id": "Kelebihan: ModernColBERT multibahasa dengan dukungan konteks panjang. Kekurangan: Sedikit lebih berat di CPU untuk tokenisasi multibahasa. Bahasa: Multibahasa (fokus Inggris/Jerman/Eropa, terbatas Asia/Indonesia).",
+      "zh": "优点：支持长上下文的多语言 ModernColBERT。缺点：多语言分词在 CPU 上略重。语言：多语言（侧重英语/德语/欧洲语言，亚洲/印尼语有限）。",
+      "ja": "長所：長文対応の多言語 ModernColBERT。短所：多言語トークン化により CPU 負荷がやや高い。対応言語：多言語（英語・ドイツ語・欧州言語中心）。",
+      "ar": "المزايا: نموذج ModernColBERT متعدد اللغات يدعم السياق الطويل. العيوب: أثقل قليلاً على المعالج في تقطيع النصوص متعددة اللغات. اللغة: متعدد اللغات (يركز على الأوروبية).",
+      "ru": "Плюсы: Мультиязычный ModernColBERT с поддержкой длинного контекста. Минусы: Чуть тяжелее на CPU при мультиязычной токенизации. Язык: Мультиязычный (фокус на европейские)."
+    }
   },
   {
     "id": "VAGOsolutions/SauerkrautLM-EuroColBERT",
@@ -260,10 +391,20 @@
     "min_spec": "2 Core CPU, 2 GB RAM",
     "rec_spec": "4 Core CPU, 4 GB RAM",
     "is_multivector": true,
-    "languages": ["Multilingual (European)"],
+    "languages": [
+      "Multilingual (European)"
+    ],
     "pros": "Very high performance for European multilingual document retrieval.",
     "cons": "Larger footprint in CPU-only list, needs more RAM.",
-    "notes": "Pros: Very high performance for European multilingual document retrieval. Cons: Larger footprint in CPU-only list, needs more RAM. Lang: Multilingual (European focus)."
+    "notes": "Pros: Very high performance for European multilingual document retrieval. Cons: Larger footprint in CPU-only list, needs more RAM. Lang: Multilingual (European focus).",
+    "notes_i18n": {
+      "en": "Pros: Very high performance for European multilingual document retrieval. Cons: Larger footprint in CPU-only list, needs more RAM. Lang: Multilingual (European focus).",
+      "id": "Kelebihan: Performa sangat tinggi untuk pencarian dokumen multibahasa Eropa. Kekurangan: Ukuran lebih besar di daftar CPU-only, butuh RAM lebih banyak. Bahasa: Multibahasa (fokus Eropa).",
+      "zh": "优点：欧洲多语言文档检索性能非常高。缺点：在纯 CPU 列表中体积较大，需要更多内存。语言：多语言（侧重欧洲语言）。",
+      "ja": "長所：欧州多言語文書の検索で非常に高い性能。短所：CPU 専用リストではサイズが大きく、より多くの RAM が必要。対応言語：多言語（欧州中心）。",
+      "ar": "المزايا: أداء عالٍ جداً لاسترجاع المستندات الأوروبية متعددة اللغات. العيوب: حجم أكبر ويتطلب ذاكرة RAM أعلى على المعالج فقط. اللغة: متعدد اللغات (أوروبية).",
+      "ru": "Плюсы: Очень высокая точность для европейских многоязычных документов. Минусы: Крупнее в CPU-списке, требует больше RAM. Язык: Мультиязычный (Европа)."
+    }
   },
   {
     "id": "VAGOsolutions/SauerkrautLM-Reason-EuroColBERT",
@@ -279,10 +420,20 @@
     "min_spec": "2 Core CPU, 2 GB RAM",
     "rec_spec": "4 Core CPU, 4 GB RAM",
     "is_multivector": true,
-    "languages": ["Multilingual (European)"],
+    "languages": [
+      "Multilingual (European)"
+    ],
     "pros": "Combines reasoning capability with multilingual support.",
     "cons": "Highest RAM usage and CPU inference time in this list.",
-    "notes": "Pros: Combines reasoning capability with multilingual support. Cons: Highest RAM usage and CPU inference time in this list. Lang: Multilingual (European focus)."
+    "notes": "Pros: Combines reasoning capability with multilingual support. Cons: Highest RAM usage and CPU inference time in this list. Lang: Multilingual (European focus).",
+    "notes_i18n": {
+      "en": "Pros: Combines reasoning capability with multilingual support. Cons: Highest RAM usage and CPU inference time in this list. Lang: Multilingual (European focus).",
+      "id": "Kelebihan: Menggabungkan kemampuan penalaran dengan dukungan multibahasa. Kekurangan: Penggunaan RAM dan waktu inferensi CPU tertinggi di daftar ini. Bahasa: Multibahasa (fokus Eropa).",
+      "zh": "优点：将推理能力与多语言支持相结合。缺点：本列表中内存占用最高且 CPU 推理耗时最长。语言：多语言（侧重欧洲语言）。",
+      "ja": "長所：推論能力と多言語サポートを兼備。短所：このリスト内で RAM 使用量と CPU 推論時間が最大。対応言語：多言語（欧州中心）。",
+      "ar": "المزايا: يجمع بين القدرة على الاستنتاج والدعم متعدد اللغات. العيوب: الأعلى استهلاكاً للذاكرة وزمن الاستدلال على المعالج في هذه القائمة. اللغة: متعدد اللغات (أوروبية).",
+      "ru": "Плюсы: Сочетает способность к рассуждению с мультиязычностью. Минусы: Максимальное потребление RAM и время вывода на CPU в списке. Язык: Мультиязычный (Европа)."
+    }
   },
   {
     "id": "intfloat/multilingual-e5-small",
@@ -298,10 +449,22 @@
     "min_spec": "1–2 Core CPU, 1 GB RAM",
     "rec_spec": "2–4 Core CPU, 2 GB RAM",
     "is_multivector": false,
-    "languages": ["Indonesian", "English", "Multilingual"],
+    "languages": [
+      "Indonesian",
+      "English",
+      "Multilingual"
+    ],
     "pros": "Lightest and fastest on CPU for multilingual; solid accuracy for short-medium text (384 dim).",
     "cons": "Requires 'query: ' and 'passage: ' prefixes; max 512 tokens.",
-    "notes": "Pros: Lightest and fastest on CPU for multilingual; solid accuracy for short-medium text (384 dim). Cons: Requires 'query: ' and 'passage: ' prefixes; max 512 tokens. Lang: Full Multilingual (100+ languages, including Indonesian & English)."
+    "notes": "Pros: Lightest and fastest on CPU for multilingual; solid accuracy for short-medium text (384 dim). Cons: Requires 'query: ' and 'passage: ' prefixes; max 512 tokens. Lang: Full Multilingual (100+ languages, including Indonesian & English).",
+    "notes_i18n": {
+      "en": "Pros: Lightest and fastest on CPU for multilingual; solid accuracy for short-medium text (384 dim). Cons: Requires 'query: ' and 'passage: ' prefixes; max 512 tokens. Lang: Full Multilingual (100+ languages, including Indonesian & English).",
+      "id": "Kelebihan: Paling ringan dan cepat di CPU untuk multibahasa; akurasi solid untuk teks pendek-menengah (384 dimensi). Kekurangan: Memerlukan awalan 'query: ' dan 'passage: '; maks 512 token. Bahasa: Multibahasa Penuh (100+ bahasa, termasuk Indonesia & Inggris).",
+      "zh": "优点：多语言场景下 CPU 上最轻量、最快；中短文本精度可靠（384 维）。缺点：需要 'query: ' 和 'passage: ' 前缀；最多 512 token。语言：全多语言（100+ 种语言，含印尼语和英语）。",
+      "ja": "長所：多言語向けで CPU 上最軽量・最速。短〜中文で安定した精度（384 次元）。短所：'query: ' と 'passage: ' 接頭辞が必要、最大 512 トークン。対応言語：完全多言語（100 言語以上、インドネシア語・英語含む）。",
+      "ar": "المزايا: الأخف والأسرع على المعالج للغات المتعددة؛ دقة قوية للنصوص القصيرة والمتوسطة (384 بُعداً). العيوب: يتطلب بادئات 'query: ' و'passage: '؛ بحد أقصى 512 رمزاً. اللغة: متعدد اللغات بالكامل (أكثر من 100 لغة).",
+      "ru": "Плюсы: Самая лёгкая и быстрая мультиязычная модель на CPU; уверенная точность на коротких и средних текстах (384 dim). Минусы: Нужны префиксы 'query: ' и 'passage: '; макс. 512 токенов. Язык: Полный мультиязычный (100+ языков)."
+    }
   },
   {
     "id": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
@@ -317,10 +480,22 @@
     "min_spec": "1–2 Core CPU, 1 GB RAM",
     "rec_spec": "2–4 Core CPU, 2 GB RAM",
     "is_multivector": false,
-    "languages": ["Indonesian", "English", "Multilingual"],
+    "languages": [
+      "Indonesian",
+      "English",
+      "Multilingual"
+    ],
     "pros": "Multilingual MiniLM; easy hugot/ONNX integration, no special prefix needed.",
     "cons": "Slightly lower modern document retrieval accuracy than E5/BGE-M3.",
-    "notes": "Pros: Multilingual MiniLM; easy hugot/ONNX integration, no special prefix needed. Cons: Slightly lower modern document retrieval accuracy than E5/BGE-M3. Lang: Full Multilingual (50+ languages, including Indonesian & English)."
+    "notes": "Pros: Multilingual MiniLM; easy hugot/ONNX integration, no special prefix needed. Cons: Slightly lower modern document retrieval accuracy than E5/BGE-M3. Lang: Full Multilingual (50+ languages, including Indonesian & English).",
+    "notes_i18n": {
+      "en": "Pros: Multilingual MiniLM; easy hugot/ONNX integration, no special prefix needed. Cons: Slightly lower modern document retrieval accuracy than E5/BGE-M3. Lang: Full Multilingual (50+ languages, including Indonesian & English).",
+      "id": "Kelebihan: MiniLM multibahasa; integrasi hugot/ONNX mudah tanpa perlu awalan khusus. Kekurangan: Akurasi pencarian dokumen modern sedikit di bawah E5/BGE-M3. Bahasa: Multibahasa Penuh (50+ bahasa, termasuk Indonesia & Inggris).",
+      "zh": "优点：多语言 MiniLM，hugot/ONNX 集成简单且无需特殊前缀。缺点：现代文档检索精度略低于 E5/BGE-M3。语言：全多语言（50+ 种语言，含印尼语和英语）。",
+      "ja": "長所：多言語 MiniLM で hugot/ONNX 統合が容易、特別な接頭辞不要。短所：最新文書検索精度は E5/BGE-M3 よりやや低い。対応言語：完全多言語（50 言語以上、インドネシア語・英語含む）。",
+      "ar": "المزايا: MiniLM متعدد اللغات؛ تكامل سهل مع hugot/ONNX دون الحاجة لبادئات خاصة. العيوب: دقة استرجاع المستندات أقل قليلاً من E5/BGE-M3. اللغة: متعدد اللغات بالكامل (أكثر من 50 لغة).",
+      "ru": "Плюсы: Мультиязычный MiniLM; простая интеграция в hugot/ONNX без спецпрефиксов. Минусы: Точность поиска по документам чуть ниже E5/BGE-M3. Язык: Полный мультиязычный (50+ языков)."
+    }
   },
   {
     "id": "sentence-transformers/LaBSE",
@@ -336,10 +511,22 @@
     "min_spec": "2 Core CPU, 2 GB RAM",
     "rec_spec": "4 Core CPU, 4 GB RAM",
     "is_multivector": false,
-    "languages": ["Indonesian", "English", "Multilingual"],
+    "languages": [
+      "Indonesian",
+      "English",
+      "Multilingual"
+    ],
     "pros": "Very strong cross-lingual matching (e.g., Indonesian query matching English document).",
     "cons": "Larger size and slower CPU inference than e5-small.",
-    "notes": "Pros: Very strong cross-lingual matching (e.g., Indonesian query matching English document). Cons: Larger size and slower CPU inference than e5-small. Lang: Full Multilingual (109 languages, including Indonesian & English)."
+    "notes": "Pros: Very strong cross-lingual matching (e.g., Indonesian query matching English document). Cons: Larger size and slower CPU inference than e5-small. Lang: Full Multilingual (109 languages, including Indonesian & English).",
+    "notes_i18n": {
+      "en": "Pros: Very strong cross-lingual matching (e.g., Indonesian query matching English document). Cons: Larger size and slower CPU inference than e5-small. Lang: Full Multilingual (109 languages, including Indonesian & English).",
+      "id": "Kelebihan: Pencocokan lintas bahasa sangat kuat (mis. kueri Indonesia mencari dokumen Inggris). Kekurangan: Ukuran lebih besar dan inferensi CPU lebih lambat daripada e5-small. Bahasa: Multibahasa Penuh (109 bahasa, termasuk Indonesia & Inggris).",
+      "zh": "优点：跨语言匹配能力极强（例如用印尼语查询匹配英文文档）。缺点：体积更大且 CPU 推理比 e5-small 慢。语言：全多语言（109 种语言，含印尼语和英语）。",
+      "ja": "長所：言語横断マッチングが非常に強力（例：インドネシア語クエリで英語文書を検索）。短所：e5-small よりサイズが大きく CPU 推論が遅い。対応言語：完全多言語（109 言語、インドネシア語・英語含む）。",
+      "ar": "المزايا: مطابقة قوية جداً عبر اللغات (مثل استعلام إندونيسي يطابق مستنداً إنجليزياً). العيوب: حجم أكبر واستدلال أبطأ على المعالج مقارنة بـ e5-small. اللغة: متعدد اللغات بالكامل (109 لغة).",
+      "ru": "Плюсы: Очень сильный кросс-языковой поиск (напр., запрос на индонезийском к английским документам). Минусы: Крупнее и медленнее на CPU, чем e5-small. Язык: Полный мультиязычный (109 языков)."
+    }
   },
   {
     "id": "intfloat/multilingual-e5-base",
@@ -355,10 +542,22 @@
     "min_spec": "2 Core CPU, 1.5 GB RAM",
     "rec_spec": "4 Core CPU, 2–4 GB RAM",
     "is_multivector": false,
-    "languages": ["Indonesian", "English", "Multilingual"],
+    "languages": [
+      "Indonesian",
+      "English",
+      "Multilingual"
+    ],
     "pros": "Sweet spot between CPU speed and high accuracy (768 dim) for RAG/document search.",
     "cons": "Requires 'query: ' and 'passage: ' prefixes; max 512 tokens.",
-    "notes": "Pros: Sweet spot between CPU speed and high accuracy (768 dim) for RAG/document search. Cons: Requires 'query: ' and 'passage: ' prefixes; max 512 tokens. Lang: Full Multilingual (100+ languages, including Indonesian & English)."
+    "notes": "Pros: Sweet spot between CPU speed and high accuracy (768 dim) for RAG/document search. Cons: Requires 'query: ' and 'passage: ' prefixes; max 512 tokens. Lang: Full Multilingual (100+ languages, including Indonesian & English).",
+    "notes_i18n": {
+      "en": "Pros: Sweet spot between CPU speed and high accuracy (768 dim) for RAG/document search. Cons: Requires 'query: ' and 'passage: ' prefixes; max 512 tokens. Lang: Full Multilingual (100+ languages, including Indonesian & English).",
+      "id": "Kelebihan: Titik seimbang antara kecepatan CPU dan akurasi tinggi (768 dimensi) untuk RAG/pencarian dokumen. Kekurangan: Memerlukan awalan 'query: ' dan 'passage: '; maks 512 token. Bahasa: Multibahasa Penuh (100+ bahasa, termasuk Indonesia & Inggris).",
+      "zh": "优点：兼顾 CPU 速度与高精度（768 维），非常适合 RAG 与文档检索。缺点：需要 'query: ' 和 'passage: ' 前缀；最多 512 token。语言：全多语言（100+ 种语言，含印尼语和英语）。",
+      "ja": "長所：RAG や文書検索において CPU 速度と高精度（768 次元）のバランスが優秀。短所：'query: ' と 'passage: ' 接頭辞が必要、最大 512 トークン。対応言語：完全多言語（100 言語以上）。",
+      "ar": "المزايا: توازن مثالي بين سرعة المعالج والدقة العالية (768 بُعداً) لتطبيقات RAG والبحث في المستندات. العيوب: يتطلب بادئات 'query: ' و'passage: '؛ بحد أقصى 512 رمزاً. اللغة: متعدد اللغات بالكامل.",
+      "ru": "Плюсы: Оптимальный баланс скорости CPU и высокой точности (768 dim) для RAG и поиска документов. Минусы: Нужны префиксы 'query: ' и 'passage: '; макс. 512 токенов. Язык: Полный мультиязычный (100+ языков)."
+    }
   },
   {
     "id": "BAAI/bge-m3",
@@ -374,10 +573,22 @@
     "min_spec": "2–4 Core CPU, 2–3 GB RAM",
     "rec_spec": "4–8 Core CPU, 4–8 GB RAM",
     "is_multivector": false,
-    "languages": ["Indonesian", "English", "Multilingual"],
+    "languages": [
+      "Indonesian",
+      "English",
+      "Multilingual"
+    ],
     "pros": "One of the best open-source models for Indonesian; supports long context (8192 tokens) and dense + sparse + multi-vector modes.",
     "cons": "Heaviest on CPU; quantized (int8) ONNX version strongly recommended without GPU.",
-    "notes": "Pros: One of the best open-source models for Indonesian; supports long context (8192 tokens) and dense + sparse + multi-vector modes. Cons: Heaviest on CPU; quantized (int8) ONNX version strongly recommended without GPU. Lang: Full Multilingual (100+ languages, including Indonesian & English)."
+    "notes": "Pros: One of the best open-source models for Indonesian; supports long context (8192 tokens) and dense + sparse + multi-vector modes. Cons: Heaviest on CPU; quantized (int8) ONNX version strongly recommended without GPU. Lang: Full Multilingual (100+ languages, including Indonesian & English).",
+    "notes_i18n": {
+      "en": "Pros: One of the best open-source models for Indonesian; supports long context (8192 tokens) and dense + sparse + multi-vector modes. Cons: Heaviest on CPU; quantized (int8) ONNX version strongly recommended without GPU. Lang: Full Multilingual (100+ languages, including Indonesian & English).",
+      "id": "Kelebihan: Salah satu model sumber terbuka terbaik untuk bahasa Indonesia; mendukung konteks panjang (8192 token) serta mode dense + sparse + multi-vector. Kekurangan: Paling berat di CPU; versi ONNX terkuantisasi (int8) sangat disarankan tanpa GPU. Bahasa: Multibahasa Penuh (100+ bahasa, termasuk Indonesia & Inggris).",
+      "zh": "优点：最优秀的开源多语言模型之一；支持长上下文（8192 token）及稠密+稀疏+多向量模式。缺点：CPU 负载最重；无 GPU 时强烈建议使用 int8 量化 ONNX 版本。语言：全多语言（100+ 种语言）。",
+      "ja": "長所：インドネシア語を含む多言語で最高峰のオープンソースモデル；最大 8192 トークンと dense/sparse/multi-vector に対応。短所：CPU 負荷が最も重く、GPU なしでは int8 量子化 ONNX 版を強く推奨。対応言語：完全多言語（100 言語以上）。",
+      "ar": "المزايا: من أفضل النماذج مفتوحة المصدر للغات المتعددة؛ يدعم السياق الطويل (8192 رمزاً) وأنماط dense وsparse وmulti-vector. العيوب: الأثقل على المعالج؛ يُنصح بشدة بنسخة ONNX المكمّاة (int8) دون GPU. اللغة: متعدد اللغات بالكامل.",
+      "ru": "Плюсы: Одна из лучших open-source моделей для мультиязычности; длинный контекст (8192 токенов) и режимы dense/sparse/multi-vector. Минусы: Самая тяжёлая на CPU; без GPU рекомендуется квантованная (int8) ONNX-версия. Язык: Полный мультиязычный (100+ языков)."
+    }
   },
   {
     "id": "intfloat/multilingual-e5-large",
@@ -393,9 +604,21 @@
     "min_spec": "2–4 Core CPU, 2–3 GB RAM",
     "rec_spec": "4–8 Core CPU, 4–8 GB RAM",
     "is_multivector": false,
-    "languages": ["Indonesian", "English", "Multilingual"],
+    "languages": [
+      "Indonesian",
+      "English",
+      "Multilingual"
+    ],
     "pros": "Very high semantic accuracy (1024 dim) for complex or formal documents.",
     "cons": "High CPU and RAM usage during batch embedding; max 512 tokens.",
-    "notes": "Pros: Very high semantic accuracy (1024 dim) for complex or formal documents. Cons: High CPU and RAM usage during batch embedding; max 512 tokens. Lang: Full Multilingual (100+ languages, including Indonesian & English)."
+    "notes": "Pros: Very high semantic accuracy (1024 dim) for complex or formal documents. Cons: High CPU and RAM usage during batch embedding; max 512 tokens. Lang: Full Multilingual (100+ languages, including Indonesian & English).",
+    "notes_i18n": {
+      "en": "Pros: Very high semantic accuracy (1024 dim) for complex or formal documents. Cons: High CPU and RAM usage during batch embedding; max 512 tokens. Lang: Full Multilingual (100+ languages, including Indonesian & English).",
+      "id": "Kelebihan: Akurasi semantik sangat tinggi (1024 dimensi) untuk dokumen kompleks atau formal. Kekurangan: Penggunaan CPU dan RAM tinggi saat embedding batch; maks 512 token. Bahasa: Multibahasa Penuh (100+ bahasa, termasuk Indonesia & Inggris).",
+      "zh": "优点：语义精度极高（1024 维），适合复杂或正式文档。缺点：批量嵌入时 CPU 和内存占用高；最多 512 token。语言：全多语言（100+ 种语言，含印尼语和英语）。",
+      "ja": "長所：複雑・フォーマルな文書で非常に高い意味精度（1024 次元）。短所：バッチ埋め込み時の CPU・RAM 消費が大きい、最大 512 トークン。対応言語：完全多言語（100 言語以上）。",
+      "ar": "المزايا: دقة دلالية عالية جداً (1024 بُعداً) للمستندات المعقدة أو الرسمية. العيوب: استهلاك مرتفع للمعالج والذاكرة أثناء التضمين الدفعي؛ بحد أقصى 512 رمزاً. اللغة: متعدد اللغات بالكامل.",
+      "ru": "Плюсы: Очень высокая семантическая точность (1024 dim) для сложных и официальных документов. Минусы: Высокая нагрузка на CPU и RAM при пакетном выводе; макс. 512 токенов. Язык: Полный мультиязычный (100+ языков)."
+    }
   }
 ]

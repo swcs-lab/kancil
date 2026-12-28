@@ -93,7 +93,13 @@
         "testing": "测试中...",
         "test": "测试离线嵌入"
       },
-      "downloading_hint": "正在从 Hugging Face 下载 ONNX 模型与分词器..."
+      "downloading_hint": "正在从 Hugging Face 下载 ONNX 模型与分词器...",
+      "spec": {
+        "cpu_cores": "CPU 核心",
+        "free": "可用",
+        "min": "最低配置",
+        "rec": "推荐配置"
+      }
     },
     "persona": {
       "title": "设置角色",

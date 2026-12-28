@@ -32,9 +32,21 @@ type CatalogModel struct {
 	RecSpec       string   `json:"rec_spec"`
 	IsMultivector bool     `json:"is_multivector"`
 	Languages     []string `json:"languages"`
-	Pros          string   `json:"pros"`
-	Cons          string   `json:"cons"`
-	Notes         string   `json:"notes"`
+	Pros          string            `json:"pros"`
+	Cons          string            `json:"cons"`
+	Notes         string            `json:"notes"`
+	NotesI18n     map[string]string `json:"notes_i18n,omitempty"`
+}
+
+// ResolveNotes returns the localized model notes for langCode, falling back to English Notes.
+func (m CatalogModel) ResolveNotes(langCode string) string {
+	code := strings.ToLower(strings.TrimSpace(langCode))
+	if code != "" && m.NotesI18n != nil {
+		if localized, ok := m.NotesI18n[code]; ok && strings.TrimSpace(localized) != "" {
+			return localized
+		}
+	}
+	return m.Notes
 }
 
 // AIRecommendation holds the LLM-selected (or rule-based fallback) model recommendation.

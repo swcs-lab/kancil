@@ -1028,9 +1028,9 @@ async function finishSetup() {
                   <div class="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-100">
                     <Cpu class="size-4 text-[#1d63dc] dark:text-sky-400" />
                     <span>
-                      {{ embeddingCatalog.device_specs.cpu_cores }} CPU Cores ·
+                      {{ embeddingCatalog.device_specs.cpu_cores }} {{ language('onboarding.embedding.spec.cpu_cores') }} ·
                       {{ Math.round(embeddingCatalog.device_specs.total_ram_mb / 1024) }} GB RAM
-                      ({{ Math.round(embeddingCatalog.device_specs.available_ram_mb / 1024) }} GB free) ·
+                      ({{ Math.round(embeddingCatalog.device_specs.available_ram_mb / 1024) }} GB {{ language('onboarding.embedding.spec.free') }}) ·
                       {{ embeddingCatalog.device_specs.os }}/{{ embeddingCatalog.device_specs.arch }}
                     </span>
                   </div>
@@ -1081,8 +1081,8 @@ async function finishSetup() {
                     </span>
                   </div>
                   <p class="text-[11px] text-slate-500 dark:text-slate-400">
-                    Min: {{ selectedEmbeddingModel.metadata.min_spec }} · Rec:
-                    {{ selectedEmbeddingModel.metadata.rec_spec }}
+                    {{ language('onboarding.embedding.spec.min') }}: {{ selectedEmbeddingModel.metadata.min_spec }} ·
+                    {{ language('onboarding.embedding.spec.rec') }}: {{ selectedEmbeddingModel.metadata.rec_spec }}
                   </p>
                   <p class="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
                     {{ selectedEmbeddingModel.tooltip }}

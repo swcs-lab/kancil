@@ -74,14 +74,17 @@ func (s *Service) GetCatalog(ctx context.Context, req RecommendRequest) (*Catalo
 		if s.embedder != nil {
 			downloaded = s.embedder.IsModelDownloaded(m.ID)
 		}
+		localizedNotes := m.ResolveNotes(req.Language)
+		meta := m
+		meta.Notes = localizedNotes
 		enriched = append(enriched, embedding.EnrichedModel{
 			ID:            m.ID,
 			Label:         fmt.Sprintf("%s (%s)", m.ID, m.Size),
-			Tooltip:       m.Notes,
+			Tooltip:       localizedNotes,
 			Status:        embedding.EvaluateCompatibility(m, specs),
 			IsRecommended: m.ID == rec.RecommendedModelID,
 			IsDownloaded:  downloaded,
-			Metadata:      m,
+			Metadata:      meta,
 		})
 	}
 

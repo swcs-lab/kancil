@@ -93,7 +93,13 @@
         "testing": "Testing...",
         "test": "Test Offline Embedding"
       },
-      "downloading_hint": "Downloading ONNX model & tokenizer from Hugging Face..."
+      "downloading_hint": "Downloading ONNX model & tokenizer from Hugging Face...",
+      "spec": {
+        "cpu_cores": "CPU Cores",
+        "free": "free",
+        "min": "Min",
+        "rec": "Rec"
+      }
     },
     "persona": {
       "title": "Setup Persona",

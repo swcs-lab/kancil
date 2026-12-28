@@ -93,7 +93,13 @@
         "testing": "جاري الاختبار...",
         "test": "اختبار التضمين دون اتصال"
       },
-      "downloading_hint": "جاري تنزيل نموذج ONNX والمحلل اللغوي من Hugging Face..."
+      "downloading_hint": "جاري تنزيل نموذج ONNX والمحلل اللغوي من Hugging Face...",
+      "spec": {
+        "cpu_cores": "أنوية المعالج",
+        "free": "متاح",
+        "min": "الحد الأدنى",
+        "rec": "الموصى به"
+      }
     },
     "persona": {
       "title": "إعداد الشخصية",

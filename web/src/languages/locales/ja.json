@@ -93,7 +93,13 @@
         "testing": "テスト中...",
         "test": "オフライン埋め込みをテスト"
       },
-      "downloading_hint": "Hugging Face から ONNX モデルとトークナイザーをダウンロード中..."
+      "downloading_hint": "Hugging Face から ONNX モデルとトークナイザーをダウンロード中...",
+      "spec": {
+        "cpu_cores": "CPU コア",
+        "free": "空き",
+        "min": "最小",
+        "rec": "推奨"
+      }
     },
     "persona": {
       "title": "ペルソナ設定",
