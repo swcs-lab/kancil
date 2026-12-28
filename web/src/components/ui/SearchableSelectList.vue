@@ -41,15 +41,14 @@ const hoveredOption = ref<SearchableSelectOption | null>(null)
 function badgeClass(tone?: SearchableSelectOption['badgeTone']): string {
   switch (tone) {
     case 'recommended':
-      return 'bg-emerald-500/15 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
+      return 'border border-sky-200 bg-sky-50 text-[#1d63dc] dark:border-sky-900 dark:bg-sky-950/60 dark:text-sky-400'
     case 'compatible':
-      return 'bg-sky-500/15 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300'
     case 'tight':
-      return 'bg-amber-500/15 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300'
+      return 'border border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
     case 'insufficient':
-      return 'bg-rose-500/15 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300'
+      return 'border border-red-200 bg-red-50 text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-400'
     default:
-      return 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+      return 'border border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
   }
 }
 

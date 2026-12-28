@@ -39,7 +39,7 @@
     "language": {
       "title": "Pilih Bahasa",
       "subtitle": "Pilih bahasa bawaan untuk antarmuka Kancil dan respons AI. Bahasa Arab mengaktifkan tata letak kanan-ke-kiri (RTL) secara otomatis.",
-      "rtl_badge": "Tata Letak RTL"
+      "rtl_badge": "RTL"
     },
     "provider": {
       "title": "Pilih Penyedia AI",

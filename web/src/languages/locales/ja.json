@@ -39,7 +39,7 @@
     "language": {
       "title": "言語を選択",
       "subtitle": "Kancil のインターフェースと AI 応答のデフォルト言語を選択します。アラビア語を選択すると右から左 (RTL) レイアウトが自動的に有効になります。",
-      "rtl_badge": "RTL レイアウト"
+      "rtl_badge": "RTL"
     },
     "provider": {
       "title": "AI プロバイダーを選択",

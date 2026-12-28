@@ -39,7 +39,7 @@
     "language": {
       "title": "Choose Language",
       "subtitle": "Select the default language for Kancil's interface and AI responses. Arabic enables right-to-left (RTL) layout automatically.",
-      "rtl_badge": "RTL Layout"
+      "rtl_badge": "RTL"
     },
     "provider": {
       "title": "Choose AI Provider",

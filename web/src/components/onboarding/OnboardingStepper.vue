@@ -905,7 +905,7 @@ async function finishSetup() {
                 <div class="flex shrink-0 items-center gap-2">
                   <span
                     v-if="lang.rtl"
-                    class="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:bg-amber-500/20 dark:text-amber-300"
+                    class="rounded-md border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
                   >
                     {{ language('onboarding.language.rtl_badge') }}
                   </span>

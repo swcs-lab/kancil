@@ -70,6 +70,12 @@ Direction is not optional for shippable UI. Check for `DESIGN.md` or `design.md`
 - **Why:** it provides neither action nor information; it acts as filler decoration next to a title that already explains the section.
 - **Fix:** keep section headers focused on heading + concise subtitle (plus genuine status/action controls only). Remove non-interactive corner icon boxes.
 
+### Neon / Candy-Tinted Micro-Badges
+
+- **Tell:** translucent neon pills (`bg-amber-500/15 text-amber-300`, `bg-emerald-500/15 text-emerald-300`, `bg-purple-500/15`, etc.) used for informational tags like `RTL`, `Compatible`, `Beta`, or `Pro`.
+- **Why:** glowing candy-colored pills scatter competing accents across the UI and clash with restrained, neutral hierarchy.
+- **Fix:** style informational tags as crisp, neutral monochrome pills (`border border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300`) with concise labels (e.g., `RTL`). Reserve semantic color strictly for real errors or primary actions.
+
 ### Background Grid
 
 - **Tell:** grid squares, blueprint lines, graph paper, dot grids, or thin repeating lines behind content.

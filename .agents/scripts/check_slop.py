@@ -36,6 +36,11 @@ RULES = [
         re.compile(r"flex\s+size-(?:9|10)\s+shrink-0\s+items-center\s+justify-center\s+rounded-xl\s+bg-sky-50"),
         "Decorative non-interactive tinted icon box detected (antislop-ui: Decorative Header Icon Boxes).",
     ),
+    (
+        "neon_tinted_badge",
+        re.compile(r"bg-(?:amber|emerald|rose|purple|pink|cyan|violet|fuchsia|lime|teal)-(?:400|500)/(?:10|15|20)|text-(?:amber|emerald|rose|purple|pink|cyan|violet|fuchsia|lime|teal)-300"),
+        "Neon/candy-tinted micro-badge detected (antislop-ui: Neon / Candy-Tinted Micro-Badges).",
+    ),
 ]
 
 errors: list[str] = []

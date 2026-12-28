@@ -39,7 +39,7 @@
     "language": {
       "title": "选择语言",
       "subtitle": "选择 Kancil 界面和 AI 回复的默认语言。选择阿拉伯语将自动启用从右到左 (RTL) 布局。",
-      "rtl_badge": "RTL 布局"
+      "rtl_badge": "RTL"
     },
     "provider": {
       "title": "选择 AI 提供商",
