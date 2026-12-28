@@ -5,6 +5,9 @@ import { cn } from '@/lib/utils'
 import SearchableSelectList, {
   type SearchableSelectOption,
 } from '@/components/ui/SearchableSelectList.vue'
+import { useLanguageStore } from '@/stores/languageStore'
+
+const { language } = useLanguageStore()
 
 export type { SearchableSelectOption }
 
@@ -148,7 +151,7 @@ function clearValue(e: MouseEvent) {
         class="truncate font-mono"
         :class="selectedLabel ? 'text-slate-900 dark:text-slate-100' : 'text-slate-400'"
       >
-        {{ loading ? 'Loading models...' : selectedLabel || placeholder }}
+        {{ loading ? language('common.status.loading') : selectedLabel || placeholder }}
       </span>
 
       <span class="flex shrink-0 items-center gap-1">

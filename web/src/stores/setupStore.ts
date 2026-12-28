@@ -1,6 +1,7 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { setupService, type SetupStatus } from '@/services/setup.service'
+import { SUPPORTED_LANGUAGES, useLanguageStore, type LanguageCode } from '@/stores/languageStore'
 
 export const useSetupStore = defineStore('setup', () => {
   const status = ref<SetupStatus | null>(null)
@@ -14,6 +15,14 @@ export const useSetupStore = defineStore('setup', () => {
   const passwordRequired = computed(() => status.value?.password_required ?? false)
   const needsUnlock = computed(() => initialized.value && passwordRequired.value && !unlocked.value)
 
+  function syncLanguageFromStatus(st: SetupStatus | null | undefined) {
+    const lang = st?.default_language
+    if (lang && SUPPORTED_LANGUAGES.includes(lang as LanguageCode)) {
+      const { setLanguage } = useLanguageStore()
+      setLanguage(lang as LanguageCode)
+    }
+  }
+
   async function initBoot() {
     loading.value = true
     showSplash.value = true
@@ -25,6 +34,7 @@ export const useSetupStore = defineStore('setup', () => {
     try {
       const [fetched] = await Promise.all([setupService.getStatus(), minSplashDelay])
       status.value = fetched
+      syncLanguageFromStatus(fetched)
       if (!fetched.password_required) {
         unlocked.value = true
       } else if (
@@ -53,6 +63,7 @@ export const useSetupStore = defineStore('setup', () => {
 
   function markCompleted(nextStatus: SetupStatus) {
     status.value = nextStatus
+    syncLanguageFromStatus(nextStatus)
     unlocked.value = true
     if (nextStatus.password_required && typeof sessionStorage !== 'undefined') {
       sessionStorage.setItem('kancil_unlocked', '1')
@@ -61,6 +72,7 @@ export const useSetupStore = defineStore('setup', () => {
 
   async function submitUnlock(password: string): Promise<boolean> {
     errorMessage.value = ''
+    const { language } = useLanguageStore()
     try {
       const ok = await setupService.unlock(password)
       if (ok) {
@@ -70,10 +82,10 @@ export const useSetupStore = defineStore('setup', () => {
         }
         return true
       }
-      errorMessage.value = 'Invalid password'
+      errorMessage.value = language('chat.unlock.invalid_password')
       return false
     } catch {
-      errorMessage.value = 'Invalid password'
+      errorMessage.value = language('chat.unlock.invalid_password')
       return false
     }
   }

@@ -10,13 +10,25 @@
       "edit": "تعديل",
       "save": "حفظ",
       "saving": "جاري الحفظ...",
-      "skip": "تخطي"
+      "skip": "تخطي",
+      "copy": "نسخ",
+      "search": "بحث...",
+      "show_password": "إظهار كلمة المرور",
+      "hide_password": "إخفاء كلمة المرور"
     },
     "status": {
       "loading": "جاري التحميل...",
       "ready": "جاهز",
       "error": "خطأ",
-      "success": "تم بنجاح"
+      "success": "تم بنجاح",
+      "copied": "تم النسخ"
+    },
+    "empty": {
+      "no_matches": "لم يتم العثور على نتائج مطابقة"
+    },
+    "theme": {
+      "to_light": "التبديل إلى الوضع الفاتح",
+      "to_dark": "التبديل إلى الوضع الداكن"
     }
   },
   "onboarding": {
@@ -254,6 +266,106 @@
       "intfloat_multilingual_e5_large": {
         "notes": "المزايا: دقة دلالية عالية جداً (1024 بُعداً) للمستندات المعقدة أو الرسمية. العيوب: استهلاك مرتفع للمعالج والذاكرة أثناء التضمين الدفعي؛ بحد أقصى 512 رمزاً. اللغة: متعدد اللغات بالكامل."
       }
+    }
+  },
+  "splash": {
+    "preparing": "جارٍ تجهيز مساحة العمل..."
+  },
+  "chat": {
+    "unlock": {
+      "title": "Kancil مقفل",
+      "subtitle": "أدخل كلمة مرور مساحة العمل للمتابعة.",
+      "password_label": "كلمة المرور",
+      "password_placeholder": "أدخل كلمة المرور...",
+      "submit": "فتح Kancil",
+      "unlocking": "جارٍ الفتح...",
+      "invalid_password": "كلمة المرور غير صحيحة"
+    },
+    "nav": {
+      "new_chat": "محادثة جديدة",
+      "agents": "الوكلاء",
+      "tools_skills": "الأدوات والمهارات",
+      "providers": "المزودون",
+      "settings": "الإعدادات",
+      "recent_chats": "المحادثات الأخيرة",
+      "no_conversations": "لا توجد محادثات بعد"
+    },
+    "welcome": {
+      "title": "بماذا تود أن نبدأ اليوم؟"
+    },
+    "composer": {
+      "placeholder": "اسأل Kancil...",
+      "followup_placeholder": "اطرح سؤالاً إضافياً...",
+      "deep_think": "تفكير عميق",
+      "disclaimer": "تحقق من مخرجات الأدوات المهمة قبل التنفيذ."
+    },
+    "status": {
+      "responding": "جارٍ إعداد الإجابة..."
+    },
+    "aria": {
+      "open_menu": "فتح القائمة",
+      "close_menu": "إغلاق القائمة",
+      "open_sidebar": "فتح الشريط الجانبي",
+      "close_sidebar": "إغلاق الشريط الجانبي",
+      "add_attachment": "إضافة مرفق",
+      "send": "إرسال الرسالة",
+      "remove_item": "حذف العنصر"
+    },
+    "trace": {
+      "thinking": "تفكير",
+      "plan": "الخطة:",
+      "reasoning": "الاستنتاج",
+      "input": "الإدخال:",
+      "output": "المخرج:",
+      "prefix": {
+        "web_search": "بحث الويب",
+        "read": "قراءة",
+        "write": "كتابة",
+        "run": "تشغيل",
+        "tool": "أداة"
+      }
+    },
+    "results": {
+      "loading": "جارٍ تحميل نتائج الوكيل"
+    }
+  },
+  "workspace": {
+    "agents": {
+      "title": "الوكلاء",
+      "subtitle": "هوية الوكيل النشط وتعليمات النظام.",
+      "name_label": "اسم الوكيل",
+      "prompt_label": "تعليمات النظام",
+      "model_label": "النموذج النشط",
+      "empty_prompt": "يتم استخدام تعليمات المساعد الافتراضية."
+    },
+    "tools": {
+      "title": "الأدوات والمهارات",
+      "subtitle": "المهارات وسير العمل والقواعد المحفوظة محلياً والمفهرسة في قاعدة المتجهات.",
+      "empty": "لم يتم استيراد أي مهارات أو قواعد بعد.",
+      "upload_hint": "ارفع حزم .zip أو .md"
+    },
+    "providers": {
+      "title": "المزودون",
+      "subtitle": "مزود LLM المُعد ونموذج التضمين المحلي ONNX.",
+      "llm_heading": "مزود LLM",
+      "provider_label": "المزود",
+      "model_label": "النموذج",
+      "endpoint_label": "نقطة النهاية",
+      "embedding_heading": "التضمين المحلي",
+      "vector_dim": "{dim} بُعداً",
+      "status_ready": "جاهز",
+      "status_not_ready": "غير جاهز"
+    },
+    "settings": {
+      "title": "الإعدادات",
+      "subtitle": "تفضيلات اللغة والمظهر وأمان الوصول.",
+      "language_label": "لغة الواجهة",
+      "language_hint": "اختر لغة العرض لـ Kancil.",
+      "theme_label": "المظهر",
+      "theme_hint": "التبديل بين الوضع الفاتح والداكن المريح للعين.",
+      "security_label": "حماية الوصول",
+      "security_protected": "محمي بكلمة مرور",
+      "security_open": "وصول مفتوح (بدون كلمة مرور)"
     }
   }
 }

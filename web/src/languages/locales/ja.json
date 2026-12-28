@@ -10,13 +10,25 @@
       "edit": "編集",
       "save": "保存",
       "saving": "保存中...",
-      "skip": "スキップ"
+      "skip": "スキップ",
+      "copy": "コピー",
+      "search": "検索...",
+      "show_password": "パスワードを表示",
+      "hide_password": "パスワードを隠す"
     },
     "status": {
       "loading": "読み込み中...",
       "ready": "準備完了",
       "error": "エラー",
-      "success": "成功"
+      "success": "成功",
+      "copied": "コピー済み"
+    },
+    "empty": {
+      "no_matches": "一致する項目がありません"
+    },
+    "theme": {
+      "to_light": "ライトモードに切り替え",
+      "to_dark": "ダークモードに切り替え"
     }
   },
   "onboarding": {
@@ -254,6 +266,106 @@
       "intfloat_multilingual_e5_large": {
         "notes": "長所：複雑・フォーマルな文書で非常に高い意味精度（1024 次元）。短所：バッチ埋め込み時の CPU・RAM 消費が大きい、最大 512 トークン。対応言語：完全多言語（100 言語以上）。"
       }
+    }
+  },
+  "splash": {
+    "preparing": "ワークスペースを準備中..."
+  },
+  "chat": {
+    "unlock": {
+      "title": "Kancil はロックされています",
+      "subtitle": "続行するにはワークスペースのパスワードを入力してください。",
+      "password_label": "パスワード",
+      "password_placeholder": "パスワードを入力...",
+      "submit": "ロック解除",
+      "unlocking": "解除中...",
+      "invalid_password": "パスワードが正しくありません"
+    },
+    "nav": {
+      "new_chat": "新しいチャット",
+      "agents": "エージェント",
+      "tools_skills": "ツール & スキル",
+      "providers": "プロバイダー",
+      "settings": "設定",
+      "recent_chats": "最近のチャット",
+      "no_conversations": "会話はまだありません"
+    },
+    "welcome": {
+      "title": "今日は何を進めますか？"
+    },
+    "composer": {
+      "placeholder": "Kancil に質問...",
+      "followup_placeholder": "続けて質問する...",
+      "deep_think": "ディープシンク",
+      "disclaimer": "重要なツール出力は実行前に確認してください。"
+    },
+    "status": {
+      "responding": "応答を作成中..."
+    },
+    "aria": {
+      "open_menu": "メニューを開く",
+      "close_menu": "メニューを閉じる",
+      "open_sidebar": "サイドバーを開く",
+      "close_sidebar": "サイドバーを閉じる",
+      "add_attachment": "添付を追加",
+      "send": "メッセージを送信",
+      "remove_item": "項目を削除"
+    },
+    "trace": {
+      "thinking": "思考中",
+      "plan": "計画:",
+      "reasoning": "推論",
+      "input": "入力:",
+      "output": "出力:",
+      "prefix": {
+        "web_search": "Web 検索",
+        "read": "読込",
+        "write": "書込",
+        "run": "実行",
+        "tool": "ツール"
+      }
+    },
+    "results": {
+      "loading": "エージェント結果を読み込み中"
+    }
+  },
+  "workspace": {
+    "agents": {
+      "title": "エージェント",
+      "subtitle": "有効なエージェント名とシステム指示。",
+      "name_label": "エージェント名",
+      "prompt_label": "システム指示",
+      "model_label": "使用中のモデル",
+      "empty_prompt": "デフォルトのアシスタント指示を使用中。"
+    },
+    "tools": {
+      "title": "ツール & スキル",
+      "subtitle": "ローカル保存およびベクトル DB 登録済みのスキル・ワークフロー・ルール。",
+      "empty": "スキルやルールはまだインポートされていません。",
+      "upload_hint": ".zip または .md パッケージをアップロード"
+    },
+    "providers": {
+      "title": "プロバイダー",
+      "subtitle": "設定済みの LLM プロバイダーとローカル ONNX 埋め込みモデル。",
+      "llm_heading": "LLM プロバイダー",
+      "provider_label": "プロバイダー",
+      "model_label": "モデル",
+      "endpoint_label": "エンドポイント",
+      "embedding_heading": "ローカル埋め込み",
+      "vector_dim": "{dim} 次元",
+      "status_ready": "準備完了",
+      "status_not_ready": "未準備"
+    },
+    "settings": {
+      "title": "設定",
+      "subtitle": "言語、外観、ワークスペースのアクセス設定。",
+      "language_label": "表示言語",
+      "language_hint": "Kancil のインターフェース言語を選択します。",
+      "theme_label": "外観",
+      "theme_hint": "目に優しいライトテーマとダークテーマを切り替えます。",
+      "security_label": "アクセス保護",
+      "security_protected": "パスワード保護あり",
+      "security_open": "オープンアクセス（パスワードなし）"
     }
   }
 }

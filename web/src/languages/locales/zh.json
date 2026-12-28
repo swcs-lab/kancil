@@ -10,13 +10,25 @@
       "edit": "编辑",
       "save": "保存",
       "saving": "保存中...",
-      "skip": "跳过"
+      "skip": "跳过",
+      "copy": "复制",
+      "search": "搜索...",
+      "show_password": "显示密码",
+      "hide_password": "隐藏密码"
     },
     "status": {
       "loading": "加载中...",
       "ready": "已就绪",
       "error": "错误",
-      "success": "成功"
+      "success": "成功",
+      "copied": "已复制"
+    },
+    "empty": {
+      "no_matches": "未找到匹配项"
+    },
+    "theme": {
+      "to_light": "切换到浅色模式",
+      "to_dark": "切换到深色模式"
     }
   },
   "onboarding": {
@@ -254,6 +266,106 @@
       "intfloat_multilingual_e5_large": {
         "notes": "优点：语义精度极高（1024 维），适合复杂或正式文档。缺点：批量嵌入时 CPU 和内存占用高；最多 512 token。语言：全多语言（100+ 种语言，含印尼语和英语）。"
       }
+    }
+  },
+  "splash": {
+    "preparing": "正在准备工作区..."
+  },
+  "chat": {
+    "unlock": {
+      "title": "Kancil 已锁定",
+      "subtitle": "请输入工作区密码以继续。",
+      "password_label": "密码",
+      "password_placeholder": "输入密码...",
+      "submit": "解锁 Kancil",
+      "unlocking": "正在解锁...",
+      "invalid_password": "密码错误"
+    },
+    "nav": {
+      "new_chat": "新对话",
+      "agents": "智能体",
+      "tools_skills": "工具与技能",
+      "providers": "模型提供商",
+      "settings": "设置",
+      "recent_chats": "最近对话",
+      "no_conversations": "暂无对话记录"
+    },
+    "welcome": {
+      "title": "今天想处理什么任务？"
+    },
+    "composer": {
+      "placeholder": "向 Kancil 提问...",
+      "followup_placeholder": "继续提问...",
+      "deep_think": "深度思考",
+      "disclaimer": "执行前请核对关键工具输出。"
+    },
+    "status": {
+      "responding": "正在生成回复..."
+    },
+    "aria": {
+      "open_menu": "打开菜单",
+      "close_menu": "关闭菜单",
+      "open_sidebar": "打开侧边栏",
+      "close_sidebar": "关闭侧边栏",
+      "add_attachment": "添加附件",
+      "send": "发送消息",
+      "remove_item": "删除项目"
+    },
+    "trace": {
+      "thinking": "思考中",
+      "plan": "计划：",
+      "reasoning": "推理",
+      "input": "输入：",
+      "output": "输出：",
+      "prefix": {
+        "web_search": "网页搜索",
+        "read": "读取",
+        "write": "写入",
+        "run": "运行",
+        "tool": "工具"
+      }
+    },
+    "results": {
+      "loading": "正在加载智能体结果"
+    }
+  },
+  "workspace": {
+    "agents": {
+      "title": "智能体",
+      "subtitle": "当前启用的智能体名称与系统指令。",
+      "name_label": "智能体名称",
+      "prompt_label": "系统指令",
+      "model_label": "当前模型",
+      "empty_prompt": "正在使用默认助手指令。"
+    },
+    "tools": {
+      "title": "工具与技能",
+      "subtitle": "已本地保存并写入向量数据库的技能、工作流与规则。",
+      "empty": "尚未导入任何技能或规则。",
+      "upload_hint": "上传 .zip 或 .md 包"
+    },
+    "providers": {
+      "title": "模型提供商",
+      "subtitle": "已配置的 LLM 提供商与本地 ONNX 嵌入模型。",
+      "llm_heading": "LLM 提供商",
+      "provider_label": "提供商",
+      "model_label": "模型",
+      "endpoint_label": "接口地址",
+      "embedding_heading": "本地嵌入模型",
+      "vector_dim": "{dim} 维",
+      "status_ready": "就绪",
+      "status_not_ready": "未就绪"
+    },
+    "settings": {
+      "title": "设置",
+      "subtitle": "界面语言、外观主题与访问安全设置。",
+      "language_label": "界面语言",
+      "language_hint": "选择 Kancil 的显示语言。",
+      "theme_label": "外观主题",
+      "theme_hint": "在舒适的浅色与深色模式之间切换。",
+      "security_label": "访问保护",
+      "security_protected": "已启用密码保护",
+      "security_open": "开放访问（无密码）"
     }
   }
 }

@@ -2,6 +2,9 @@
 import { computed, nextTick, ref, watch, type CSSProperties } from 'vue'
 import { HiOutlineCheck as Check, HiOutlineMagnifyingGlass as Search } from 'vue-icons-plus/hi2'
 import { cn } from '@/lib/utils'
+import { useLanguageStore } from '@/stores/languageStore'
+
+const { language } = useLanguageStore()
 
 export interface SearchableSelectOption {
   value: string
@@ -22,8 +25,8 @@ const props = withDefaults(
     fixedStyle?: CSSProperties
   }>(),
   {
-    searchPlaceholder: 'Search model...',
-    emptyText: 'No matching options found',
+    searchPlaceholder: undefined,
+    emptyText: undefined,
     hideSearch: false,
     fixedStyle: undefined,
   },
@@ -93,7 +96,7 @@ watch(
         ref="searchInputRef"
         v-model="searchQuery"
         type="text"
-        :placeholder="searchPlaceholder"
+        :placeholder="searchPlaceholder || language('common.action.search')"
         class="w-full bg-transparent text-xs text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100"
         @keydown.stop
       />
@@ -138,7 +141,7 @@ watch(
         v-if="filteredOptions.length === 0"
         class="px-3 py-4 text-center text-xs text-slate-400"
       >
-        {{ emptyText }}
+        {{ emptyText || language('common.empty.no_matches') }}
       </div>
     </div>
 

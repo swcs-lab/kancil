@@ -7,6 +7,9 @@ import {
 } from 'vue-icons-plus/hi2'
 import { RiRobot2Line as Bot } from 'vue-icons-plus/ri'
 import type { AgentTraceData } from '@/components/chat/AgentTraceBlock.vue'
+import { useLanguageStore } from '@/stores/languageStore'
+
+const { language } = useLanguageStore()
 
 export interface AgentResultItem {
   id: string
@@ -62,7 +65,7 @@ function getItemIcon(kind: AgentResultItem['kind']) {
     <!-- Skeleton State while loading tool/agent results -->
     <div
       v-if="props.loading"
-      aria-label="Loading agent results"
+      :aria-label="language('chat.results.loading')"
       class="grid grid-cols-1 gap-3 sm:grid-cols-2"
     >
       <div

@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { HiOutlineEye as Eye, HiOutlineEyeSlash as EyeOff } from 'vue-icons-plus/hi2'
+import { useLanguageStore } from '@/stores/languageStore'
+
+const { language } = useLanguageStore()
 
 const props = withDefaults(
   defineProps<{
@@ -51,7 +54,7 @@ function unlockInput() {
     <button
       type="button"
       tabindex="-1"
-      :aria-label="visible ? 'Hide password' : 'Show password'"
+      :aria-label="visible ? language('common.action.hide_password') : language('common.action.show_password')"
       class="absolute inset-y-0 right-0 flex items-center pr-2.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
       @click="visible = !visible"
     >

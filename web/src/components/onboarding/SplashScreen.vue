@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
 import gsap from 'gsap'
+import { useLanguageStore } from '@/stores/languageStore'
 import { useThemeStore } from '@/stores/themeStore'
 import kancilLogoUrl from '@/assets/kancil-logo.svg'
 
 useThemeStore()
+const { language } = useLanguageStore()
 
 const props = withDefaults(
   defineProps<{
@@ -86,7 +88,7 @@ watch(
       </div>
 
       <p class="mt-3 text-xs font-medium text-slate-500 dark:text-slate-400">
-        Preparing your intelligent workspace...
+        {{ language('splash.preparing') }}
       </p>
     </div>
   </div>

@@ -73,7 +73,8 @@ Project guidelines and architecture rules for AI agents and contributors working
 - **Import Alias `@/`**: Always use `@/` for cross-directory imports inside `web/src/` (never `../`).
 - **No Native Browser Dialogs**: Never use `window.alert()`, `window.confirm()`, or `window.prompt()`. Use custom modal/toast components.
 - **English Identifiers**: All code symbols, DB tables/columns, and API fields must use English.
-- **Pure Frontend i18n & Chain Keys**: All user-facing UI text MUST be localized on the frontend via `useLanguageStore().language(key, params)` using `web/src/languages/locales/*.json`. The Go backend and `web/public/*.json` catalogs MUST NEVER embed `*_i18n` translation maps or return hardcoded localized UI sentences — return only structured booleans/metrics (`connected`, `latency_ms`, `reply`) or i18n chain keys (`notes_key`, `error_key`) that the frontend resolves via `language(...)`.
+- **Pinia Store Destructuring**: Never chain store calls directly (`useLanguageStore().setLanguage(...)`). Always destructure actions/helpers (`const { setLanguage, language } = useLanguageStore()`) and use `storeToRefs(...)` when destructuring reactive state.
+- **Pure Frontend i18n & Chain Keys**: All user-facing UI text MUST be localized on the frontend by destructuring `const { language } = useLanguageStore()` and calling `language(key, params)` using `web/src/languages/locales/*.json`. The Go backend and `web/public/*.json` catalogs MUST NEVER embed `*_i18n` translation maps or return hardcoded localized UI sentences — return only structured booleans/metrics (`connected`, `latency_ms`, `reply`) or i18n chain keys (`notes_key`, `error_key`) that the frontend resolves via `language(...)`.
 
 ---
 

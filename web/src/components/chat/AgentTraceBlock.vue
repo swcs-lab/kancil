@@ -11,6 +11,9 @@ import {
   HiOutlineSparkles as Sparkles,
 } from 'vue-icons-plus/hi2'
 import { RiBrainLine as Brain } from 'vue-icons-plus/ri'
+import { useLanguageStore } from '@/stores/languageStore'
+
+const { language } = useLanguageStore()
 
 export type AgentToolKind = 'web_search' | 'read' | 'write' | 'tool' | 'command'
 
@@ -137,16 +140,16 @@ const dynamicStatusLabel = computed(() => {
       }
     }
     if (item.type === 'reasoning' && isReasoningActive(item, i)) {
-      return 'Reasoning...'
+      return `${language('chat.trace.reasoning')}...`
     }
     if (item.type === 'thinking' && item.active) {
-      return 'Thinking...'
+      return `${language('chat.trace.thinking')}...`
     }
   }
   if (timelineItems.value.length === 0) {
-    return props.trace.activeStatusLabel || 'Connecting to Kancil Agent...'
+    return props.trace.activeStatusLabel || language('chat.status.responding')
   }
-  return 'Processing...'
+  return language('common.status.loading')
 })
 
 function getToolIcon(kind?: AgentToolKind) {
@@ -165,15 +168,15 @@ function getToolIcon(kind?: AgentToolKind) {
 function getToolPrefix(kind?: AgentToolKind) {
   switch (kind) {
     case 'web_search':
-      return 'Web Search'
+      return language('chat.trace.prefix.web_search')
     case 'read':
-      return 'Read'
+      return language('chat.trace.prefix.read')
     case 'write':
-      return 'Write'
+      return language('chat.trace.prefix.write')
     case 'command':
-      return 'Run'
+      return language('chat.trace.prefix.run')
     default:
-      return 'Tool Call'
+      return language('chat.trace.prefix.tool')
   }
 }
 </script>
@@ -217,7 +220,7 @@ function getToolPrefix(kind?: AgentToolKind) {
                 class="size-3.5 shrink-0"
                 :class="item.active ? 'text-[#1d63dc]' : 'text-slate-400'"
               />
-              <span :class="item.active ? 'ai-text-shimmer' : ''">Thinking</span>
+              <span :class="item.active ? 'ai-text-shimmer' : ''">{{ language('chat.trace.thinking') }}</span>
             </span>
             <ChevronDown
               v-if="openItemIds[item.id]"
@@ -249,7 +252,7 @@ function getToolPrefix(kind?: AgentToolKind) {
                   isReasoningActive(item, idx) ? 'animate-pulse text-[#1d63dc]' : 'text-slate-400'
                 "
               />
-              <span :class="isReasoningActive(item, idx) ? 'ai-text-shimmer' : ''">Reasoning</span>
+              <span :class="isReasoningActive(item, idx) ? 'ai-text-shimmer' : ''">{{ language('chat.trace.reasoning') }}</span>
             </span>
             <ChevronDown
               v-if="openItemIds[item.id]"
@@ -328,10 +331,10 @@ function getToolPrefix(kind?: AgentToolKind) {
             class="mt-1 ml-5 rounded-lg border border-slate-200 bg-[#f8fafc] p-2 font-mono text-[11px] text-slate-600 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-300"
           >
             <p class="break-all">
-              <span class="font-bold text-slate-500 dark:text-slate-400">Input:</span> {{ item.tool.input }}
+              <span class="font-bold text-slate-500 dark:text-slate-400">{{ language('chat.trace.input') }}</span> {{ item.tool.input }}
             </p>
             <p v-if="item.tool.output" class="mt-1 break-all text-emerald-700 dark:text-emerald-400">
-              <span class="font-bold text-slate-500 dark:text-slate-400">Output:</span> {{ item.tool.output }}
+              <span class="font-bold text-slate-500 dark:text-slate-400">{{ language('chat.trace.output') }}</span> {{ item.tool.output }}
             </p>
           </div>
         </div>

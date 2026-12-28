@@ -10,13 +10,25 @@
       "edit": "Edit",
       "save": "Save",
       "saving": "Saving...",
-      "skip": "Skip"
+      "skip": "Skip",
+      "copy": "Copy",
+      "search": "Search...",
+      "show_password": "Show password",
+      "hide_password": "Hide password"
     },
     "status": {
       "loading": "Loading...",
       "ready": "Ready",
       "error": "Error",
-      "success": "Success"
+      "success": "Success",
+      "copied": "Copied"
+    },
+    "empty": {
+      "no_matches": "No matching options found"
+    },
+    "theme": {
+      "to_light": "Switch to light mode",
+      "to_dark": "Switch to dark mode"
     }
   },
   "onboarding": {
@@ -254,6 +266,106 @@
       "intfloat_multilingual_e5_large": {
         "notes": "Pros: Very high semantic accuracy (1024 dim) for complex or formal documents. Cons: High CPU and RAM usage during batch embedding; max 512 tokens. Lang: Full Multilingual (100+ languages, including Indonesian & English)."
       }
+    }
+  },
+  "splash": {
+    "preparing": "Preparing your workspace..."
+  },
+  "chat": {
+    "unlock": {
+      "title": "Kancil is Locked",
+      "subtitle": "Enter your workspace password to continue.",
+      "password_label": "Password",
+      "password_placeholder": "Enter workspace password...",
+      "submit": "Unlock Kancil",
+      "unlocking": "Unlocking...",
+      "invalid_password": "Invalid password"
+    },
+    "nav": {
+      "new_chat": "New Chat",
+      "agents": "Agents",
+      "tools_skills": "Tools & Skills",
+      "providers": "Providers",
+      "settings": "Settings",
+      "recent_chats": "Recent Chats",
+      "no_conversations": "No conversations yet"
+    },
+    "welcome": {
+      "title": "What would you like to work on?"
+    },
+    "composer": {
+      "placeholder": "Ask Kancil...",
+      "followup_placeholder": "Ask a follow-up...",
+      "deep_think": "Deep Think",
+      "disclaimer": "Verify critical tool outputs before execution."
+    },
+    "status": {
+      "responding": "Thinking and orchestrating..."
+    },
+    "aria": {
+      "open_menu": "Open menu",
+      "close_menu": "Close menu",
+      "open_sidebar": "Open sidebar",
+      "close_sidebar": "Close sidebar",
+      "add_attachment": "Add attachment",
+      "send": "Send message",
+      "remove_item": "Remove item"
+    },
+    "trace": {
+      "thinking": "Thinking",
+      "plan": "Plan:",
+      "reasoning": "Reasoning",
+      "input": "Input:",
+      "output": "Output:",
+      "prefix": {
+        "web_search": "Web Search",
+        "read": "Read",
+        "write": "Write",
+        "run": "Run",
+        "tool": "Tool"
+      }
+    },
+    "results": {
+      "loading": "Loading agent results"
+    }
+  },
+  "workspace": {
+    "agents": {
+      "title": "Agents",
+      "subtitle": "Active agent identity and system instructions.",
+      "name_label": "Agent Name",
+      "prompt_label": "System Instructions",
+      "model_label": "Active Model",
+      "empty_prompt": "Using default assistant instructions."
+    },
+    "tools": {
+      "title": "Tools & Skills",
+      "subtitle": "Installed skills, workflows, and rules stored locally and indexed in vector DB.",
+      "empty": "No skills or rules imported yet.",
+      "upload_hint": "Upload .zip or .md packages"
+    },
+    "providers": {
+      "title": "Providers",
+      "subtitle": "Configured LLM provider and offline ONNX embedding model.",
+      "llm_heading": "LLM Provider",
+      "provider_label": "Provider",
+      "model_label": "Model",
+      "endpoint_label": "Endpoint",
+      "embedding_heading": "Offline Embedding",
+      "vector_dim": "{dim}-dim",
+      "status_ready": "Ready",
+      "status_not_ready": "Not ready"
+    },
+    "settings": {
+      "title": "Settings",
+      "subtitle": "Language, appearance, and workspace access preferences.",
+      "language_label": "Interface Language",
+      "language_hint": "Select the display language for Kancil.",
+      "theme_label": "Appearance",
+      "theme_hint": "Toggle between comfortable light and dark themes.",
+      "security_label": "Access Protection",
+      "security_protected": "Password protected",
+      "security_open": "Open access (no password)"
     }
   }
 }

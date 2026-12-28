@@ -10,13 +10,25 @@
       "edit": "Ubah",
       "save": "Simpan",
       "saving": "Menyimpan...",
-      "skip": "Lewati"
+      "skip": "Lewati",
+      "copy": "Salin",
+      "search": "Cari...",
+      "show_password": "Tampilkan kata sandi",
+      "hide_password": "Sembunyikan kata sandi"
     },
     "status": {
       "loading": "Memuat...",
       "ready": "Siap",
       "error": "Galat",
-      "success": "Berhasil"
+      "success": "Berhasil",
+      "copied": "Tersalin"
+    },
+    "empty": {
+      "no_matches": "Tidak ada pilihan yang cocok"
+    },
+    "theme": {
+      "to_light": "Ubah ke mode terang",
+      "to_dark": "Ubah ke mode gelap"
     }
   },
   "onboarding": {
@@ -254,6 +266,106 @@
       "intfloat_multilingual_e5_large": {
         "notes": "Kelebihan: Akurasi semantik sangat tinggi (1024 dimensi) untuk dokumen kompleks atau formal. Kekurangan: Penggunaan CPU dan RAM tinggi saat embedding batch; maks 512 token. Bahasa: Multibahasa Penuh (100+ bahasa, termasuk Indonesia & Inggris)."
       }
+    }
+  },
+  "splash": {
+    "preparing": "Menyiapkan ruang kerja Anda..."
+  },
+  "chat": {
+    "unlock": {
+      "title": "Kancil Terkunci",
+      "subtitle": "Masukkan kata sandi ruang kerja untuk melanjutkan.",
+      "password_label": "Kata Sandi",
+      "password_placeholder": "Masukkan kata sandi...",
+      "submit": "Buka Kancil",
+      "unlocking": "Membuka...",
+      "invalid_password": "Kata sandi salah"
+    },
+    "nav": {
+      "new_chat": "Obrolan Baru",
+      "agents": "Agen",
+      "tools_skills": "Alat & Keterampilan",
+      "providers": "Penyedia",
+      "settings": "Pengaturan",
+      "recent_chats": "Obrolan Terakhir",
+      "no_conversations": "Belum ada percakapan"
+    },
+    "welcome": {
+      "title": "Apa yang ingin dikerjakan hari ini?"
+    },
+    "composer": {
+      "placeholder": "Tanya Kancil...",
+      "followup_placeholder": "Ajukan pertanyaan lanjutan...",
+      "deep_think": "Berpikir Mendalam",
+      "disclaimer": "Periksa hasil alat penting sebelum dijalankan."
+    },
+    "status": {
+      "responding": "Sedang menyusun jawaban..."
+    },
+    "aria": {
+      "open_menu": "Buka menu",
+      "close_menu": "Tutup menu",
+      "open_sidebar": "Buka bilah sisi",
+      "close_sidebar": "Tutup bilah sisi",
+      "add_attachment": "Tambah lampiran",
+      "send": "Kirim pesan",
+      "remove_item": "Hapus item"
+    },
+    "trace": {
+      "thinking": "Berpikir",
+      "plan": "Rencana:",
+      "reasoning": "Penalaran",
+      "input": "Masukan:",
+      "output": "Keluaran:",
+      "prefix": {
+        "web_search": "Cari Web",
+        "read": "Baca",
+        "write": "Tulis",
+        "run": "Jalankan",
+        "tool": "Alat"
+      }
+    },
+    "results": {
+      "loading": "Memuat hasil agen"
+    }
+  },
+  "workspace": {
+    "agents": {
+      "title": "Agen",
+      "subtitle": "Identitas agen aktif dan instruksi sistem.",
+      "name_label": "Nama Agen",
+      "prompt_label": "Instruksi Sistem",
+      "model_label": "Model Aktif",
+      "empty_prompt": "Menggunakan instruksi asisten bawaan."
+    },
+    "tools": {
+      "title": "Alat & Keterampilan",
+      "subtitle": "Keterampilan, alur kerja, dan aturan yang tersimpan lokal serta terindeks di basis data vektor.",
+      "empty": "Belum ada keterampilan atau aturan yang diimpor.",
+      "upload_hint": "Unggah paket .zip atau .md"
+    },
+    "providers": {
+      "title": "Penyedia",
+      "subtitle": "Penyedia LLM aktif dan model embedding luring ONNX.",
+      "llm_heading": "Penyedia LLM",
+      "provider_label": "Penyedia",
+      "model_label": "Model",
+      "endpoint_label": "Endpoint",
+      "embedding_heading": "Embedding Luring",
+      "vector_dim": "{dim} dimensi",
+      "status_ready": "Siap",
+      "status_not_ready": "Belum siap"
+    },
+    "settings": {
+      "title": "Pengaturan",
+      "subtitle": "Bahasa, tampilan, dan keamanan akses ruang kerja.",
+      "language_label": "Bahasa Antarmuka",
+      "language_hint": "Pilih bahasa tampilan untuk Kancil.",
+      "theme_label": "Tampilan",
+      "theme_hint": "Beralih antara tema terang dan gelap yang nyaman di mata.",
+      "security_label": "Keamanan Akses",
+      "security_protected": "Dilindungi kata sandi",
+      "security_open": "Akses terbuka (tanpa kata sandi)"
     }
   }
 }
