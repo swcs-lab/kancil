@@ -144,12 +144,12 @@ const languageStore = useLanguageStore()
 const { language } = languageStore
 
 const WELCOME_GREETINGS = [
-  { code: 'EN', text: 'Welcome to Kancil' },
-  { code: 'ID', text: 'Selamat Datang di Kancil' },
-  { code: 'JP', text: 'Kancilへようこそ' },
-  { code: 'ZH', text: '欢迎使用 Kancil' },
-  { code: 'AR', text: 'مرحباً بك في Kancil' },
-  { code: 'RU', text: 'Добро пожаловать в Kancil' },
+  'Welcome to Kancil',
+  'Selamat Datang di Kancil',
+  'Kancilへようこそ',
+  '欢迎使用 Kancil',
+  'مرحباً بك في Kancil',
+  'Добро пожаловать в Kancil',
 ]
 
 const welcomeIndex = ref(0)
@@ -844,27 +844,17 @@ async function finishSetup() {
             v-if="currentStep === 1"
             class="flex min-h-[340px] flex-col items-center justify-center px-2 py-6 text-center"
           >
-            <div class="mb-6 flex items-center justify-center">
-              <div
-                class="flex size-24 items-center justify-center rounded-3xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950"
-              >
-                <img :src="kancilLogoUrl" alt="Kancil Agent AI" class="size-full object-contain" />
-              </div>
-            </div>
+            <img
+              :src="kancilLogoUrl"
+              alt="Kancil Agent AI"
+              class="mb-5 size-20 object-contain"
+            />
 
-            <div
-              ref="welcomeHeadingRef"
-              class="flex flex-col items-center gap-2"
-            >
-              <span
-                class="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-[#1d63dc] uppercase dark:border-sky-900/70 dark:bg-sky-950/60 dark:text-sky-400"
-              >
-                {{ currentGreeting.code }}
-              </span>
+            <div ref="welcomeHeadingRef">
               <h1
                 class="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl dark:text-white"
               >
-                {{ currentGreeting.text }}
+                {{ currentGreeting }}
               </h1>
             </div>
 

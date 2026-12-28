@@ -58,6 +58,12 @@ Direction is not optional for shippable UI. Check for `DESIGN.md` or `design.md`
 - **Why:** glow is an attention amplifier. Applied everywhere it amplifies nothing, and it is one of the fastest ways to look "made by AI".
 - **Fix:** reserve glow for a maximum of 1-2 important elements as a focus accent (R-13). Everything else stays matte.
 
+### Decorative Eyebrow Pills Above Headings
+
+- **Tell:** a tiny `rounded-full` uppercase pill (`EN`, `RU`, `AI POWERED`, `NEW`, `BETA`) sitting centered right above a hero heading or section title.
+- **Why:** it restates the heading or adds micro-tag clutter where the heading already speaks for itself — one of the most recognizable AI-generated hero clichés.
+- **Fix:** remove the decorative pill completely so the hero icon, heading, and description breathe cleanly without micro-badge noise.
+
 ### Background Grid
 
 - **Tell:** grid squares, blueprint lines, graph paper, dot grids, or thin repeating lines behind content.

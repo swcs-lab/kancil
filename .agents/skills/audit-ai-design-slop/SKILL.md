@@ -58,6 +58,7 @@ Flag:
 Flag:
 
 - duplicate text or unnecessary labels
+- decorative eyebrow pills above hero headings (`EN`, `RU`, `AI POWERED`, `NEW`, `BETA`) that restate or clutter the title
 - empty superlatives, vague category claims, and generated filler
 - decorative type treatments that obscure hierarchy or readability
 - long centered paragraphs, awkward forced line breaks, or hard-to-scan text

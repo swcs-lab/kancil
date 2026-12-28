@@ -26,6 +26,11 @@ RULES = [
         re.compile(r"\bbackdrop-blur-(?:xs|sm|md|lg|xl)\b"),
         "Excessive glassmorphism/backdrop-blur detected (antislop-ui: R-10).",
     ),
+    (
+        "decorative_eyebrow_pill",
+        re.compile(r"rounded-full[^\n]*(?:tracking-wider[^\n]*uppercase|uppercase[^\n]*tracking-wider)"),
+        "Decorative uppercase eyebrow pill detected above heading (antislop-ui: Decorative Eyebrow Pills).",
+    ),
 ]
 
 errors: list[str] = []
