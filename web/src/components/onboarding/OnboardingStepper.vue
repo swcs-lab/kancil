@@ -918,12 +918,20 @@ async function finishSetup() {
               <span
                 class="rounded-full px-2.5 py-1 text-[11px] font-bold"
                 :class="
-                  embeddingStatus.ready
-                    ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400'
-                    : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+                  downloadingEmbedding
+                    ? 'bg-sky-50 text-[#1d63dc] dark:bg-sky-950/60 dark:text-sky-400'
+                    : isSelectedEmbeddingReady
+                      ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400'
+                      : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
                 "
               >
-                {{ embeddingStatus.ready ? 'Ready' : 'Not Downloaded' }}
+                {{
+                  downloadingEmbedding
+                    ? 'Downloading...'
+                    : isSelectedEmbeddingReady
+                      ? 'Ready'
+                      : 'Not Downloaded'
+                }}
               </span>
             </div>
 
@@ -1023,7 +1031,7 @@ async function finishSetup() {
                 </button>
 
                 <button
-                  v-if="embeddingStatus.ready"
+                  v-if="isSelectedEmbeddingReady && !downloadingEmbedding"
                   type="button"
                   :disabled="testingEmbedding"
                   class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 transition hover:border-[#1d63dc]/40 hover:bg-sky-50 hover:text-[#1d63dc] disabled:opacity-55 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
