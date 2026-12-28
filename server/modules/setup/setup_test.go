@@ -276,6 +276,77 @@ func TestImportSkillZipSavesStorageDBAndVector(t *testing.T) {
 	}
 }
 
+func TestImportOverwriteRemovesStaleSkillFiles(t *testing.T) {
+	ctx := context.Background()
+	db, err := config.NewDatabase(":memory:")
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	vs, err := vector.NewSQLiteVectorStore(filepath.Join(t.TempDir(), "vector.db"), 384, "mock-minilm")
+	if err != nil {
+		t.Fatalf("open vector store: %v", err)
+	}
+	defer func() { _ = vs.Close() }()
+
+	tmpStorage := t.TempDir()
+	svc := service.New(db, &mockSetupEmbedder{dim: 384}, vs)
+	svc.SetStorageDir(tmpStorage)
+
+	makeZipReq := func(files map[string]string) *http.Request {
+		var zipBuf bytes.Buffer
+		zw := zip.NewWriter(&zipBuf)
+		for name, content := range files {
+			fw, cErr := zw.Create(name)
+			if cErr != nil {
+				t.Fatal(cErr)
+			}
+			_, _ = fw.Write([]byte(content))
+		}
+		_ = zw.Close()
+
+		var body bytes.Buffer
+		mw := multipart.NewWriter(&body)
+		part, pErr := mw.CreateFormFile("files", "skills.zip")
+		if pErr != nil {
+			t.Fatal(pErr)
+		}
+		_, _ = part.Write(zipBuf.Bytes())
+		_ = mw.Close()
+
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/setup/import", &body)
+		req.Header.Set("Content-Type", mw.FormDataContentType())
+		if parseErr := req.ParseMultipartForm(4 << 20); parseErr != nil {
+			t.Fatal(parseErr)
+		}
+		return req
+	}
+
+	// First upload with nested wrapper path and an extra stale.md file
+	req1 := makeZipReq(map[string]string{
+		"bundle/nested/my-skill/SKILL.md":  "---\nname: My Skill\ndescription: v1 description\n---\n# v1",
+		"bundle/nested/my-skill/stale.md":  "# old file",
+	})
+	items1, err := svc.ImportFiles(ctx, req1.MultipartForm.File["files"])
+	if err != nil || len(items1) != 1 || items1[0].Slug != "my-skill" {
+		t.Fatalf("first import failed: items=%+v err=%v", items1, err)
+	}
+
+	// Second upload with same slug, updated description, and stale.md removed
+	req2 := makeZipReq(map[string]string{
+		"my-skill/SKILL.md": "---\nname: My Skill\ndescription: v2 updated description\n---\n# v2",
+	})
+	items2, err := svc.ImportFiles(ctx, req2.MultipartForm.File["files"])
+	if err != nil || len(items2) != 1 {
+		t.Fatalf("second import failed: items=%+v err=%v", items2, err)
+	}
+	if items2[0].Description != "v2 updated description" || items2[0].FileCount != 1 {
+		t.Fatalf("expected updated metadata on overwrite, got %+v", items2[0])
+	}
+	if _, statErr := os.Stat(filepath.Join(tmpStorage, "skills", "my-skill", "stale.md")); !os.IsNotExist(statErr) {
+		t.Fatalf("expected stale.md to be removed when skill is overwritten")
+	}
+}
+
 func TestProviderConnectionValidation(t *testing.T) {
 	ctx := context.Background()
 	svc := newTestService(t)

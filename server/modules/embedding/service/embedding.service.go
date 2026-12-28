@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io/fs"
+	"os"
 	"strconv"
 	"strings"
 
@@ -15,6 +16,7 @@ import (
 	"kancil/server/core/vector"
 	settingsModel "kancil/server/modules/settings/model"
 	setupmodel "kancil/server/modules/setup/model"
+	setupservice "kancil/server/modules/setup/service"
 )
 
 // RecommendRequest carries optional unsaved Step 2 provider credentials and user preferences.
@@ -149,7 +151,67 @@ func (s *Service) DownloadModel(ctx context.Context, modelID string) (int, error
 		}
 	}
 
+	s.reindexStoredSkills(ctx, vectorDim, modelID)
+
 	return vectorDim, nil
+}
+
+func (s *Service) reindexStoredSkills(ctx context.Context, vectorDim int, modelID string) {
+	if s.db == nil || s.embedder == nil || !s.embedder.IsReady() || s.vectorStore == nil {
+		return
+	}
+
+	var skills []setupmodel.Skill
+	if err := s.db.WithContext(ctx).Find(&skills).Error; err != nil || len(skills) == 0 {
+		return
+	}
+
+	for _, sk := range skills {
+		if sk.VectorSynced && sk.VectorDim == vectorDim && sk.VectorModelID == modelID {
+			continue
+		}
+		var entryContent string
+		if sk.EntryFile != "" {
+			if raw, err := os.ReadFile(sk.EntryFile); err == nil {
+				entryContent = string(raw)
+			}
+		}
+		var tags []string
+		for _, t := range strings.Split(sk.Tags, ",") {
+			if trimmed := strings.TrimSpace(t); trimmed != "" {
+				tags = append(tags, trimmed)
+			}
+		}
+		docText, metaJSON := setupservice.BuildSkillVectorDoc(
+			sk.Name,
+			sk.Slug,
+			sk.Category,
+			tags,
+			sk.Description,
+			entryContent,
+			sk.StoragePath,
+			sk.EntryFile,
+			sk.FileCount,
+		)
+		vec, err := s.embedder.EmbedSingle(ctx, docText)
+		if err != nil || len(vec) == 0 {
+			continue
+		}
+		if _, upErr := s.vectorStore.Upsert(ctx, vector.UpsertInput{
+			Namespace:    "skills",
+			SourceID:     "skill:" + sk.Slug,
+			Content:      docText,
+			MetadataJSON: metaJSON,
+			Vector:       vec,
+		}); upErr != nil {
+			continue
+		}
+		_ = s.db.WithContext(ctx).Model(&setupmodel.Skill{}).Where("id = ?", sk.ID).Updates(map[string]any{
+			"vector_dim":      len(vec),
+			"vector_model_id": modelID,
+			"vector_synced":   true,
+		}).Error
+	}
 }
 
 func (s *Service) resolveProviderConfig(req RecommendRequest) agent.ProviderConfig {

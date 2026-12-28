@@ -14,13 +14,10 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-	"time"
 	"unicode"
 
-	"github.com/tmc/langchaingo/llms"
 	"gorm.io/gorm/clause"
 
-	"kancil/server/core/agent"
 	"kancil/server/core/vector"
 	"kancil/server/modules/setup/model"
 )
@@ -41,15 +38,16 @@ type skillPackage struct {
 }
 
 type organizedSkillMeta struct {
-	Slug        string   `json:"slug"`
-	Name        string   `json:"name"`
-	Description string   `json:"description"`
-	Category    string   `json:"category"`
-	Tags        []string `json:"tags"`
+	Slug        string
+	Name        string
+	Description string
+	Category    string
+	Tags        []string
 }
 
-// ImportFiles parses uploaded .zip/.md files, organizes skills with AI, saves them under
-// ./storage/skills/<slug>/, records them in the skills table, and upserts them into vector.db.
+// ImportFiles parses uploaded .zip/.md files purely in Go, saves them cleanly under
+// ./storage/skills/<slug>/ (overwriting any existing skill with the same slug), records
+// them in the skills table, and upserts their embeddings into vector.db.
 func (s *Service) ImportFiles(ctx context.Context, files []*multipart.FileHeader) ([]model.ImportedItemDTO, error) {
 	if len(files) == 0 {
 		return nil, errors.New("no files uploaded")
@@ -64,15 +62,9 @@ func (s *Service) ImportFiles(ctx context.Context, files []*multipart.FileHeader
 		return nil, errors.New("no valid skill, workflow, or rule markdown files found")
 	}
 
-	settingsMap, _ := s.settings.GetAll(ctx)
-	langCode := strings.TrimSpace(settingsMap[settingDefaultLanguage])
-	if langCode == "" {
-		langCode = "en"
-	}
-
 	results := make([]model.ImportedItemDTO, 0, len(packages))
 	for _, pkg := range packages {
-		meta := s.organizePackageWithAI(ctx, pkg, langCode)
+		meta := extractPackageMetadata(pkg)
 		storagePath, entryFile, saveErr := s.savePackageToStorage(pkg, meta)
 		if saveErr != nil {
 			return nil, fmt.Errorf("save %s to storage: %w", meta.Slug, saveErr)
@@ -92,8 +84,7 @@ func (s *Service) ImportFiles(ctx context.Context, files []*multipart.FileHeader
 		}
 
 		if pkg.kind == "skill" {
-			vectorSynced := s.upsertSkillRecordAndVector(ctx, pkg, meta, storagePath, entryFile)
-			dto.VectorSynced = vectorSynced
+			dto.VectorSynced = s.upsertSkillRecordAndVector(ctx, pkg, meta, storagePath, entryFile)
 		}
 
 		if custErr := s.upsertCustomizationRecord(ctx, dto); custErr != nil {
@@ -132,6 +123,40 @@ func (s *Service) DeleteImportedItem(ctx context.Context, rawSlug string) error 
 		_ = s.vectorStore.Delete(ctx, skillsVectorNamespace, "skill:"+slug)
 	}
 	return nil
+}
+
+// BuildSkillVectorDoc formats the semantic embedding document and JSON metadata for a skill.
+func BuildSkillVectorDoc(
+	name string,
+	slug string,
+	category string,
+	tags []string,
+	description string,
+	entryContent string,
+	storagePath string,
+	entryFile string,
+	fileCount int,
+) (string, string) {
+	excerpt := entryContent
+	if len(excerpt) > 2500 {
+		excerpt = excerpt[:2500]
+	}
+	tagsStr := strings.Join(tags, ", ")
+	docText := fmt.Sprintf(
+		"Skill: %s\nSlug: %s\nCategory: %s\nTags: %s\nDescription: %s\n\n%s",
+		name, slug, category, tagsStr, description, excerpt,
+	)
+	metaBytes, _ := json.Marshal(map[string]any{
+		"slug":         slug,
+		"name":         name,
+		"description":  description,
+		"category":     category,
+		"tags":         tags,
+		"storage_path": storagePath,
+		"entry_file":   entryFile,
+		"file_count":   fileCount,
+	})
+	return docText, string(metaBytes)
 }
 
 func (s *Service) loadImportedItems(ctx context.Context) ([]model.ImportedItemDTO, error) {
@@ -271,7 +296,7 @@ func extractZipEntries(raw []byte) ([]rawUploadedFile, error) {
 }
 
 func groupUploadedPackages(rawFiles []rawUploadedFile) []skillPackage {
-	// Identify all skill root directories that contain SKILL.md (case-insensitive).
+	// Locate SKILL.md at any nesting depth; each parent directory is treated as a skill folder.
 	skillRoots := make(map[string]rawUploadedFile)
 	for _, rf := range rawFiles {
 		if strings.EqualFold(path.Base(rf.relPath), "SKILL.md") {
@@ -283,7 +308,6 @@ func groupUploadedPackages(rawFiles []rawUploadedFile) []skillPackage {
 	assigned := make([]bool, len(rawFiles))
 	var packages []skillPackage
 
-	// Sort skill root directories deterministically (deepest or alphabetical).
 	rootKeys := make([]string, 0, len(skillRoots))
 	for k := range skillRoots {
 		rootKeys = append(rootKeys, k)
@@ -384,93 +408,7 @@ func detectKindFromPath(pathStr string) string {
 	}
 }
 
-func (s *Service) organizePackageWithAI(ctx context.Context, pkg skillPackage, langCode string) organizedSkillMeta {
-	fallback := extractFrontmatterAndSummary(pkg)
-
-	var provider model.AIProvider
-	if err := s.db.WithContext(ctx).Where("is_active = ?", true).Order("id desc").First(&provider).Error; err != nil {
-		return fallback
-	}
-	if strings.TrimSpace(provider.ModelName) == "" {
-		return fallback
-	}
-	if strings.TrimSpace(provider.APIKey) == "" && strings.ToLower(strings.TrimSpace(provider.ProviderType)) != "openai_compatible" {
-		return fallback
-	}
-
-	llmCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
-	defer cancel()
-
-	llm, err := agent.NewLLM(llmCtx, agent.ProviderConfig{
-		ProviderType: provider.ProviderType,
-		APIKey:       provider.APIKey,
-		BaseURL:      provider.BaseURL,
-		ModelName:    provider.ModelName,
-	})
-	if err != nil {
-		return fallback
-	}
-
-	fileList := make([]string, 0, len(pkg.files))
-	for i, f := range pkg.files {
-		if i >= 15 {
-			fileList = append(fileList, fmt.Sprintf("... (+%d more files)", len(pkg.files)-15))
-			break
-		}
-		fileList = append(fileList, f.relPath)
-	}
-
-	excerpt := pkg.entryContent
-	if len(excerpt) > 2200 {
-		excerpt = excerpt[:2200]
-	}
-
-	langName := resolveSummaryLanguageName(langCode)
-	prompt := fmt.Sprintf(
-		"Analyze this uploaded agent %s package and return ONLY valid JSON with no markdown fences:\n"+
-			`{"slug":"kebab-case-id","name":"Human Readable Title","description":"Concise 1-2 sentence description in %s of what it does and when an agent should use it","category":"planning|agents|security|research|coding|general","tags":["tag1","tag2","tag3"]}`+"\n\n"+
-			"Suggested slug: %s\n"+
-			"Bundled files: %s\n\n"+
-			"Entry markdown:\n%s",
-		pkg.kind, langName, pkg.slug, strings.Join(fileList, ", "), excerpt,
-	)
-
-	reply, err := generatePromptWithRetry(
-		llmCtx,
-		llm,
-		prompt,
-		fastCallOptions(512, llms.WithTemperature(0.2)),
-		[]llms.CallOption{llms.WithMaxTokens(1024), llms.WithTemperature(0.2)},
-	)
-	if err != nil {
-		return fallback
-	}
-
-	cleaned := stripJSONFences(reply)
-	var parsed organizedSkillMeta
-	if jsonErr := json.Unmarshal([]byte(cleaned), &parsed); jsonErr != nil {
-		return fallback
-	}
-
-	if slug := sanitizeSlug(parsed.Slug); slug != "" {
-		fallback.Slug = slug
-	}
-	if name := strings.TrimSpace(parsed.Name); name != "" {
-		fallback.Name = name
-	}
-	if desc := strings.TrimSpace(parsed.Description); desc != "" {
-		fallback.Description = desc
-	}
-	if cat := sanitizeSlug(parsed.Category); cat != "" {
-		fallback.Category = cat
-	}
-	if len(parsed.Tags) > 0 {
-		fallback.Tags = parsed.Tags
-	}
-	return fallback
-}
-
-func extractFrontmatterAndSummary(pkg skillPackage) organizedSkillMeta {
+func extractPackageMetadata(pkg skillPackage) organizedSkillMeta {
 	meta := organizedSkillMeta{
 		Slug:     pkg.slug,
 		Name:     pkg.slug,
@@ -498,19 +436,38 @@ func extractFrontmatterAndSummary(pkg skillPackage) organizedSkillMeta {
 				case "name":
 					if v != "" {
 						meta.Name = v
-						if s := sanitizeSlug(v); s != "" {
-							meta.Slug = s
-						}
 					}
 				case "description":
 					if v != "" {
 						meta.Description = v
+					}
+				case "category":
+					if v != "" {
+						meta.Category = sanitizeSlug(v)
+					}
+				case "tags":
+					for _, t := range strings.Split(strings.Trim(v, "[]"), ",") {
+						if tag := strings.Trim(strings.TrimSpace(t), `"'`); tag != "" {
+							meta.Tags = append(meta.Tags, tag)
+						}
 					}
 				}
 			}
 		} else {
 			bodyStart = i
 			break
+		}
+	}
+
+	if meta.Name == pkg.slug {
+		for _, rawLine := range lines[bodyStart:] {
+			line := strings.TrimSpace(rawLine)
+			if strings.HasPrefix(line, "# ") {
+				if title := strings.TrimSpace(strings.TrimPrefix(line, "# ")); title != "" {
+					meta.Name = title
+				}
+				break
+			}
 		}
 	}
 
@@ -533,6 +490,10 @@ func extractFrontmatterAndSummary(pkg skillPackage) organizedSkillMeta {
 func (s *Service) savePackageToStorage(pkg skillPackage, meta organizedSkillMeta) (storagePath, entryFile string, err error) {
 	if pkg.kind == "skill" {
 		targetDir := filepath.Join(s.storageRoot(), "skills", meta.Slug)
+		// Remove existing skill directory first so overwrites leave zero stale files.
+		if rmErr := os.RemoveAll(targetDir); rmErr != nil {
+			return "", "", rmErr
+		}
 		if mkErr := os.MkdirAll(targetDir, 0o750); mkErr != nil {
 			return "", "", mkErr
 		}
@@ -579,31 +540,24 @@ func (s *Service) upsertSkillRecordAndVector(
 	vectorModelID := ""
 
 	if s.embedder != nil && s.embedder.IsReady() && s.vectorStore != nil {
-		excerpt := pkg.entryContent
-		if len(excerpt) > 2500 {
-			excerpt = excerpt[:2500]
-		}
-		docText := fmt.Sprintf(
-			"Skill: %s\nSlug: %s\nCategory: %s\nTags: %s\nDescription: %s\n\n%s",
-			meta.Name, meta.Slug, meta.Category, tagsStr, meta.Description, excerpt,
+		docText, metaJSON := BuildSkillVectorDoc(
+			meta.Name,
+			meta.Slug,
+			meta.Category,
+			meta.Tags,
+			meta.Description,
+			pkg.entryContent,
+			storagePath,
+			entryFile,
+			len(pkg.files),
 		)
 		if vec, err := s.embedder.EmbedSingle(ctx, docText); err == nil && len(vec) > 0 {
 			s.vectorStore.SetVectorConfig(len(vec), s.embedder.ModelID())
-			metaBytes, _ := json.Marshal(map[string]any{
-				"slug":         meta.Slug,
-				"name":         meta.Name,
-				"description":  meta.Description,
-				"category":     meta.Category,
-				"tags":         meta.Tags,
-				"storage_path": storagePath,
-				"entry_file":   entryFile,
-				"file_count":   len(pkg.files),
-			})
 			if _, upErr := s.vectorStore.Upsert(ctx, vector.UpsertInput{
 				Namespace:    skillsVectorNamespace,
 				SourceID:     sourceID,
 				Content:      docText,
-				MetadataJSON: string(metaBytes),
+				MetadataJSON: metaJSON,
 				Vector:       vec,
 			}); upErr == nil {
 				vectorSynced = true
@@ -666,17 +620,4 @@ func sanitizeSlug(raw string) string {
 		}
 	}
 	return strings.Trim(b.String(), "-")
-}
-
-func stripJSONFences(raw string) string {
-	s := strings.TrimSpace(raw)
-	if strings.HasPrefix(s, "```") {
-		if idx := strings.Index(s, "\n"); idx != -1 {
-			s = s[idx+1:]
-		}
-		if end := strings.LastIndex(s, "```"); end != -1 {
-			s = s[:end]
-		}
-	}
-	return strings.TrimSpace(s)
 }
