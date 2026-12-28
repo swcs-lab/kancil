@@ -653,13 +653,16 @@ func (s *Service) GeneratePersonaName(ctx context.Context, req model.PersonaAIRe
 		llmCtx,
 		llm,
 		prompt,
-		fastCallOptions(32, llms.WithTemperature(1.0))...,
+		fastCallOptions(256, llms.WithTemperature(1.0))...,
 	)
 	if err != nil {
 		return model.PersonaAIResponse{}, err
 	}
 
-	name := strings.Trim(strings.TrimSpace(reply), "\"'`*")
+	name := strings.Trim(stripThinkingTags(reply), "\"'`*")
+	if name == "" {
+		return model.PersonaAIResponse{}, errors.New("model returned an empty agent name")
+	}
 	return model.PersonaAIResponse{Name: name}, nil
 }
 
@@ -696,12 +699,32 @@ func (s *Service) ImprovePersonaPrompt(ctx context.Context, req model.PersonaAIR
 		langName, personaName, strings.TrimSpace(req.PersonaPrompt), langName,
 	)
 
-	reply, err := llms.GenerateFromSinglePrompt(llmCtx, llm, prompt, fastCallOptions(1024)...)
+	reply, err := llms.GenerateFromSinglePrompt(llmCtx, llm, prompt, fastCallOptions(2048)...)
 	if err != nil {
 		return model.PersonaAIResponse{}, err
 	}
 
-	return model.PersonaAIResponse{Prompt: strings.TrimSpace(reply)}, nil
+	improved := stripThinkingTags(reply)
+	if improved == "" {
+		return model.PersonaAIResponse{}, errors.New("model returned an empty system prompt")
+	}
+	return model.PersonaAIResponse{Prompt: improved}, nil
+}
+
+func stripThinkingTags(s string) string {
+	for {
+		start := strings.Index(s, "<think>")
+		if start == -1 {
+			break
+		}
+		end := strings.Index(s[start:], "</think>")
+		if end == -1 {
+			s = s[:start]
+			break
+		}
+		s = s[:start] + s[start+end+len("</think>"):]
+	}
+	return strings.TrimSpace(s)
 }
 
 func fastCallOptions(maxTokens int, extra ...llms.CallOption) []llms.CallOption {
