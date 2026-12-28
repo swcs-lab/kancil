@@ -45,7 +45,11 @@ const dropdownStyle = ref<CSSProperties>({})
 
 const selectedLabel = computed(() => {
   const found = props.options.find((o) => o.value === props.value)
-  return found ? found.label : props.value
+  if (!found) return props.value
+  if (found.badge && found.badgeTone === 'recommended') {
+    return `${found.label} (${found.badge})`
+  }
+  return found.label
 })
 
 function updatePosition() {

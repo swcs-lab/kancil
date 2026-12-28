@@ -226,6 +226,8 @@ function updateFormField(key: string, value: unknown) {
     connectionStatusText.value = ''
   } else if (key === 'embedding_model_id') {
     hasUserPickedEmbedding.value = true
+    embeddingTestResult.value = ''
+    void activateDownloadedModelIfNeeded()
   }
 }
 
@@ -383,10 +385,7 @@ const embeddingTestResult = ref('')
 const selectedEmbeddingId = computed(() => {
   const chosen = String(formData.embedding_model_id || '').trim()
   if (chosen) return chosen
-  return (
-    embeddingCatalog.value?.ai_recommendation.recommended_model_id ||
-    embeddingStatus.value.model_id
-  )
+  return embeddingCatalog.value?.ai_recommendation.recommended_model_id || ''
 })
 
 const selectedEmbeddingModel = computed<EnrichedEmbeddingModel | undefined>(() =>
@@ -394,6 +393,7 @@ const selectedEmbeddingModel = computed<EnrichedEmbeddingModel | undefined>(() =
 )
 
 const isSelectedEmbeddingReady = computed(() => {
+  if (selectedEmbeddingModel.value?.is_downloaded) return true
   if (!embeddingStatus.value.ready) return false
   return embeddingStatus.value.model_id === selectedEmbeddingId.value
 })
@@ -410,9 +410,7 @@ const embeddingModelFields = computed<DynamicFormField[]>(() => [
       ? language('onboarding.embedding.field.model.placeholder_loading')
       : language('onboarding.embedding.field.model.placeholder_ready'),
     selectOptions: (embeddingCatalog.value?.models ?? []).map((m) => ({
-      label: m.is_recommended
-        ? `${m.label} (${language('onboarding.embedding.badge.ai_recommended')})`
-        : m.label,
+      label: m.label,
       value: m.id,
       tooltip: language(m.notes_key),
       badge: m.is_recommended ? language('onboarding.embedding.badge.ai_recommended') : m.status,
@@ -431,12 +429,26 @@ async function refreshEmbeddingStatus() {
   }
 }
 
+async function activateDownloadedModelIfNeeded() {
+  const model = selectedEmbeddingModel.value
+  if (!model?.is_downloaded) return
+  if (embeddingStatus.value.ready && embeddingStatus.value.model_id === model.id) return
+  try {
+    await setupService.downloadSelectedEmbeddingModel(model.id)
+    await refreshEmbeddingStatus()
+  } catch (err) {
+    embeddingError.value =
+      err instanceof Error ? err.message : 'Failed to activate downloaded embedding model'
+  }
+}
+
 async function loadEmbeddingCatalog(force = false) {
   const key = `${languageStore.languageCode}:${String(formData.provider_type || '')}:${String(formData.model_name || '')}`
   if (!force && embeddingCatalog.value && cachedCatalogKey.value === key) {
     if (!hasUserPickedEmbedding.value || !String(formData.embedding_model_id || '').trim()) {
       formData.embedding_model_id = embeddingCatalog.value.ai_recommendation.recommended_model_id
     }
+    await activateDownloadedModelIfNeeded()
     return
   }
 
@@ -455,6 +467,7 @@ async function loadEmbeddingCatalog(force = false) {
     if (!hasUserPickedEmbedding.value || !String(formData.embedding_model_id || '').trim()) {
       formData.embedding_model_id = res.ai_recommendation.recommended_model_id
     }
+    await activateDownloadedModelIfNeeded()
   } catch (err) {
     embeddingError.value =
       err instanceof Error ? err.message : 'Failed to load embedding model catalog'
@@ -713,9 +726,11 @@ async function loadAISummary() {
       persona_name: String(formData.persona_name || '').trim(),
       persona_prompt: String(formData.persona_prompt || '').trim(),
       language: languageStore.languageCode,
-      embedding_model_id: selectedEmbeddingId.value,
+      embedding_model_id: currentStep.value >= 4 ? selectedEmbeddingId.value : '',
       embedding_vector_dim:
-        selectedEmbeddingModel.value?.metadata.vector_dim ?? embeddingStatus.value.dimensions,
+        currentStep.value >= 4
+          ? (selectedEmbeddingModel.value?.metadata.vector_dim ?? embeddingStatus.value.dimensions)
+          : 0,
       imported_items: importedItems.value,
       password_enabled: Boolean(formData.password_enabled),
     })
@@ -862,9 +877,11 @@ async function persistProgress(targetStep: number) {
       api_key: String(formData.api_key || '').trim(),
       base_url: String(formData.base_url || '').trim(),
       model_name: String(formData.model_name || '').trim(),
-      embedding_model_id: selectedEmbeddingId.value,
+      embedding_model_id: currentStep.value >= 4 ? selectedEmbeddingId.value : '',
       embedding_vector_dim:
-        selectedEmbeddingModel.value?.metadata.vector_dim ?? embeddingStatus.value.dimensions,
+        currentStep.value >= 4
+          ? (selectedEmbeddingModel.value?.metadata.vector_dim ?? embeddingStatus.value.dimensions)
+          : 0,
       persona_name: String(formData.persona_name || '').trim(),
       persona_prompt: String(formData.persona_prompt || '').trim(),
       imported_items: importedItems.value,
@@ -904,9 +921,11 @@ async function finishSetup() {
       persona_name: String(formData.persona_name || '').trim(),
       persona_prompt: String(formData.persona_prompt || '').trim(),
       language: languageStore.languageCode,
-      embedding_model_id: selectedEmbeddingId.value,
+      embedding_model_id: currentStep.value >= 4 ? selectedEmbeddingId.value : '',
       embedding_vector_dim:
-        selectedEmbeddingModel.value?.metadata.vector_dim ?? embeddingStatus.value.dimensions,
+        currentStep.value >= 4
+          ? (selectedEmbeddingModel.value?.metadata.vector_dim ?? embeddingStatus.value.dimensions)
+          : 0,
       imported_items: importedItems.value,
       password_enabled: Boolean(formData.password_enabled),
       new_password: String(formData.new_password || ''),

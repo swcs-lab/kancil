@@ -56,11 +56,11 @@ func NewService(modelPath string) (*Service, error) {
 // NewServiceWithModel creates an embedding Service targeting a persisted modelID and vectorDim.
 func NewServiceWithModel(modelPath, modelID string, vectorDim int) (*Service, error) {
 	if strings.TrimSpace(modelPath) == "" {
-		modelPath = filepath.Join("models", "all-MiniLM-L6-v2")
+		modelPath = filepath.Join("storage", "models", "all-MiniLM-L6-v2")
 	}
 	baseDir := filepath.Dir(modelPath)
 	if baseDir == "" || baseDir == "." {
-		baseDir = "models"
+		baseDir = filepath.Join("storage", "models")
 	}
 	if strings.TrimSpace(modelID) == "" {
 		modelID = DefaultModelID

@@ -287,10 +287,10 @@ func (s *Service) SaveProgress(ctx context.Context, req model.SaveProgressReques
 		if strings.TrimSpace(req.Language) != "" {
 			pairs[settingDefaultLanguage] = strings.TrimSpace(req.Language)
 		}
-		if strings.TrimSpace(req.EmbeddingModelID) != "" {
+		if req.Step >= 5 && strings.TrimSpace(req.EmbeddingModelID) != "" {
 			pairs[settingEmbeddingModelID] = strings.TrimSpace(req.EmbeddingModelID)
 		}
-		if req.EmbeddingVectorDim > 0 {
+		if req.Step >= 5 && req.EmbeddingVectorDim > 0 {
 			pairs[settingEmbeddingVectorDim] = strconv.Itoa(req.EmbeddingVectorDim)
 		}
 		if req.Step >= 5 {

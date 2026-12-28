@@ -44,6 +44,7 @@ Project guidelines and architecture rules for AI agents and contributors working
 - **Relational Data**: Use `github.com/glebarez/sqlite` + GORM with WAL mode (`_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(ON)`) in `storage/master.db` (`KANCIL_DB_PATH`).
 - **Vector Data**: Use `github.com/viant/sqlite-vec` (`engine.Open`, `vec.Register`, `vec_docs` + `_vec_vec_docs`) in `storage/vector.db` (`KANCIL_VECTOR_DB_PATH`). Its enforced `VectorDim()` **MUST** match the active embedding model's `vector_dim` from `web/public/embedding-models.json` (persisted in `settings`).
 - All SQLite `.db` files **MUST** live inside `storage/` (in Docker: `/app/storage/`). Unit tests may use `:memory:` or `t.TempDir()`.
+- **Backend Runtime Files in `storage/`**: All backend-managed runtime files (SQLite `master.db`, `vector.db`, downloaded ONNX embedding `storage/models/`, uploads, caches) **MUST** live inside `storage/`, never in the repository root.
 - On graceful shutdown (`SIGINT` / `SIGTERM`), `main.go` **MUST** cancel active agent workers cleanly, shut down Fiber, close `vectorStore`, execute `PRAGMA wal_checkpoint(TRUNCATE);`, and close the SQL connection.
 
 ### 3. Backend Modular Structure (`server/`)

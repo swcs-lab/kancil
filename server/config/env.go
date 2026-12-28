@@ -32,7 +32,7 @@ func Load() Config {
 		VectorDBPath:       getEnv("KANCIL_VECTOR_DB_PATH", "storage/vector.db"),
 		JWTSecret:          getEnv("JWT_SECRET", "kancil-dev-secret-change-me"),
 		HotReload:          hotReload,
-		EmbeddingModelPath: getEnv("EMBEDDING_MODEL_PATH", "models/all-MiniLM-L6-v2"),
+		EmbeddingModelPath: getEnv("EMBEDDING_MODEL_PATH", "storage/models/all-MiniLM-L6-v2"),
 	}
 }
 
