@@ -122,7 +122,7 @@
         "improve": "Improve"
       },
       "hint": {
-        "min_chars": "{count}/100 characters (excluding spaces)"
+        "min_chars": "{count}/50 characters (excluding spaces)"
       }
     },
     "import": {

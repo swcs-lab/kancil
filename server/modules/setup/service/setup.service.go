@@ -640,10 +640,10 @@ func (s *Service) GeneratePersonaName(ctx context.Context, req model.PersonaAIRe
 	return model.PersonaAIResponse{Name: name}, nil
 }
 
-// ImprovePersonaPrompt refines and structures a draft system prompt (>= 100 non-space characters) in the selected language.
+// ImprovePersonaPrompt refines and structures a draft system prompt (>= 50 non-space characters) in the selected language.
 func (s *Service) ImprovePersonaPrompt(ctx context.Context, req model.PersonaAIRequest) (model.PersonaAIResponse, error) {
-	if countNonSpaceRunes(req.PersonaPrompt) < 100 {
-		return model.PersonaAIResponse{}, errors.New("system prompt must be at least 100 non-space characters")
+	if countNonSpaceRunes(req.PersonaPrompt) < 50 {
+		return model.PersonaAIResponse{}, errors.New("system prompt must be at least 50 non-space characters")
 	}
 
 	apiKey := s.resolveAPIKey(ctx, req.ProviderType, req.APIKey)

@@ -122,7 +122,7 @@
         "improve": "改善"
       },
       "hint": {
-        "min_chars": "{count}/100 文字（空白を除く）"
+        "min_chars": "{count}/50 文字（空白を除く）"
       }
     },
     "import": {

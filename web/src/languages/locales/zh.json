@@ -122,7 +122,7 @@
         "improve": "优化"
       },
       "hint": {
-        "min_chars": "{count}/100 字符（不含空格）"
+        "min_chars": "{count}/50 字符（不含空格）"
       }
     },
     "import": {

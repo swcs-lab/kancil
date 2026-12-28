@@ -147,7 +147,7 @@ func (h *Handler) GeneratePersonaName(c *fiber.Ctx) error {
 	return response.Success(c, res)
 }
 
-// ImprovePersonaPrompt refines a draft system prompt (>= 100 non-space characters) using the configured AI provider.
+// ImprovePersonaPrompt refines a draft system prompt (>= 50 non-space characters) using the configured AI provider.
 func (h *Handler) ImprovePersonaPrompt(c *fiber.Ctx) error {
 	var req model.PersonaAIRequest
 	if err := c.BodyParser(&req); err != nil {

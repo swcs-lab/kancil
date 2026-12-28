@@ -542,7 +542,7 @@ async function handleGeneratePersonaName() {
 }
 
 async function handleImprovePersonaPrompt() {
-  if (isPersonaBusy.value || promptNonSpaceLength.value < 100) return
+  if (isPersonaBusy.value || promptNonSpaceLength.value < 50) return
   improvingPersonaPrompt.value = true
   personaAIError.value = ''
   try {
@@ -593,7 +593,7 @@ const personaFields = computed<DynamicFormField[]>(() => [
     }),
     actionButton: {
       label: language('onboarding.persona.button.improve'),
-      disabled: isPersonaBusy.value || promptNonSpaceLength.value < 100,
+      disabled: isPersonaBusy.value || promptNonSpaceLength.value < 50,
       loading: improvingPersonaPrompt.value,
       onClick: handleImprovePersonaPrompt,
     },
