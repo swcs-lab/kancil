@@ -572,6 +572,7 @@ const personaFields = computed<DynamicFormField[]>(() => [
     type: 'text',
     col: 12,
     disabled: isPersonaBusy.value,
+    sparkleLoading: isPersonaBusy.value,
     placeholder: language('onboarding.persona.field.name.placeholder'),
     actionButton: {
       title: language('onboarding.persona.button.generate_name'),
@@ -587,6 +588,7 @@ const personaFields = computed<DynamicFormField[]>(() => [
     col: 12,
     rows: 5,
     disabled: isPersonaBusy.value,
+    sparkleLoading: isPersonaBusy.value,
     placeholder: language('onboarding.persona.field.prompt.placeholder'),
     hintText: language('onboarding.persona.hint.min_chars', {
       count: promptNonSpaceLength.value,

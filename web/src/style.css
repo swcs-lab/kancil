@@ -26,3 +26,32 @@
     }
   }
 }
+
+@keyframes kancil-sparkle-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes kancil-sparkle-twinkle {
+  0%,
+  100% {
+    opacity: 0.28;
+    transform: scale(0.82) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.16) rotate(14deg);
+  }
+}
+
+.kancil-sparkle-sweep {
+  animation: kancil-sparkle-sweep 1.35s ease-in-out infinite;
+}
+
+.kancil-sparkle-twinkle {
+  animation: kancil-sparkle-twinkle 1.05s ease-in-out infinite;
+}

@@ -35,6 +35,7 @@ export interface DynamicFormFieldNormal {
   rows?: number
   disableAutofill?: boolean
   hintText?: string
+  sparkleLoading?: boolean
   actionButton?: DynamicFormFieldActionButton
   defaultValue?: unknown
   booleanDefault?: boolean

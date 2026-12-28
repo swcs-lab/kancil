@@ -150,15 +150,42 @@ async function handleActionButtonClick() {
       />
 
       <div v-else-if="field.type === 'textarea'" class="space-y-1.5">
-        <textarea
-          :id="field.key"
-          :value="stringValue"
-          :rows="field.rows ?? 4"
-          :placeholder="field.placeholder"
-          :disabled="disabled || field.disabled"
-          class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-[#1d63dc] focus:ring-2 focus:ring-[#1d63dc]/15 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-          @input="handleInput"
-        />
+        <div class="relative overflow-hidden rounded-lg">
+          <textarea
+            :id="field.key"
+            :value="stringValue"
+            :rows="field.rows ?? 4"
+            :placeholder="field.placeholder"
+            :disabled="disabled || field.disabled"
+            class="w-full rounded-lg border bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-[#1d63dc] focus:ring-2 focus:ring-[#1d63dc]/15 disabled:opacity-60 dark:bg-slate-900 dark:text-slate-100"
+            :class="
+              field.sparkleLoading
+                ? 'border-[#1d63dc]/60 ring-2 ring-[#1d63dc]/15 dark:border-sky-500/60'
+                : 'border-slate-200 dark:border-slate-700'
+            "
+            @input="handleInput"
+          />
+          <div
+            v-if="field.sparkleLoading"
+            aria-hidden="true"
+            class="pointer-events-none absolute inset-0 overflow-hidden rounded-lg"
+          >
+            <div
+              class="kancil-sparkle-sweep absolute inset-0 bg-gradient-to-r from-transparent via-[#1d63dc]/12 to-transparent dark:via-sky-400/12"
+            />
+            <Sparkles
+              class="kancil-sparkle-twinkle absolute top-2.5 end-3 size-3.5 text-[#1d63dc] dark:text-sky-400"
+            />
+            <Sparkles
+              class="kancil-sparkle-twinkle absolute top-1/2 end-1/4 size-3 -translate-y-1/2 text-[#1d63dc]/80 dark:text-sky-400/80"
+              style="animation-delay: 220ms"
+            />
+            <Sparkles
+              class="kancil-sparkle-twinkle absolute bottom-2.5 end-8 size-3 text-[#1d63dc]/70 dark:text-sky-400/70"
+              style="animation-delay: 440ms"
+            />
+          </div>
+        </div>
         <div
           v-if="field.hintText || field.actionButton"
           class="flex items-center justify-between gap-2"
@@ -181,24 +208,45 @@ async function handleActionButtonClick() {
           >
             <Sparkles
               class="size-3.5 text-[#1d63dc] dark:text-sky-400"
-              :class="field.actionButton.loading ? 'animate-pulse' : ''"
+              :class="field.actionButton.loading ? 'kancil-sparkle-twinkle' : ''"
             />
             <span v-if="field.actionButton.label">{{ field.actionButton.label }}</span>
           </button>
         </div>
       </div>
 
-      <div v-else class="relative">
+      <div v-else class="relative overflow-hidden rounded-lg">
         <input
           :id="field.key"
           :type="field.type === 'url' ? 'url' : 'text'"
           :value="stringValue"
           :placeholder="field.placeholder"
           :disabled="disabled || field.disabled"
-          class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-[#1d63dc] focus:ring-2 focus:ring-[#1d63dc]/15 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-          :class="field.actionButton ? 'pe-9' : ''"
+          class="w-full rounded-lg border bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-[#1d63dc] focus:ring-2 focus:ring-[#1d63dc]/15 disabled:opacity-60 dark:bg-slate-900 dark:text-slate-100"
+          :class="[
+            field.actionButton ? 'pe-9' : '',
+            field.sparkleLoading
+              ? 'border-[#1d63dc]/60 ring-2 ring-[#1d63dc]/15 dark:border-sky-500/60'
+              : 'border-slate-200 dark:border-slate-700',
+          ]"
           @input="handleInput"
         />
+        <div
+          v-if="field.sparkleLoading"
+          aria-hidden="true"
+          class="pointer-events-none absolute inset-0 overflow-hidden rounded-lg"
+        >
+          <div
+            class="kancil-sparkle-sweep absolute inset-0 bg-gradient-to-r from-transparent via-[#1d63dc]/12 to-transparent dark:via-sky-400/12"
+          />
+          <Sparkles
+            class="kancil-sparkle-twinkle absolute inset-y-0 end-10 my-auto size-3.5 text-[#1d63dc] dark:text-sky-400"
+          />
+          <Sparkles
+            class="kancil-sparkle-twinkle absolute inset-y-0 end-16 my-auto size-2.5 text-[#1d63dc]/75 dark:text-sky-400/75"
+            style="animation-delay: 260ms"
+          />
+        </div>
         <button
           v-if="field.actionButton"
           type="button"
@@ -214,7 +262,7 @@ async function handleActionButtonClick() {
         >
           <Sparkles
             class="size-4"
-            :class="field.actionButton.loading ? 'animate-pulse' : ''"
+            :class="field.actionButton.loading ? 'kancil-sparkle-twinkle' : ''"
           />
         </button>
       </div>

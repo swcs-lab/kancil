@@ -649,7 +649,12 @@ func (s *Service) GeneratePersonaName(ctx context.Context, req model.PersonaAIRe
 		langName, chosenStyle, draftPrompt, avoidClause,
 	)
 
-	reply, err := llms.GenerateFromSinglePrompt(llmCtx, llm, prompt, llms.WithTemperature(1.0))
+	reply, err := llms.GenerateFromSinglePrompt(
+		llmCtx,
+		llm,
+		prompt,
+		fastCallOptions(32, llms.WithTemperature(1.0))...,
+	)
 	if err != nil {
 		return model.PersonaAIResponse{}, err
 	}
@@ -665,7 +670,7 @@ func (s *Service) ImprovePersonaPrompt(ctx context.Context, req model.PersonaAIR
 	}
 
 	apiKey := s.resolveAPIKey(ctx, req.ProviderType, req.APIKey)
-	llmCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	llmCtx, cancel := context.WithTimeout(ctx, 25*time.Second)
 	defer cancel()
 
 	llm, err := agent.NewLLM(llmCtx, agent.ProviderConfig{
@@ -691,12 +696,23 @@ func (s *Service) ImprovePersonaPrompt(ctx context.Context, req model.PersonaAIR
 		langName, personaName, strings.TrimSpace(req.PersonaPrompt), langName,
 	)
 
-	reply, err := llms.GenerateFromSinglePrompt(llmCtx, llm, prompt)
+	reply, err := llms.GenerateFromSinglePrompt(llmCtx, llm, prompt, fastCallOptions(1024)...)
 	if err != nil {
 		return model.PersonaAIResponse{}, err
 	}
 
 	return model.PersonaAIResponse{Prompt: strings.TrimSpace(reply)}, nil
+}
+
+func fastCallOptions(maxTokens int, extra ...llms.CallOption) []llms.CallOption {
+	opts := []llms.CallOption{
+		llms.WithThinkingMode(llms.ThinkingModeNone),
+		llms.WithThinkingEffort(llms.ThinkingEffortLow),
+		llms.WithThinkingBudget(0),
+		llms.WithReturnThinking(false),
+		llms.WithMaxTokens(maxTokens),
+	}
+	return append(opts, extra...)
 }
 
 func countNonSpaceRunes(s string) int {
