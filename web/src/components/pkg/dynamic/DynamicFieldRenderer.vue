@@ -176,14 +176,6 @@ async function handleActionButtonClick() {
             <Sparkles
               class="kancil-sparkle-twinkle absolute top-2.5 end-3 size-3.5 text-[#1d63dc] dark:text-sky-400"
             />
-            <Sparkles
-              class="kancil-sparkle-twinkle absolute top-1/2 end-1/4 size-3 -translate-y-1/2 text-[#1d63dc]/80 dark:text-sky-400/80"
-              style="animation-delay: 220ms"
-            />
-            <Sparkles
-              class="kancil-sparkle-twinkle absolute bottom-2.5 end-8 size-3 text-[#1d63dc]/70 dark:text-sky-400/70"
-              style="animation-delay: 440ms"
-            />
           </div>
         </div>
         <div
@@ -240,11 +232,8 @@ async function handleActionButtonClick() {
             class="kancil-sparkle-sweep absolute inset-0 bg-gradient-to-r from-transparent via-[#1d63dc]/12 to-transparent dark:via-sky-400/12"
           />
           <Sparkles
-            class="kancil-sparkle-twinkle absolute inset-y-0 end-10 my-auto size-3.5 text-[#1d63dc] dark:text-sky-400"
-          />
-          <Sparkles
-            class="kancil-sparkle-twinkle absolute inset-y-0 end-16 my-auto size-2.5 text-[#1d63dc]/75 dark:text-sky-400/75"
-            style="animation-delay: 260ms"
+            v-if="!field.actionButton"
+            class="kancil-sparkle-twinkle absolute top-2 end-2.5 size-3.5 text-[#1d63dc] dark:text-sky-400"
           />
         </div>
         <button
@@ -262,7 +251,7 @@ async function handleActionButtonClick() {
         >
           <Sparkles
             class="size-4"
-            :class="field.actionButton.loading ? 'kancil-sparkle-twinkle' : ''"
+            :class="field.sparkleLoading || field.actionButton.loading ? 'kancil-sparkle-twinkle' : ''"
           />
         </button>
       </div>

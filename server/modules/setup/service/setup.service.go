@@ -649,17 +649,19 @@ func (s *Service) GeneratePersonaName(ctx context.Context, req model.PersonaAIRe
 		langName, chosenStyle, draftPrompt, avoidClause,
 	)
 
-	reply, err := llms.GenerateFromSinglePrompt(
+	reply, err := generatePromptWithRetry(
 		llmCtx,
 		llm,
 		prompt,
-		fastCallOptions(256, llms.WithTemperature(1.0))...,
+		fastCallOptions(512, llms.WithTemperature(0.85)),
+		[]llms.CallOption{llms.WithMaxTokens(1024), llms.WithTemperature(0.85)},
 	)
 	if err != nil {
 		return model.PersonaAIResponse{}, err
 	}
 
-	name := strings.Trim(stripThinkingTags(reply), "\"'`*")
+	firstLine := strings.Split(reply, "\n")[0]
+	name := strings.Trim(strings.TrimSpace(firstLine), "\"'`*")
 	if name == "" {
 		return model.PersonaAIResponse{}, errors.New("model returned an empty agent name")
 	}
@@ -699,12 +701,17 @@ func (s *Service) ImprovePersonaPrompt(ctx context.Context, req model.PersonaAIR
 		langName, personaName, strings.TrimSpace(req.PersonaPrompt), langName,
 	)
 
-	reply, err := llms.GenerateFromSinglePrompt(llmCtx, llm, prompt, fastCallOptions(2048)...)
+	improved, err := generatePromptWithRetry(
+		llmCtx,
+		llm,
+		prompt,
+		fastCallOptions(2048),
+		[]llms.CallOption{llms.WithMaxTokens(4096)},
+	)
 	if err != nil {
 		return model.PersonaAIResponse{}, err
 	}
 
-	improved := stripThinkingTags(reply)
 	if improved == "" {
 		return model.PersonaAIResponse{}, errors.New("model returned an empty system prompt")
 	}
@@ -729,13 +736,35 @@ func stripThinkingTags(s string) string {
 
 func fastCallOptions(maxTokens int, extra ...llms.CallOption) []llms.CallOption {
 	opts := []llms.CallOption{
-		llms.WithThinkingMode(llms.ThinkingModeNone),
 		llms.WithThinkingEffort(llms.ThinkingEffortLow),
-		llms.WithThinkingBudget(0),
 		llms.WithReturnThinking(false),
 		llms.WithMaxTokens(maxTokens),
 	}
 	return append(opts, extra...)
+}
+
+func generatePromptWithRetry(
+	ctx context.Context,
+	llm llms.Model,
+	prompt string,
+	primaryOpts []llms.CallOption,
+	fallbackOpts []llms.CallOption,
+) (string, error) {
+	reply, err := llms.GenerateFromSinglePrompt(ctx, llm, prompt, primaryOpts...)
+	if err == nil {
+		if cleaned := stripThinkingTags(reply); cleaned != "" {
+			return cleaned, nil
+		}
+	}
+
+	retryReply, retryErr := llms.GenerateFromSinglePrompt(ctx, llm, prompt, fallbackOpts...)
+	if retryErr != nil {
+		if err != nil {
+			return "", err
+		}
+		return "", retryErr
+	}
+	return stripThinkingTags(retryReply), nil
 }
 
 func countNonSpaceRunes(s string) int {
