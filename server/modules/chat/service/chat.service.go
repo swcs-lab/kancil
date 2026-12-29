@@ -630,17 +630,219 @@ func (s *Service) DeleteSession(ctx context.Context, sessionID string) error {
 	})
 }
 
-type modelCandidate struct {
-	Provider    setupModel.AIProvider
-	ModelName   string
-	EffortLevel string
+// ModelCandidate describes one concrete provider/model execution target inside a routing chain.
+type ModelCandidate struct {
+	Provider     setupModel.AIProvider
+	ModelName    string
+	EffortLevel  string
+	RouterName   string
+	RouterPrompt string
 }
 
-func (s *Service) resolveExecutionPlan(ctx context.Context, userPrompt string) (string, []modelCandidate, string) {
+func toThinkingEffort(level string) llms.ThinkingEffort {
+	switch strings.ToLower(strings.TrimSpace(level)) {
+	case "low":
+		return llms.ThinkingEffortLow
+	case "medium":
+		return llms.ThinkingEffortMedium
+	case "high":
+		return llms.ThinkingEffortHigh
+	case "xhigh":
+		return llms.ThinkingEffortXHigh
+	default:
+		return ""
+	}
+}
+
+func recordModelUsage(usages *[]model.ChatModelUsage, routerName, provider, modelName string) {
+	if usages == nil || strings.TrimSpace(modelName) == "" {
+		return
+	}
+	for i := range *usages {
+		if strings.EqualFold((*usages)[i].Provider, provider) &&
+			strings.EqualFold((*usages)[i].Model, modelName) &&
+			strings.EqualFold((*usages)[i].RouterName, routerName) {
+			(*usages)[i].Calls++
+			return
+		}
+	}
+	*usages = append(*usages, model.ChatModelUsage{
+		RouterName: routerName,
+		Provider:   provider,
+		Model:      modelName,
+		Calls:      1,
+	})
+}
+
+// SelectRouterWithOrchestrator asks the orchestrator LLM to compare userPrompt against all routers
+// and returns the matched router or nil when none fits ("NONE").
+func SelectRouterWithOrchestrator(
+	ctx context.Context,
+	orchLLM llms.Model,
+	routers []modelsModel.ModelRouter,
+	userPrompt string,
+	orchEffort string,
+) (*modelsModel.ModelRouter, error) {
+	if orchLLM == nil || len(routers) == 0 {
+		return nil, nil
+	}
+	var sb strings.Builder
+	sb.WriteString("Available specialist routers:\n")
+	for _, r := range routers {
+		fmt.Fprintf(&sb, "- %s: %s\n", r.Name, strings.TrimSpace(r.SystemPrompt))
+	}
+	sb.WriteString("\nUser prompt:\n" + userPrompt + "\n\n")
+	sb.WriteString("Compare the user prompt against all available routers above. ")
+	sb.WriteString("If one clearly fits, reply ONLY with that exact router name. ")
+	sb.WriteString("If NONE of the routers fits this request (for example general chitchat or unrelated topics), reply ONLY \"NONE\".")
+
+	effort := toThinkingEffort(orchEffort)
+	if effort == "" {
+		effort = llms.ThinkingEffortLow
+	}
+	primaryOpts := []llms.CallOption{
+		llms.WithThinkingEffort(effort),
+		llms.WithReturnThinking(false),
+		llms.WithMaxTokens(512),
+		llms.WithTemperature(0),
+	}
+	fallbackOpts := []llms.CallOption{
+		llms.WithMaxTokens(1024),
+		llms.WithTemperature(0),
+	}
+	resp, err := agent.GeneratePromptWithRetry(ctx, orchLLM, sb.String(), primaryOpts, fallbackOpts)
+	if err != nil {
+		return nil, err
+	}
+	pick := strings.Trim(strings.TrimSpace(strings.Split(resp, "\n")[0]), "\"'`*.")
+	if pick == "" || strings.EqualFold(pick, "NONE") || strings.Contains(strings.ToUpper(pick), "NONE") && len(pick) <= 12 {
+		return nil, nil
+	}
+	for i := range routers {
+		if strings.EqualFold(pick, strings.TrimSpace(routers[i].Name)) {
+			return &routers[i], nil
+		}
+	}
+	lowerPick := strings.ToLower(pick)
+	for i := range routers {
+		if strings.Contains(lowerPick, strings.ToLower(strings.TrimSpace(routers[i].Name))) {
+			return &routers[i], nil
+		}
+	}
+	return nil, nil
+}
+
+// BuildExecutionCandidates expands a matched router's priority entries + FallbackMode into concrete ModelCandidates.
+// When matched is nil and orchProv is configured, the Orchestrator Model itself is returned directly.
+func BuildExecutionCandidates(
+	activeProviders []setupModel.AIProvider,
+	allRouters []modelsModel.ModelRouter,
+	matched *modelsModel.ModelRouter,
+	orchProv *setupModel.AIProvider,
+	orchModelName string,
+	orchEffort string,
+) []ModelCandidate {
+	if len(activeProviders) == 0 {
+		return nil
+	}
+	provByType := make(map[string]setupModel.AIProvider, len(activeProviders))
+	provByID := make(map[uint]setupModel.AIProvider, len(activeProviders))
+	for _, p := range activeProviders {
+		provByType[p.ProviderType] = p
+		provByID[p.ID] = p
+	}
+
+	buildOrchCandidate := func() *ModelCandidate {
+		if orchProv == nil {
+			return nil
+		}
+		m := strings.TrimSpace(orchModelName)
+		if m == "" {
+			m = strings.TrimSpace(orchProv.ModelName)
+		}
+		if m == "" {
+			return nil
+		}
+		eff := strings.TrimSpace(orchEffort)
+		if eff == "" {
+			eff = "low"
+		}
+		return &ModelCandidate{
+			Provider:    *orchProv,
+			ModelName:   m,
+			EffortLevel: eff,
+			RouterName:  "Orchestrator",
+		}
+	}
+
+	if matched == nil {
+		if oc := buildOrchCandidate(); oc != nil {
+			return []ModelCandidate{*oc}
+		}
+		def := activeProviders[0]
+		return []ModelCandidate{{
+			Provider:    def,
+			ModelName:   def.ModelName,
+			EffortLevel: "medium",
+			RouterName:  "Default",
+		}}
+	}
+
+	routerByID := make(map[string]modelsModel.ModelRouter, len(allRouters))
+	for _, r := range allRouters {
+		routerByID[r.ID] = r
+	}
+
+	var cands []ModelCandidate
+	visited := make(map[string]bool)
+	var appendRouterEntries func(r modelsModel.ModelRouter)
+	appendRouterEntries = func(r modelsModel.ModelRouter) {
+		if visited[r.ID] {
+			return
+		}
+		visited[r.ID] = true
+		for _, e := range r.Entries {
+			p, ok := provByID[e.ProviderID]
+			if !ok {
+				p, ok = provByType[e.ProviderType]
+			}
+			if ok {
+				cands = append(cands, ModelCandidate{
+					Provider:     p,
+					ModelName:    e.ModelName,
+					EffortLevel:  e.EffortLevel,
+					RouterName:   r.Name,
+					RouterPrompt: r.SystemPrompt,
+				})
+			}
+		}
+		switch strings.ToLower(strings.TrimSpace(r.FallbackMode)) {
+		case "router":
+			if nextR, ok := routerByID[strings.TrimSpace(r.FallbackRouterID)]; ok {
+				appendRouterEntries(nextR)
+			}
+		case "orchestrator":
+			if oc := buildOrchCandidate(); oc != nil {
+				cands = append(cands, *oc)
+			} else if def := activeProviders[0]; strings.TrimSpace(def.ModelName) != "" {
+				cands = append(cands, ModelCandidate{
+					Provider:    def,
+					ModelName:   def.ModelName,
+					EffortLevel: "low",
+					RouterName:  "Orchestrator",
+				})
+			}
+		}
+	}
+	appendRouterEntries(*matched)
+	return cands
+}
+
+func (s *Service) resolveExecutionPlan(ctx context.Context, userPrompt string, usages *[]model.ChatModelUsage) []ModelCandidate {
 	var activeProviders []setupModel.AIProvider
 	_ = s.db.WithContext(ctx).Where("is_active = ?", true).Order("id asc").Find(&activeProviders).Error
 	if len(activeProviders) == 0 {
-		return "", nil, ""
+		return nil
 	}
 	provByType := make(map[string]setupModel.AIProvider, len(activeProviders))
 	provByID := make(map[uint]setupModel.AIProvider, len(activeProviders))
@@ -664,126 +866,74 @@ func (s *Service) resolveExecutionPlan(ctx context.Context, userPrompt string) (
 		}
 	}
 
-	if len(validRouters) > 0 {
-		selected := validRouters[0]
-		var orchIDSetting, orchType, orchModel, orchEffort settingsModel.Setting
-		_ = s.db.WithContext(ctx).First(&orchIDSetting, "key = ?", "orchestrator_provider_id").Error
-		_ = s.db.WithContext(ctx).First(&orchType, "key = ?", "orchestrator_provider_type").Error
-		_ = s.db.WithContext(ctx).First(&orchModel, "key = ?", "orchestrator_model_name").Error
-		_ = s.db.WithContext(ctx).First(&orchEffort, "key = ?", "orchestrator_effort").Error
-		orchPID, _ := strconv.ParseUint(strings.TrimSpace(orchIDSetting.Value), 10, 64)
-		orchProv, hasOrchProv := provByID[uint(orchPID)]
-		if !hasOrchProv {
-			orchProv, hasOrchProv = provByType[strings.TrimSpace(orchType.Value)]
+	var orchIDSetting, orchType, orchModel, orchEffort settingsModel.Setting
+	_ = s.db.WithContext(ctx).First(&orchIDSetting, "key = ?", "orchestrator_provider_id").Error
+	_ = s.db.WithContext(ctx).First(&orchType, "key = ?", "orchestrator_provider_type").Error
+	_ = s.db.WithContext(ctx).First(&orchModel, "key = ?", "orchestrator_model_name").Error
+	_ = s.db.WithContext(ctx).First(&orchEffort, "key = ?", "orchestrator_effort").Error
+	orchPID, _ := strconv.ParseUint(strings.TrimSpace(orchIDSetting.Value), 10, 64)
+	orchProv, hasOrchProv := provByID[uint(orchPID)]
+	if !hasOrchProv {
+		orchProv, hasOrchProv = provByType[strings.TrimSpace(orchType.Value)]
+	}
+	var orchProvPtr *setupModel.AIProvider
+	orchModelName := strings.TrimSpace(orchModel.Value)
+	if hasOrchProv {
+		orchProvPtr = &orchProv
+		if orchModelName == "" {
+			orchModelName = strings.TrimSpace(orchProv.ModelName)
 		}
+	}
 
-		if len(validRouters) > 1 && hasOrchProv {
-			orchCtx, cancel := context.WithTimeout(ctx, 12*time.Second)
+	var matched *modelsModel.ModelRouter
+	if len(validRouters) > 0 {
+		if hasOrchProv && orchModelName != "" {
+			orchCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
 			defer cancel()
-			mName := strings.TrimSpace(orchModel.Value)
-			if mName == "" {
-				mName = orchProv.ModelName
-			}
 			if orchLLM, err := agent.NewLLM(orchCtx, agent.ProviderConfig{
 				ProviderType: orchProv.ProviderType,
 				APIKey:       orchProv.APIKey,
 				BaseURL:      orchProv.BaseURL,
-				ModelName:    mName,
+				ModelName:    orchModelName,
 			}); err == nil {
-				var sb strings.Builder
-				sb.WriteString("Available routers:\n")
-				for _, r := range validRouters {
-					fmt.Fprintf(&sb, "- %s: %s\n", r.Name, r.SystemPrompt)
+				recordModelUsage(usages, "Orchestrator", orchProv.ProviderType, orchModelName)
+				selectedRouter, selErr := SelectRouterWithOrchestrator(orchCtx, orchLLM, validRouters, userPrompt, orchEffort.Value)
+				if selErr == nil {
+					// Keep matched as nil when orchestrator returns NONE so direct orchestrator execution runs
+					matched = selectedRouter
+				} else {
+					matched = &validRouters[0]
 				}
-				sb.WriteString("\nUser prompt:\n" + userPrompt + "\n\nReply with ONLY the exact router name that best matches this request.")
-				if resp, gErr := llms.GenerateFromSinglePrompt(orchCtx, orchLLM, sb.String(), llms.WithMaxTokens(32), llms.WithTemperature(0)); gErr == nil {
-					pick := strings.ToLower(strings.TrimSpace(resp))
-					for _, r := range validRouters {
-						if strings.Contains(pick, strings.ToLower(r.Name)) {
-							selected = r
-							break
-						}
-					}
-				}
+			} else {
+				matched = &validRouters[0]
 			}
-		}
-
-		routerByID := make(map[string]modelsModel.ModelRouter, len(routers))
-		for _, r := range routers {
-			routerByID[r.ID] = r
-		}
-
-		var cands []modelCandidate
-		visited := make(map[string]bool)
-		var appendRouterEntries func(r modelsModel.ModelRouter)
-		appendRouterEntries = func(r modelsModel.ModelRouter) {
-			if visited[r.ID] {
-				return
-			}
-			visited[r.ID] = true
-			for _, e := range r.Entries {
-				p, ok := provByID[e.ProviderID]
-				if !ok {
-					p, ok = provByType[e.ProviderType]
-				}
-				if ok {
-					cands = append(cands, modelCandidate{
-						Provider:    p,
-						ModelName:   e.ModelName,
-						EffortLevel: e.EffortLevel,
-					})
-				}
-			}
-			switch strings.ToLower(strings.TrimSpace(r.FallbackMode)) {
-			case "router":
-				if nextR, ok := routerByID[strings.TrimSpace(r.FallbackRouterID)]; ok {
-					appendRouterEntries(nextR)
-				}
-			case "orchestrator":
-				fbProv := orchProv
-				if !hasOrchProv {
-					fbProv = activeProviders[0]
-				}
-				fbModel := strings.TrimSpace(orchModel.Value)
-				if fbModel == "" {
-					fbModel = fbProv.ModelName
-				}
-				fbEffort := strings.TrimSpace(orchEffort.Value)
-				if fbEffort == "" {
-					fbEffort = "low"
-				}
-				if fbModel != "" {
-					cands = append(cands, modelCandidate{
-						Provider:    fbProv,
-						ModelName:   fbModel,
-						EffortLevel: fbEffort,
-					})
-				}
-			}
-		}
-		appendRouterEntries(selected)
-
-		if len(cands) > 0 {
-			return selected.SystemPrompt, cands, selected.Name
+		} else {
+			matched = &validRouters[0]
 		}
 	}
 
-	def := activeProviders[0]
-	return "", []modelCandidate{{Provider: def, ModelName: def.ModelName, EffortLevel: "medium"}}, ""
+	return BuildExecutionCandidates(activeProviders, routers, matched, orchProvPtr, orchModelName, orchEffort.Value)
 }
 
 func (s *Service) generateAssistantTurn(ctx context.Context, projectPath, reqLang, executionMode, command, skillContext string, history []model.ChatMessage, onEvent StreamEventFunc) (string, model.ChatTracePayload) {
 	started := time.Now()
 	trace := model.ChatTracePayload{
-		ThinkingSteps: []string{},
-		ToolCalls:     []model.ChatToolRecord{},
+		ThinkingSteps:  []string{},
+		ReasoningItems: []model.ChatReasoningStep{},
+		ToolCalls:      []model.ChatToolRecord{},
+		ModelUsages:    []model.ChatModelUsage{},
 	}
 
 	lastPrompt := ""
 	if len(history) > 0 {
 		lastPrompt = history[len(history)-1].Content
 	}
-	routerPrompt, candidates, routerName := s.resolveExecutionPlan(ctx, lastPrompt)
+	candidates := s.resolveExecutionPlan(ctx, lastPrompt, &trace.ModelUsages)
+	if len(trace.ModelUsages) > 0 && onEvent != nil {
+		if rawUsages, err := json.Marshal(trace.ModelUsages); err == nil {
+			onEvent("model_usage", "", string(rawUsages))
+		}
+	}
 	if len(candidates) == 0 {
 		trace.DurationMs = time.Since(started).Milliseconds()
 		return "No active AI provider configured yet. Please configure one in Models.", trace
@@ -793,12 +943,9 @@ func (s *Service) generateAssistantTurn(ctx context.Context, projectPath, reqLan
 	defer turnCancel()
 
 	var sysSetting settingsModel.Setting
-	sysPrompt := "You are Kancil AI, a concise and helpful engineering assistant."
+	basePersona := "You are Kancil AI, a concise and helpful engineering assistant."
 	if err := s.db.WithContext(ctx).First(&sysSetting, "key = ?", "persona_prompt").Error; err == nil && strings.TrimSpace(sysSetting.Value) != "" {
-		sysPrompt = strings.TrimSpace(sysSetting.Value)
-	}
-	if strings.TrimSpace(routerPrompt) != "" {
-		sysPrompt += fmt.Sprintf("\n\nRouter (%s) Instructions:\n%s", routerName, strings.TrimSpace(routerPrompt))
+		basePersona = strings.TrimSpace(sysSetting.Value)
 	}
 
 	activeLang := strings.TrimSpace(reqLang)
@@ -808,8 +955,9 @@ func (s *Service) generateAssistantTurn(ctx context.Context, projectPath, reqLan
 			activeLang = strings.TrimSpace(langSetting.Value)
 		}
 	}
+	var suffixSys strings.Builder
 	if activeLang != "" {
-		sysPrompt += fmt.Sprintf("\n\nActive session language: %s. Respond in this language. If the user asks to switch to another language, respond in that requested language.", languageDisplayName(activeLang))
+		fmt.Fprintf(&suffixSys, "\n\nActive session language: %s. Respond in this language. If the user asks to switch to another language, respond in that requested language.", languageDisplayName(activeLang))
 	}
 
 	var allTools []llms.Tool
@@ -835,46 +983,54 @@ func (s *Service) generateAssistantTurn(ctx context.Context, projectPath, reqLan
 			}
 		}
 		if isProject {
-			sysPrompt += fmt.Sprintf("\nActive project folder: %s. Use read-only tools (list_files, read_file, search_files) to inspect the codebase. Do NOT modify files.", projectPath)
+			fmt.Fprintf(&suffixSys, "\nActive project folder: %s. Use read-only tools (list_files, read_file, search_files) to inspect the codebase. Do NOT modify files.", projectPath)
 		} else {
-			sysPrompt += "\nNo-folder mode: you have read-only filesystem tools (list_files, read_file, search_files) across the system. Do NOT modify files."
+			suffixSys.WriteString("\nNo-folder mode: you have read-only filesystem tools (list_files, read_file, search_files) across the system. Do NOT modify files.")
 		}
 	} else {
 		llmTools, toolExecutors = allTools, allExecs
 		if isProject {
-			sysPrompt += fmt.Sprintf("\nActive project folder: %s. You have workspace file, folder, and terminal tools (list_files, read_file, write_file, edit_file, delete_path, rename_or_move, create_folder, search_files, execute_command) sandboxed to this project. Use them directly when asked to inspect, edit, or run commands in the project.", projectPath)
+			fmt.Fprintf(&suffixSys, "\nActive project folder: %s. You have workspace file, folder, and terminal tools (list_files, read_file, write_file, edit_file, delete_path, rename_or_move, create_folder, search_files, execute_command) sandboxed to this project. Use them directly when asked to inspect, edit, or run commands in the project.", projectPath)
 		} else {
-			sysPrompt += "\nNo-folder mode: you have unrestricted filesystem and shell tools (list_files, read_file, write_file, edit_file, delete_path, rename_or_move, create_folder, search_files, execute_command). You can search, inspect, edit files anywhere on the machine, and run shell commands directly."
+			suffixSys.WriteString("\nNo-folder mode: you have unrestricted filesystem and shell tools (list_files, read_file, write_file, edit_file, delete_path, rename_or_move, create_folder, search_files, execute_command). You can search, inspect, edit files anywhere on the machine, and run shell commands directly.")
 		}
 	}
 
 	if strings.TrimSpace(skillContext) != "" {
-		sysPrompt += "\n\nActivated Skill Instructions:\n" + skillContext
+		suffixSys.WriteString("\n\nActivated Skill Instructions:\n" + skillContext)
 	}
 	if cmdInstr := buildSlashCommandInstruction(command); cmdInstr != "" {
-		sysPrompt += "\n\n" + cmdInstr
+		suffixSys.WriteString("\n\n" + cmdInstr)
 	}
 
-	msgs := []llms.MessageContent{
-		llms.TextParts(llms.ChatMessageTypeSystem, sysPrompt),
-	}
-	for _, m := range history {
-		role := llms.ChatMessageTypeHuman
-		if m.Role == "assistant" {
-			role = llms.ChatMessageTypeAI
+	buildSystemPrompt := func(routerName, routerPrompt string) string {
+		if strings.TrimSpace(routerPrompt) == "" {
+			return basePersona + suffixSys.String()
 		}
-		msgs = append(msgs, llms.TextParts(role, m.Content))
+		return basePersona + fmt.Sprintf("\n\nRouter (%s) Instructions:\n%s", routerName, strings.TrimSpace(routerPrompt)) + suffixSys.String()
 	}
 
 	var reasoningBuf strings.Builder
 	var thinkingBuf strings.Builder
 	var finalContent strings.Builder
 	var lastErr error
+	var lastSysPrompt string
 	succeeded := false
 
 	for _, cand := range candidates {
+		trace.RouterName = cand.RouterName
 		trace.Provider = cand.Provider.ProviderType
 		trace.Model = cand.ModelName
+		if onEvent != nil {
+			if rawRoute, err := json.Marshal(map[string]string{
+				"router_name": cand.RouterName,
+				"provider":    cand.Provider.ProviderType,
+				"model":       cand.ModelName,
+			}); err == nil {
+				onEvent("routing", cand.RouterName, string(rawRoute))
+			}
+		}
+
 		llm, err := agent.NewLLM(turnCtx, agent.ProviderConfig{
 			ProviderType: cand.Provider.ProviderType,
 			APIKey:       cand.Provider.APIKey,
@@ -886,14 +1042,44 @@ func (s *Service) generateAssistantTurn(ctx context.Context, projectPath, reqLan
 			continue
 		}
 
+		candSysPrompt := buildSystemPrompt(cand.RouterName, cand.RouterPrompt)
+		lastSysPrompt = candSysPrompt
+		msgs := []llms.MessageContent{
+			llms.TextParts(llms.ChatMessageTypeSystem, candSysPrompt),
+		}
+		for _, m := range history {
+			role := llms.ChatMessageTypeHuman
+			if m.Role == "assistant" {
+				role = llms.ChatMessageTypeAI
+			}
+			msgs = append(msgs, llms.TextParts(role, m.Content))
+		}
+
+		reasoningBuf.Reset()
+		thinkingBuf.Reset()
+		finalContent.Reset()
+		var candReasoningItems []model.ChatReasoningStep
+		var candToolCalls []model.ChatToolRecord
+
 		candFailedAtStart := false
 		const maxToolRounds = 16
 		for round := range maxToolRounds {
+			recordModelUsage(&trace.ModelUsages, cand.RouterName, cand.Provider.ProviderType, cand.ModelName)
+			if onEvent != nil {
+				if rawUsages, err := json.Marshal(trace.ModelUsages); err == nil {
+					onEvent("model_usage", "", string(rawUsages))
+				}
+			}
+
 			var inThinkTag bool
 			var tagCarry string
 			var roundText strings.Builder
+			var roundReasoning strings.Builder
 
 			callOpts := []llms.CallOption{}
+			if eff := toThinkingEffort(cand.EffortLevel); eff != "" {
+				callOpts = append(callOpts, llms.WithThinkingEffort(eff))
+			}
 			if len(llmTools) > 0 {
 				callOpts = append(callOpts, llms.WithTools(llmTools))
 			}
@@ -902,6 +1088,7 @@ func (s *Service) generateAssistantTurn(ctx context.Context, projectPath, reqLan
 					if len(reasoningChunk) > 0 {
 						chunkStr := string(reasoningChunk)
 						reasoningBuf.WriteString(chunkStr)
+						roundReasoning.WriteString(chunkStr)
 						if onEvent != nil {
 							onEvent("reasoning_delta", "Reasoning", chunkStr)
 						}
@@ -994,6 +1181,9 @@ func (s *Service) generateAssistantTurn(ctx context.Context, projectPath, reqLan
 					break
 				}
 				trace.DurationMs = time.Since(started).Milliseconds()
+				trace.ToolCalls = candToolCalls
+				trace.ToolCallsCount = len(candToolCalls)
+				trace.ReasoningItems = candReasoningItems
 				return fmt.Sprintf("Provider error: %v", lastErr), trace
 			}
 
@@ -1001,9 +1191,28 @@ func (s *Service) generateAssistantTurn(ctx context.Context, projectPath, reqLan
 			extractUsageIntoTrace(choice.GenerationInfo, &trace)
 
 			cleanContent, extractedThink := extractThinkBlocks(choice.Content)
+			if len(choice.ToolCalls) == 0 && strings.TrimSpace(cleanContent) == "" && round == 0 {
+				lastErr = errors.New("empty response content from model")
+				candFailedAtStart = true
+				break
+			}
 			for _, th := range extractedThink {
 				trace.ThinkingChars += len(th)
 				trace.ThinkingSteps = append(trace.ThinkingSteps, th)
+				candReasoningItems = append(candReasoningItems, model.ChatReasoningStep{
+					Content:    th,
+					RouterName: cand.RouterName,
+					Provider:   cand.Provider.ProviderType,
+					Model:      cand.ModelName,
+				})
+			}
+			if rChunk := strings.TrimSpace(roundReasoning.String()); rChunk != "" {
+				candReasoningItems = append(candReasoningItems, model.ChatReasoningStep{
+					Content:    rChunk,
+					RouterName: cand.RouterName,
+					Provider:   cand.Provider.ProviderType,
+					Model:      cand.ModelName,
+				})
 			}
 
 			if len(choice.ToolCalls) == 0 || round == maxToolRounds-1 {
@@ -1070,12 +1279,15 @@ func (s *Service) generateAssistantTurn(ctx context.Context, projectPath, reqLan
 				if onEvent != nil {
 					onEvent("tool_result", toolName, out)
 				}
-				trace.ToolCalls = append(trace.ToolCalls, model.ChatToolRecord{
-					ID:     tc.ID,
-					Name:   toolName,
-					Input:  toolArgs,
-					Output: out,
-					Status: status,
+				candToolCalls = append(candToolCalls, model.ChatToolRecord{
+					ID:         tc.ID,
+					Name:       toolName,
+					Input:      toolArgs,
+					Output:     out,
+					Status:     status,
+					RouterName: cand.RouterName,
+					Provider:   cand.Provider.ProviderType,
+					Model:      cand.ModelName,
 				})
 				msgs = append(msgs, llms.MessageContent{
 					Role: llms.ChatMessageTypeTool,
@@ -1091,9 +1303,13 @@ func (s *Service) generateAssistantTurn(ctx context.Context, projectPath, reqLan
 		}
 
 		if succeeded {
+			trace.ToolCalls = candToolCalls
+			trace.ReasoningItems = candReasoningItems
 			break
 		}
 		if !candFailedAtStart {
+			trace.ToolCalls = candToolCalls
+			trace.ReasoningItems = candReasoningItems
 			break
 		}
 	}
@@ -1113,6 +1329,14 @@ func (s *Service) generateAssistantTurn(ctx context.Context, projectPath, reqLan
 		if trimmed != "" {
 			trace.ThinkingChars = len(trimmed)
 			trace.ThinkingSteps = append(trace.ThinkingSteps, trimmed)
+			if len(trace.ReasoningItems) == 0 {
+				trace.ReasoningItems = append(trace.ReasoningItems, model.ChatReasoningStep{
+					Content:    trimmed,
+					RouterName: trace.RouterName,
+					Provider:   trace.Provider,
+					Model:      trace.Model,
+				})
+			}
 		}
 	}
 
@@ -1123,7 +1347,7 @@ func (s *Service) generateAssistantTurn(ctx context.Context, projectPath, reqLan
 		for _, m := range history {
 			totalChars += len(m.Content)
 		}
-		trace.PromptTokens = (len(sysPrompt) + totalChars) / 4
+		trace.PromptTokens = (len(lastSysPrompt) + totalChars) / 4
 	}
 	if trace.CompletionTokens == 0 {
 		trace.CompletionTokens = len(replyStr) / 4

@@ -235,7 +235,7 @@ onBeforeUnmount(() => {
       <!-- Telemetry Popover -->
       <div
         v-if="showMeterPopover"
-        class="absolute end-0 bottom-full z-50 mb-2 w-64 rounded-2xl border border-slate-200 bg-white p-4 text-xs shadow-xl dark:border-slate-700 dark:bg-slate-900"
+        class="absolute end-0 bottom-full z-50 mb-2 w-72 rounded-2xl border border-slate-200 bg-white p-4 text-xs shadow-xl dark:border-slate-700 dark:bg-slate-900"
       >
         <p class="mb-2 text-[11px] font-bold tracking-wide text-slate-500 uppercase dark:text-slate-400">
           {{ language('chat.meter.title') }}
@@ -271,11 +271,28 @@ onBeforeUnmount(() => {
               {{ chatStore.sessionMetrics.cachedTokens.toLocaleString() }}
             </span>
           </div>
-          <div class="flex items-start justify-between gap-2 border-t border-slate-100 pt-1.5 dark:border-slate-800">
-            <span class="shrink-0 text-slate-500 dark:text-slate-400">{{ language('chat.meter.models') }}</span>
-            <span class="truncate text-end font-mono font-semibold text-slate-800 dark:text-slate-100">
-              {{ chatStore.sessionMetrics.models.join(', ') || '-' }}
-            </span>
+          <div class="border-t border-slate-100 pt-2 dark:border-slate-800">
+            <p class="mb-1 text-[10px] font-bold tracking-wide text-slate-500 uppercase dark:text-slate-400">
+              {{ language('chat.meter.models') }}
+            </p>
+            <div v-if="chatStore.sessionMetrics.modelUsages.length" class="space-y-1">
+              <div
+                v-for="u in chatStore.sessionMetrics.modelUsages"
+                :key="u.key"
+                class="flex items-center justify-between gap-2"
+              >
+                <span
+                  :title="`${u.providerLabel} · ${u.model}`"
+                  class="min-w-0 truncate font-mono text-[11px] font-semibold text-slate-800 dark:text-slate-100"
+                >
+                  {{ u.providerLabel }} · {{ u.model }}
+                </span>
+                <span class="shrink-0 rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                  {{ u.calls }}×
+                </span>
+              </div>
+            </div>
+            <p v-else class="font-mono text-[11px] text-slate-400">-</p>
           </div>
         </div>
       </div>

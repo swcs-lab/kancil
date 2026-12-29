@@ -24,18 +24,38 @@ export const chatToolRecordSchema = z.object({
   input: z.string().optional().default(''),
   output: z.string().optional().default(''),
   status: z.string().optional().default('completed'),
+  router_name: z.string().optional().default(''),
+  provider: z.string().optional().default(''),
+  model: z.string().optional().default(''),
+})
+
+export const chatReasoningItemSchema = z.object({
+  content: z.string(),
+  router_name: z.string().optional().default(''),
+  provider: z.string().optional().default(''),
+  model: z.string().optional().default(''),
+})
+
+export const chatModelUsageSchema = z.object({
+  router_name: z.string().optional().default(''),
+  provider: z.string().optional().default(''),
+  model: z.string(),
+  calls: z.number().optional().default(1),
 })
 
 export const chatTracePayloadSchema = z.object({
   thinking_steps: z.array(z.string()).nullable().optional().transform((v) => v ?? []),
+  reasoning_items: z.array(chatReasoningItemSchema).nullable().optional().transform((v) => v ?? []),
   reasoning_chars: z.number().optional().default(0),
   thinking_chars: z.number().optional().default(0),
   tool_calls_count: z.number().optional().default(0),
   tool_calls: z.array(chatToolRecordSchema).nullable().optional().transform((v) => v ?? []),
+  model_usages: z.array(chatModelUsageSchema).nullable().optional().transform((v) => v ?? []),
   prompt_tokens: z.number().optional().default(0),
   completion_tokens: z.number().optional().default(0),
   cached_tokens: z.number().optional().default(0),
   duration_ms: z.number().optional().default(0),
+  router_name: z.string().optional().default(''),
   provider: z.string().optional().default(''),
   model: z.string().optional().default(''),
 })

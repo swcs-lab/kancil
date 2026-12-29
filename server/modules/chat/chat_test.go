@@ -4,9 +4,13 @@ import (
 	"context"
 	"testing"
 
+	"github.com/tmc/langchaingo/llms"
+
 	"kancil/server/config"
 	"kancil/server/modules/chat/model"
 	"kancil/server/modules/chat/service"
+	modelsModel "kancil/server/modules/models/model"
+	setupModel "kancil/server/modules/setup/model"
 )
 
 func TestChatSessionScopingAndTitleFallback(t *testing.T) {
@@ -99,5 +103,76 @@ func TestSessionLanguagePersistenceAndSwitch(t *testing.T) {
 
 	if err := db.First(&stored, "id = ?", sess.ID).Error; err != nil || stored.Language != "id" {
 		t.Fatalf("expected session language to remain 'id', got %q (err=%v)", stored.Language, err)
+	}
+}
+
+type mockOrchestratorLLM struct {
+	reply string
+}
+
+func (m *mockOrchestratorLLM) GenerateContent(_ context.Context, _ []llms.MessageContent, _ ...llms.CallOption) (*llms.ContentResponse, error) {
+	return &llms.ContentResponse{
+		Choices: []*llms.ContentChoice{{Content: m.reply}},
+	}, nil
+}
+
+func (m *mockOrchestratorLLM) Call(_ context.Context, _ string, _ ...llms.CallOption) (string, error) {
+	return m.reply, nil
+}
+
+func TestOrchestratorSelectionAndFailoverChain(t *testing.T) {
+	ctx := context.Background()
+
+	provOpenAI := setupModel.AIProvider{ID: 1, ProviderType: "openai", ModelName: "gpt-4o", IsActive: true}
+	provDeepSeek := setupModel.AIProvider{ID: 2, ProviderType: "command_code", ModelName: "deepseek/deepseek-v4.1-flash", IsActive: true}
+	providers := []setupModel.AIProvider{provOpenAI, provDeepSeek}
+
+	codingRouter := modelsModel.ModelRouter{
+		ID:               "r-coding",
+		Name:             "Coding",
+		SystemPrompt:     "Handle code tasks.",
+		FallbackMode:     "router",
+		FallbackRouterID: "r-research",
+		Entries: []modelsModel.ModelRouterEntry{
+			{ID: "e1", RouterID: "r-coding", ProviderID: 2, ProviderType: "command_code", ModelName: "deepseek/deepseek-v4.1-flash", EffortLevel: "high"},
+			{ID: "e2", RouterID: "r-coding", ProviderID: 1, ProviderType: "openai", ModelName: "gpt-4o", EffortLevel: "medium"},
+		},
+	}
+	researchRouter := modelsModel.ModelRouter{
+		ID:               "r-research",
+		Name:             "Research",
+		SystemPrompt:     "Handle research tasks.",
+		FallbackMode:     "router",
+		FallbackRouterID: "r-coding", // circular check
+		Entries: []modelsModel.ModelRouterEntry{
+			{ID: "e3", RouterID: "r-research", ProviderID: 1, ProviderType: "openai", ModelName: "o3-mini", EffortLevel: "low"},
+		},
+	}
+	allRouters := []modelsModel.ModelRouter{codingRouter, researchRouter}
+
+	// 1. Orchestrator replies NONE -> bypass routers and use Orchestrator directly
+	matchedNone, err := service.SelectRouterWithOrchestrator(ctx, &mockOrchestratorLLM{reply: "NONE"}, allRouters, "halo apa kabar?", "low")
+	if err != nil || matchedNone != nil {
+		t.Fatalf("expected nil matched router for NONE, got %+v (err=%v)", matchedNone, err)
+	}
+	directCands := service.BuildExecutionCandidates(providers, allRouters, matchedNone, &provOpenAI, "gpt-4o-mini", "low")
+	if len(directCands) != 1 || directCands[0].RouterName != "Orchestrator" || directCands[0].ModelName != "gpt-4o-mini" {
+		t.Fatalf("expected direct Orchestrator candidate, got %+v", directCands)
+	}
+
+	// 2. Orchestrator picks Coding -> builds #1 -> #2 -> Research (#3) without infinite loop
+	matchedCoding, err := service.SelectRouterWithOrchestrator(ctx, &mockOrchestratorLLM{reply: "Coding"}, allRouters, "fix go bug", "low")
+	if err != nil || matchedCoding == nil || matchedCoding.ID != "r-coding" {
+		t.Fatalf("expected Coding router, got %+v (err=%v)", matchedCoding, err)
+	}
+	chainCands := service.BuildExecutionCandidates(providers, allRouters, matchedCoding, &provOpenAI, "gpt-4o-mini", "low")
+	if len(chainCands) != 3 {
+		t.Fatalf("expected 3 deduplicated chain candidates (#1, #2, fallback router), got %d: %+v", len(chainCands), chainCands)
+	}
+	if chainCands[0].RouterName != "Coding" || chainCands[1].RouterName != "Coding" || chainCands[2].RouterName != "Research" {
+		t.Fatalf("unexpected per-candidate RouterName attribution: %+v", chainCands)
+	}
+	if chainCands[2].RouterPrompt != "Handle research tasks." {
+		t.Fatalf("expected fallback candidate to carry target router prompt, got %q", chainCands[2].RouterPrompt)
 	}
 }

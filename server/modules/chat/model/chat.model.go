@@ -30,26 +30,48 @@ type ChatMessage struct {
 
 // ChatToolRecord stores a single executed tool call for persistence in trace_json.
 type ChatToolRecord struct {
-	ID     string `json:"id"`
-	Name   string `json:"name"`
-	Input  string `json:"input"`
-	Output string `json:"output"`
-	Status string `json:"status"`
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	Input      string `json:"input"`
+	Output     string `json:"output"`
+	Status     string `json:"status"`
+	RouterName string `json:"router_name,omitempty"`
+	Provider   string `json:"provider,omitempty"`
+	Model      string `json:"model,omitempty"`
 }
 
-// ChatTracePayload stores structured thinking/reasoning steps and token telemetry for an assistant turn.
+// ChatReasoningStep stores a thinking/reasoning block with its routing attribution.
+type ChatReasoningStep struct {
+	Content    string `json:"content"`
+	RouterName string `json:"router_name,omitempty"`
+	Provider   string `json:"provider,omitempty"`
+	Model      string `json:"model,omitempty"`
+}
+
+// ChatModelUsage tracks total invocation count of a provider + model inside a session turn.
+type ChatModelUsage struct {
+	RouterName string `json:"router_name,omitempty"`
+	Provider   string `json:"provider"`
+	Model      string `json:"model"`
+	Calls      int    `json:"calls"`
+}
+
+// ChatTracePayload stores structured thinking/reasoning steps, model call counts, and token telemetry for an assistant turn.
 type ChatTracePayload struct {
-	ThinkingSteps    []string         `json:"thinking_steps,omitempty"`
-	ToolCalls        []ChatToolRecord `json:"tool_calls,omitempty"`
-	ReasoningChars   int              `json:"reasoning_chars"`
-	ThinkingChars    int              `json:"thinking_chars"`
-	ToolCallsCount   int              `json:"tool_calls_count"`
-	PromptTokens     int              `json:"prompt_tokens"`
-	CompletionTokens int              `json:"completion_tokens"`
-	CachedTokens     int              `json:"cached_tokens"`
-	DurationMs       int64            `json:"duration_ms"`
-	Provider         string           `json:"provider,omitempty"`
-	Model            string           `json:"model,omitempty"`
+	ThinkingSteps    []string            `json:"thinking_steps,omitempty"`
+	ReasoningItems   []ChatReasoningStep `json:"reasoning_items,omitempty"`
+	ToolCalls        []ChatToolRecord    `json:"tool_calls,omitempty"`
+	ModelUsages      []ChatModelUsage    `json:"model_usages,omitempty"`
+	ReasoningChars   int                 `json:"reasoning_chars"`
+	ThinkingChars    int                 `json:"thinking_chars"`
+	ToolCallsCount   int                 `json:"tool_calls_count"`
+	PromptTokens     int                 `json:"prompt_tokens"`
+	CompletionTokens int                 `json:"completion_tokens"`
+	CachedTokens     int                 `json:"cached_tokens"`
+	DurationMs       int64               `json:"duration_ms"`
+	RouterName       string              `json:"router_name,omitempty"`
+	Provider         string              `json:"provider,omitempty"`
+	Model            string              `json:"model,omitempty"`
 }
 
 // TableName sets the SQLite table name.

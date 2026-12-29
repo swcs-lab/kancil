@@ -10,8 +10,13 @@ import {
 import { workspaceService } from '@/services/workspace.service'
 import { useLanguageStore } from '@/stores/languageStore'
 import { useTabStore } from '@/stores/tabStore'
-import type { AgentToolCall, AgentTraceData } from '@/components/chat/AgentTraceBlock.vue'
+import type {
+  AgentTimelineItem,
+  AgentToolCall,
+  AgentTraceData,
+} from '@/components/chat/AgentTraceBlock.vue'
 import type { AgentResultItem, AssistantBlock } from '@/components/chat/ChatResultListBlock.vue'
+import { PROVIDERS } from '@/utils/providersCatalog'
 
 export interface CodeSnippetRef {
   id: string
@@ -187,7 +192,30 @@ export const useChatStore = defineStore('chat', () => {
     let reasoningChars = 0
     let toolCallsCount = 0
     let cachedTokens = 0
-    const models = new Set<string>()
+    const usageMap = new Map<
+      string,
+      { key: string; provider: string; providerLabel: string; model: string; calls: number }
+    >()
+
+    const addUsage = (provider: string, model: string, calls: number) => {
+      const m = model.trim()
+      if (!m) return
+      const p = provider.trim()
+      const key = `${p.toLowerCase()}::${m.toLowerCase()}`
+      const provLabel = PROVIDERS.find((item) => item.id === p)?.label || p || '-'
+      const existing = usageMap.get(key)
+      if (existing) {
+        existing.calls += calls
+      } else {
+        usageMap.set(key, {
+          key,
+          provider: p,
+          providerLabel: provLabel,
+          model: m,
+          calls,
+        })
+      }
+    }
 
     for (const m of msgs) {
       if (m.traceMeta) {
@@ -197,14 +225,19 @@ export const useChatStore = defineStore('chat', () => {
         reasoningChars += m.traceMeta.reasoning_chars || 0
         toolCallsCount += m.traceMeta.tool_calls_count || 0
         cachedTokens += m.traceMeta.cached_tokens || 0
-        if (m.traceMeta.model) {
-          models.add(m.traceMeta.model)
+        if (m.traceMeta.model_usages && m.traceMeta.model_usages.length > 0) {
+          for (const u of m.traceMeta.model_usages) {
+            addUsage(u.provider || '', u.model, u.calls || 1)
+          }
+        } else if (m.traceMeta.model) {
+          addUsage(m.traceMeta.provider || '', m.traceMeta.model, 1)
         }
       } else {
         promptTokens += Math.ceil((m.text?.length || 0) / 4)
       }
     }
 
+    const modelUsages = Array.from(usageMap.values())
     const totalTokens = promptTokens + completionTokens
     const contextMax = 128000
     const contextPercent = Math.min(100, Math.round((totalTokens / contextMax) * 100))
@@ -217,7 +250,8 @@ export const useChatStore = defineStore('chat', () => {
       reasoningChars,
       toolCallsCount,
       cachedTokens,
-      models: Array.from(models),
+      modelUsages,
+      models: modelUsages.map((u) => u.model),
     }
   })
 
@@ -344,38 +378,85 @@ export const useChatStore = defineStore('chat', () => {
     }
   }
 
+  function buildCompletedTrace(meta: ChatTracePayload, finishedLabel: string): AgentTraceData | undefined {
+    if (
+      meta.thinking_steps.length === 0 &&
+      meta.reasoning_items.length === 0 &&
+      meta.tool_calls.length === 0 &&
+      meta.duration_ms <= 0
+    ) {
+      return undefined
+    }
+    const mappedTools: AgentToolCall[] = meta.tool_calls.map((tc) => ({
+      id: tc.id,
+      name: tc.name,
+      status:
+        tc.status === 'failed'
+          ? 'failed'
+          : tc.status === 'running'
+            ? 'running'
+            : 'completed',
+      input: tc.input,
+      output: tc.output,
+      routerName: tc.router_name || meta.router_name || '',
+      provider: tc.provider || meta.provider || '',
+      model: tc.model || meta.model || '',
+    }))
+    const timeline: AgentTimelineItem[] = []
+    if (meta.reasoning_items.length > 0) {
+      meta.reasoning_items.forEach((ri, idx) => {
+        timeline.push({
+          id: `reason-${idx}`,
+          type: 'reasoning',
+          title: idx === 0 ? 'Plan:' : undefined,
+          bullets: [ri.content],
+          routerName: ri.router_name || meta.router_name || '',
+          provider: ri.provider || meta.provider || '',
+          model: ri.model || meta.model || '',
+        })
+      })
+    } else if (meta.thinking_steps.length > 0) {
+      timeline.push({
+        id: 'reason-0',
+        type: 'reasoning',
+        title: 'Plan:',
+        bullets: meta.thinking_steps,
+        routerName: meta.router_name || '',
+        provider: meta.provider || '',
+        model: meta.model || '',
+      })
+    }
+    for (const tc of mappedTools) {
+      timeline.push({
+        id: `tool-${tc.id}`,
+        type: 'tool',
+        tool: tc,
+      })
+    }
+    return {
+      thinkingStatus: 'completed',
+      reasoningSummary: finishedLabel,
+      reasoningSteps: meta.thinking_steps,
+      toolCalls: mappedTools,
+      timeline,
+      routerName: meta.router_name || '',
+      provider: meta.provider || '',
+      model: meta.model || '',
+    }
+  }
+
   function mapBackendMessages(msgs: BackendChatMessage[]): ChatMessage[] {
     const { language } = useLanguageStore()
     return msgs.map((m) => {
       const parsedMeta = parseTraceJSON(m.trace_json)
-      let trace: AgentTraceData | undefined
-      if (
-        parsedMeta &&
-        (parsedMeta.thinking_steps.length > 0 ||
-          parsedMeta.tool_calls.length > 0 ||
-          parsedMeta.duration_ms > 0)
-      ) {
-        const mappedTools: AgentToolCall[] = parsedMeta.tool_calls.map((tc) => ({
-          id: tc.id,
-          name: tc.name,
-          status:
-            tc.status === 'failed'
-              ? 'failed'
-              : tc.status === 'running'
-                ? 'running'
-                : 'completed',
-          input: tc.input,
-          output: tc.output,
-        }))
-        trace = {
-          thinkingStatus: 'completed',
-          reasoningSummary: language('chat.trace.finished_in', {
-            duration: formatTraceDuration(parsedMeta.duration_ms),
-          }),
-          reasoningSteps: parsedMeta.thinking_steps,
-          toolCalls: mappedTools,
-        }
-      }
+      const trace = parsedMeta
+        ? buildCompletedTrace(
+            parsedMeta,
+            language('chat.trace.finished_in', {
+              duration: formatTraceDuration(parsedMeta.duration_ms),
+            }),
+          )
+        : undefined
       return {
         id: String(m.id),
         role: m.role === 'assistant' ? 'assistant' : 'user',
@@ -506,14 +587,17 @@ export const useChatStore = defineStore('chat', () => {
       },
       traceMeta: {
         thinking_steps: [],
+        reasoning_items: [],
         reasoning_chars: 0,
         thinking_chars: 0,
         tool_calls_count: 0,
         tool_calls: [],
+        model_usages: [],
         prompt_tokens: 0,
         completion_tokens: 0,
         cached_tokens: 0,
         duration_ms: 0,
+        router_name: '',
         provider: '',
         model: '',
       },
@@ -522,6 +606,7 @@ export const useChatStore = defineStore('chat', () => {
     target.messages.push(assistantMsg)
     isResponding.value = true
 
+    const activeRoute = { routerName: '', provider: '', model: '' }
     const getMsg = () => target.messages.find((m) => m.id === msgId)
 
     const titlePromise =
@@ -562,17 +647,22 @@ export const useChatStore = defineStore('chat', () => {
               steps[steps.length - 1] = `${steps[steps.length - 1]}${ev.content}`
             }
             const existingTimeline = current.trace.timeline ?? []
-            const reasonIdx = existingTimeline.findIndex((item) => item.id === `tl-${msgId}-reason`)
-            const reasonItem = {
-              id: `tl-${msgId}-reason`,
-              type: 'reasoning' as const,
+            const reasonKey = `${activeRoute.routerName}:${activeRoute.provider}:${activeRoute.model}`
+            const reasonId = `tl-${msgId}-reason-${reasonKey}`
+            const reasonIdx = existingTimeline.findIndex((item) => item.id === reasonId)
+            const reasonItem: AgentTimelineItem = {
+              id: reasonId,
+              type: 'reasoning',
               title: ev.title || 'Thinking',
               bullets: [...steps],
+              routerName: activeRoute.routerName,
+              provider: activeRoute.provider,
+              model: activeRoute.model,
             }
             if (reasonIdx >= 0) {
               existingTimeline[reasonIdx] = reasonItem
             } else {
-              existingTimeline.unshift(reasonItem)
+              existingTimeline.push(reasonItem)
             }
             current.trace.timeline = [...existingTimeline]
             if (current.traceMeta) {
@@ -589,6 +679,42 @@ export const useChatStore = defineStore('chat', () => {
         onTrace: (ev) => {
           const current = getMsg()
           if (!current) return
+          if (ev.item_type === 'routing') {
+            try {
+              const info = JSON.parse(ev.content || '{}') as {
+                router_name?: string
+                provider?: string
+                model?: string
+              }
+              activeRoute.routerName = info.router_name || ev.title || ''
+              activeRoute.provider = info.provider || ''
+              activeRoute.model = info.model || ''
+              if (current.trace) {
+                current.trace.routerName = activeRoute.routerName
+                current.trace.provider = activeRoute.provider
+                current.trace.model = activeRoute.model
+              }
+              if (current.traceMeta) {
+                current.traceMeta.router_name = activeRoute.routerName
+                current.traceMeta.provider = activeRoute.provider
+                current.traceMeta.model = activeRoute.model
+              }
+            } catch {
+              // ignore malformed routing payload
+            }
+            return
+          }
+          if (ev.item_type === 'model_usage') {
+            try {
+              const usages = JSON.parse(ev.content || '[]') as ChatTracePayload['model_usages']
+              if (current.traceMeta && Array.isArray(usages)) {
+                current.traceMeta.model_usages = usages
+              }
+            } catch {
+              // ignore malformed model_usage payload
+            }
+            return
+          }
           if (ev.item_type === 'artifact_created') {
             try {
               const art = JSON.parse(ev.content || '{}') as ChatArtifact
@@ -638,6 +764,9 @@ export const useChatStore = defineStore('chat', () => {
               name: ev.tool_name || ev.title || 'tool',
               status: 'running',
               input: ev.tool_input || ev.content || '',
+              routerName: activeRoute.routerName,
+              provider: activeRoute.provider,
+              model: activeRoute.model,
             }
             current.trace.toolCalls = [...current.trace.toolCalls, toolCall]
             current.trace.timeline = [
@@ -691,34 +820,12 @@ export const useChatStore = defineStore('chat', () => {
           current.text = res.assistant_message.content
           if (meta) {
             current.traceMeta = meta
-            if (
-              meta.thinking_steps.length > 0 ||
-              meta.tool_calls.length > 0 ||
-              meta.duration_ms > 0
-            ) {
-              const mappedTools: AgentToolCall[] = meta.tool_calls.map((tc) => ({
-                id: tc.id,
-                name: tc.name,
-                status:
-                  tc.status === 'failed'
-                    ? 'failed'
-                    : tc.status === 'running'
-                      ? 'running'
-                      : 'completed',
-                input: tc.input,
-                output: tc.output,
-              }))
-              current.trace = {
-                thinkingStatus: 'completed',
-                reasoningSummary: language('chat.trace.finished_in', {
-                  duration: formatTraceDuration(meta.duration_ms),
-                }),
-                reasoningSteps: meta.thinking_steps,
-                toolCalls: mappedTools,
-              }
-            } else {
-              current.trace = undefined
-            }
+            current.trace = buildCompletedTrace(
+              meta,
+              language('chat.trace.finished_in', {
+                duration: formatTraceDuration(meta.duration_ms),
+              }),
+            )
           } else {
             current.trace = undefined
           }

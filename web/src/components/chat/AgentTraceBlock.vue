@@ -12,6 +12,7 @@ import {
 } from 'vue-icons-plus/hi2'
 import { RiBrainLine as Brain } from 'vue-icons-plus/ri'
 import { useLanguageStore } from '@/stores/languageStore'
+import { PROVIDERS } from '@/utils/providersCatalog'
 
 const { language } = useLanguageStore()
 
@@ -25,6 +26,9 @@ export interface AgentToolCall {
   status: 'running' | 'completed' | 'failed'
   input: string
   output?: string
+  routerName?: string
+  provider?: string
+  model?: string
 }
 
 export type AgentTimelineItem =
@@ -33,6 +37,9 @@ export type AgentTimelineItem =
       type: 'thinking'
       label: string
       active?: boolean
+      routerName?: string
+      provider?: string
+      model?: string
     }
   | {
       id: string
@@ -40,6 +47,9 @@ export type AgentTimelineItem =
       title?: string
       bullets: string[]
       active?: boolean
+      routerName?: string
+      provider?: string
+      model?: string
     }
   | {
       id: string
@@ -54,6 +64,9 @@ export interface AgentTraceData {
   reasoningSteps: string[]
   toolCalls: AgentToolCall[]
   timeline?: AgentTimelineItem[]
+  routerName?: string
+  provider?: string
+  model?: string
 }
 
 const props = defineProps<{
@@ -165,6 +178,19 @@ function getToolIcon(kind?: AgentToolKind) {
   }
 }
 
+function formatRouteAttribution(meta: {
+  routerName?: string
+  provider?: string
+  model?: string
+}): string {
+  const router = (meta.routerName || props.trace.routerName || '').trim()
+  const rawProv = (meta.provider || props.trace.provider || '').trim()
+  const provLabel =
+    PROVIDERS.find((p) => p.id === rawProv)?.label || rawProv
+  const model = (meta.model || props.trace.model || '').trim()
+  return [router, provLabel, model].filter(Boolean).join(' · ')
+}
+
 function getToolPrefix(kind?: AgentToolKind) {
   switch (kind) {
     case 'web_search':
@@ -222,11 +248,20 @@ function getToolPrefix(kind?: AgentToolKind) {
               />
               <span :class="item.active ? 'ai-text-shimmer' : ''">{{ language('chat.trace.thinking') }}</span>
             </span>
-            <ChevronDown
-              v-if="openItemIds[item.id]"
-              class="size-3.5 shrink-0 text-slate-400"
-            />
-            <ChevronRight v-else class="size-3.5 shrink-0 text-slate-400" />
+            <span class="flex shrink-0 items-center gap-1.5">
+              <span
+                v-if="formatRouteAttribution(item)"
+                :title="formatRouteAttribution(item)"
+                class="max-w-[230px] truncate rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-normal text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+              >
+                {{ formatRouteAttribution(item) }}
+              </span>
+              <ChevronDown
+                v-if="openItemIds[item.id]"
+                class="size-3.5 shrink-0 text-slate-400"
+              />
+              <ChevronRight v-else class="size-3.5 shrink-0 text-slate-400" />
+            </span>
           </button>
 
           <div
@@ -254,11 +289,20 @@ function getToolPrefix(kind?: AgentToolKind) {
               />
               <span :class="isReasoningActive(item, idx) ? 'ai-text-shimmer' : ''">{{ language('chat.trace.reasoning') }}</span>
             </span>
-            <ChevronDown
-              v-if="openItemIds[item.id]"
-              class="size-3.5 shrink-0 text-slate-400"
-            />
-            <ChevronRight v-else class="size-3.5 shrink-0 text-slate-400" />
+            <span class="flex shrink-0 items-center gap-1.5">
+              <span
+                v-if="formatRouteAttribution(item)"
+                :title="formatRouteAttribution(item)"
+                class="max-w-[230px] truncate rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-normal text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+              >
+                {{ formatRouteAttribution(item) }}
+              </span>
+              <ChevronDown
+                v-if="openItemIds[item.id]"
+                class="size-3.5 shrink-0 text-slate-400"
+              />
+              <ChevronRight v-else class="size-3.5 shrink-0 text-slate-400" />
+            </span>
           </button>
 
           <div
@@ -316,14 +360,23 @@ function getToolPrefix(kind?: AgentToolKind) {
               </span>
             </div>
 
-            <ChevronDown
-              v-if="openItemIds[item.id]"
-              class="size-3.5 shrink-0 text-slate-400"
-            />
-            <ChevronRight
-              v-else
-              class="size-3.5 shrink-0 text-slate-400 opacity-70 group-hover:opacity-100"
-            />
+            <span class="flex shrink-0 items-center gap-1.5">
+              <span
+                v-if="formatRouteAttribution(item.tool)"
+                :title="formatRouteAttribution(item.tool)"
+                class="max-w-[230px] truncate rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-normal text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+              >
+                {{ formatRouteAttribution(item.tool) }}
+              </span>
+              <ChevronDown
+                v-if="openItemIds[item.id]"
+                class="size-3.5 shrink-0 text-slate-400"
+              />
+              <ChevronRight
+                v-else
+                class="size-3.5 shrink-0 text-slate-400 opacity-70 group-hover:opacity-100"
+              />
+            </span>
           </button>
 
           <div
