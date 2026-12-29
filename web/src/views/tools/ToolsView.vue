@@ -307,6 +307,7 @@ onMounted(() => {
                 </button>
                 <button
                   type="button"
+                  :title="language('common.action.edit')"
                   :aria-label="language('common.action.edit')"
                   class="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-200/70 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                   @click="openEditModal(item)"
@@ -315,6 +316,7 @@ onMounted(() => {
                 </button>
                 <button
                   type="button"
+                  :title="language('common.action.delete')"
                   :aria-label="language('common.action.delete')"
                   class="rounded-lg p-1.5 text-slate-400 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
                   @click="pendingDeleteServer = item"
@@ -355,30 +357,32 @@ onMounted(() => {
     </main>
 
     <!-- Add / Edit MCP Modal -->
-    <div
-      v-if="modalOpen"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
-      @click.self="modalOpen = false"
-    >
+    <Teleport to="body">
       <div
-        class="w-full max-w-lg rounded-2xl border border-slate-200 bg-[#f8fafc] p-5 shadow-xl dark:border-slate-800 dark:bg-[#0b1120]"
+        v-if="modalOpen"
+        class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4"
       >
-        <div class="mb-4 flex items-center justify-between">
-          <h2 class="text-sm font-extrabold text-slate-800 dark:text-slate-100">
-            {{
-              editingId
-                ? language('workspace.tools.edit_mcp')
-                : language('workspace.tools.add_mcp')
-            }}
-          </h2>
-          <button
-            type="button"
-            class="rounded-lg p-1 text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800"
-            @click="modalOpen = false"
-          >
-            <X class="size-4" />
-          </button>
-        </div>
+        <div
+          class="w-full max-w-lg rounded-2xl border border-slate-200 bg-[#f8fafc] p-5 shadow-xl dark:border-slate-800 dark:bg-[#0b1120]"
+        >
+          <div class="mb-4 flex items-center justify-between">
+            <h2 class="text-sm font-extrabold text-slate-800 dark:text-slate-100">
+              {{
+                editingId
+                  ? language('workspace.tools.edit_mcp')
+                  : language('workspace.tools.add_mcp')
+              }}
+            </h2>
+            <button
+              type="button"
+              :title="language('common.action.close')"
+              :aria-label="language('common.action.close')"
+              class="rounded-lg p-1 text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800"
+              @click="modalOpen = false"
+            >
+              <X class="size-4" />
+            </button>
+          </div>
 
         <div class="space-y-3 text-xs">
           <div>
@@ -566,6 +570,7 @@ onMounted(() => {
         </div>
       </div>
     </div>
+    </Teleport>
 
     <ConfirmDialog
       :open="Boolean(pendingDeleteServer)"

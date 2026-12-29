@@ -15,7 +15,11 @@
       "search": "Поиск",
       "show_password": "Показать пароль",
       "hide_password": "Скрыть пароль",
-      "copy_path": "Копировать полный путь"
+      "copy_path": "Копировать полный путь",
+      "zoom_in": "Увеличить",
+      "zoom_out": "Уменьшить",
+      "home": "Домой",
+      "expand_collapse": "Развернуть или свернуть"
     },
     "status": {
       "loading": "Загрузка...",
@@ -623,7 +627,9 @@
       "fallback_target_router_label": "Целевой роутер",
       "fallback_error": "Ошибка",
       "fallback_router": "К другому маршруту",
-      "fallback_orchestrator": "Через оркестратор"
+      "fallback_orchestrator": "Через оркестратор",
+      "move_up": "Переместить вверх",
+      "move_down": "Переместить вниз"
     }
   }
 }

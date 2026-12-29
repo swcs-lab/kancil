@@ -300,6 +300,7 @@ onBeforeUnmount(() => {
     <!-- 3. Submit Button -->
     <button
       type="submit"
+      :title="language('chat.aria.send')"
       :aria-label="language('chat.aria.send')"
       :disabled="!canSend"
       class="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#1d63dc] text-white transition hover:bg-[#1552bc] disabled:opacity-45"

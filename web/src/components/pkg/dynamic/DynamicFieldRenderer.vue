@@ -10,6 +10,7 @@ import { RiPlugLine as PlugZap } from 'vue-icons-plus/ri'
 import DynamicCol from '@/components/pkg/dynamic/DynamicCol.vue'
 import DynamicPassword from '@/components/pkg/dynamic/DynamicPassword.vue'
 import DynamicSelect from '@/components/pkg/dynamic/DynamicSelect.vue'
+import DynamicSwitch from '@/components/pkg/dynamic/DynamicSwitch.vue'
 import type {
   DynamicFormField,
   DynamicFormFieldOption,
@@ -75,21 +76,13 @@ async function handleActionButtonClick() {
           {{ field.placeholder }}
         </p>
       </div>
-      <button
+      <DynamicSwitch
         :id="field.key"
-        type="button"
-        role="switch"
-        :aria-checked="boolValue"
+        :model-value="boolValue"
         :disabled="disabled || field.disabled"
-        class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200"
-        :class="boolValue ? 'bg-[#1d63dc]' : 'bg-slate-300 dark:bg-slate-700'"
-        @click="handleToggle"
-      >
-        <span
-          class="pointer-events-none inline-block size-5 transform rounded-full bg-white shadow-xs transition duration-200"
-          :class="boolValue ? 'translate-x-5' : 'translate-x-0'"
-        />
-      </button>
+        :title="field.label"
+        @toggle="handleToggle"
+      />
     </div>
 
     <div v-else-if="field.type === 'button'" class="space-y-2">

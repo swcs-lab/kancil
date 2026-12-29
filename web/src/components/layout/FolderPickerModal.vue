@@ -52,48 +52,52 @@ function confirmSelection() {
 </script>
 
 <template>
-  <div
-    v-if="props.open"
-    class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 px-4"
-    @click.self="emit('close')"
-  >
+  <Teleport to="body">
     <div
-      class="flex max-h-[80vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-200 bg-[#f8fafc] shadow-xl dark:border-slate-800 dark:bg-slate-900"
+      v-if="props.open"
+      class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 px-4"
     >
-      <!-- Header -->
-      <div class="flex items-center justify-between border-b border-slate-200/80 px-4 py-3 dark:border-slate-800">
-        <h2 class="text-sm font-bold text-slate-800 dark:text-slate-100">
-          {{ language('workspace.folder_picker.title') }}
-        </h2>
-        <button
-          type="button"
-          :aria-label="language('common.action.close')"
-          class="rounded-lg p-1 text-slate-500 transition hover:bg-slate-200/70 dark:text-slate-400 dark:hover:bg-slate-800"
-          @click="emit('close')"
-        >
-          <X class="size-4" />
-        </button>
-      </div>
+      <div
+        class="flex max-h-[80vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-200 bg-[#f8fafc] shadow-xl dark:border-slate-800 dark:bg-slate-900"
+      >
+        <!-- Header -->
+        <div class="flex items-center justify-between border-b border-slate-200/80 px-4 py-3 dark:border-slate-800">
+          <h2 class="text-sm font-bold text-slate-800 dark:text-slate-100">
+            {{ language('workspace.folder_picker.title') }}
+          </h2>
+          <button
+            type="button"
+            :title="language('common.action.close')"
+            :aria-label="language('common.action.close')"
+            class="rounded-lg p-1 text-slate-500 transition hover:bg-slate-200/70 dark:text-slate-400 dark:hover:bg-slate-800"
+            @click="emit('close')"
+          >
+            <X class="size-4" />
+          </button>
+        </div>
 
-      <!-- Current Path Bar -->
-      <div class="flex items-center gap-1.5 border-b border-slate-200/70 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-950/50">
-        <button
-          type="button"
-          :disabled="!dirData?.parent || loading"
-          :title="language('workspace.folder_picker.up')"
-          class="rounded-lg border border-slate-200 p-1.5 text-slate-600 transition hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-          @click="dirData?.parent && loadPath(dirData.parent)"
-        >
-          <ArrowUp class="size-3.5" />
-        </button>
-        <button
-          type="button"
-          :disabled="!dirData?.home || loading"
-          class="rounded-lg border border-slate-200 p-1.5 text-slate-600 transition hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-          @click="dirData?.home && loadPath(dirData.home)"
-        >
-          <Home class="size-3.5" />
-        </button>
+        <!-- Current Path Bar -->
+        <div class="flex items-center gap-1.5 border-b border-slate-200/70 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-950/50">
+          <button
+            type="button"
+            :disabled="!dirData?.parent || loading"
+            :title="language('workspace.folder_picker.up')"
+            :aria-label="language('workspace.folder_picker.up')"
+            class="rounded-lg border border-slate-200 p-1.5 text-slate-600 transition hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+            @click="dirData?.parent && loadPath(dirData.parent)"
+          >
+            <ArrowUp class="size-3.5" />
+          </button>
+          <button
+            type="button"
+            :disabled="!dirData?.home || loading"
+            :title="language('common.action.home')"
+            :aria-label="language('common.action.home')"
+            class="rounded-lg border border-slate-200 p-1.5 text-slate-600 transition hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+            @click="dirData?.home && loadPath(dirData.home)"
+          >
+            <Home class="size-3.5" />
+          </button>
         <span class="min-w-0 flex-1 truncate font-mono text-xs text-slate-700 dark:text-slate-300">
           {{ dirData?.current || '...' }}
         </span>
@@ -143,6 +147,7 @@ function confirmSelection() {
           {{ language('workspace.folder_picker.select') }}
         </button>
       </div>
+      </div>
     </div>
-  </div>
+  </Teleport>
 </template>

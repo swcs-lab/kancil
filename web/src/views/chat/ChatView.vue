@@ -401,6 +401,8 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
               <span>/{{ activeCommandChip }}</span>
               <button
                 type="button"
+                :title="language('common.action.close')"
+                :aria-label="language('common.action.close')"
                 class="text-slate-400 hover:text-slate-700 dark:hover:text-white"
                 @click="activeCommandChip = null"
               >
@@ -415,6 +417,8 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
               <span>:skill/{{ sk.slug }}</span>
               <button
                 type="button"
+                :title="language('common.action.close')"
+                :aria-label="language('common.action.close')"
                 class="text-slate-400 hover:text-slate-700 dark:hover:text-white"
                 @click="attachedSkillChips = attachedSkillChips.filter((c) => c.slug !== sk.slug)"
               >
@@ -430,6 +434,8 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
               <span class="font-mono">{{ snip.fileName }} #L{{ snip.startLine }}-{{ snip.endLine }}</span>
               <button
                 type="button"
+                :title="language('common.action.close')"
+                :aria-label="language('common.action.close')"
                 class="text-slate-400 hover:text-slate-700 dark:hover:text-white"
                 @click="chatStore.removeAttachedSnippet(snip.id)"
               >
@@ -441,6 +447,7 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
           <div class="flex items-end gap-2">
           <button
             type="button"
+            :title="language('chat.aria.add_attachment')"
             :aria-label="language('chat.aria.add_attachment')"
             class="flex size-9 shrink-0 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-200/70 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-700/70 dark:hover:text-slate-100"
           >
@@ -717,6 +724,8 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
               <span>/{{ activeCommandChip }}</span>
               <button
                 type="button"
+                :title="language('common.action.close')"
+                :aria-label="language('common.action.close')"
                 class="text-slate-400 hover:text-slate-700 dark:hover:text-white"
                 @click="activeCommandChip = null"
               >
@@ -731,6 +740,8 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
               <span>:skill/{{ sk.slug }}</span>
               <button
                 type="button"
+                :title="language('common.action.close')"
+                :aria-label="language('common.action.close')"
                 class="text-slate-400 hover:text-slate-700 dark:hover:text-white"
                 @click="attachedSkillChips = attachedSkillChips.filter((c) => c.slug !== sk.slug)"
               >
@@ -746,6 +757,8 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
               <span class="font-mono">{{ snip.fileName }} #L{{ snip.startLine }}-{{ snip.endLine }}</span>
               <button
                 type="button"
+                :title="language('common.action.close')"
+                :aria-label="language('common.action.close')"
                 class="text-slate-400 hover:text-slate-700 dark:hover:text-white"
                 @click="chatStore.removeAttachedSnippet(snip.id)"
               >
@@ -757,6 +770,7 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
           <div class="flex items-end gap-2">
           <button
             type="button"
+            :title="language('chat.aria.add_attachment')"
             :aria-label="language('chat.aria.add_attachment')"
             class="flex size-9 shrink-0 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-200/70 dark:text-slate-400 dark:hover:bg-slate-700/70 dark:hover:text-slate-100"
           >

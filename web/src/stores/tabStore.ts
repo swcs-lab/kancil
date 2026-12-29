@@ -56,6 +56,7 @@ function projectIdFromScope(key: string): string | null {
 
 export const useTabStore = defineStore('workspaceTabs', () => {
   const activeScope = ref<string>(NO_PROJECT_SCOPE)
+  const pendingNewChatDraft = ref(false)
   const tabsByScope = ref<Record<string, WorkspaceTab[]>>({
     [NO_PROJECT_SCOPE]: [
       {
@@ -454,8 +455,14 @@ export const useTabStore = defineStore('workspaceTabs', () => {
     activeTabIdByScope.value[activeScope.value] = ''
   }
 
+  function setPendingNewChatDraft(value: boolean) {
+    pendingNewChatDraft.value = value
+  }
+
   return {
     activeScope,
+    pendingNewChatDraft,
+    setPendingNewChatDraft,
     tabs,
     activeTabId,
     activeTab,

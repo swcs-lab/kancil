@@ -15,7 +15,11 @@
       "search": "بحث",
       "show_password": "إظهار كلمة المرور",
       "hide_password": "إخفاء كلمة المرور",
-      "copy_path": "نسخ المسار الكامل"
+      "copy_path": "نسخ المسار الكامل",
+      "zoom_in": "تكبير",
+      "zoom_out": "تصغير",
+      "home": "الرئيسية",
+      "expand_collapse": "توسيع أو طي"
     },
     "status": {
       "loading": "جاري التحميل...",
@@ -623,7 +627,9 @@
       "fallback_target_router_label": "الموجه المستهدف",
       "fallback_error": "خطأ",
       "fallback_router": "إلى مسار آخر",
-      "fallback_orchestrator": "مع المنسق"
+      "fallback_orchestrator": "مع المنسق",
+      "move_up": "نقل لأعلى",
+      "move_down": "نقل لأسفل"
     }
   }
 }

@@ -1,12 +1,13 @@
 ---
 name: delete-confirmation
-description: Standard pattern requiring a custom ConfirmDialog popup before executing any delete, remove, or uninstall action across all Kancil UI views.
+description: Standard pattern requiring a custom ConfirmDialog popup before executing any delete, remove, or uninstall action across all Kancil UI views, with non-dismissible modal overlays.
 ---
 
-# Mandatory Delete Confirmation Skill
+# Mandatory Delete Confirmation & Non-Dismissible Modals Skill
 
 ## Rule
-Never execute a delete, uninstall, or remove API/store mutation directly on a single button click. Always open `ConfirmDialog.vue` (`@/components/common/ConfirmDialog.vue`) first, clearly stating what item is about to be deleted, and perform the destructive action only when the user clicks **Confirm / Delete**.
+1. Never execute a delete, uninstall, or remove API/store mutation directly on a single button click. Always open `ConfirmDialog.vue` (`@/components/common/ConfirmDialog.vue`) first, clearly stating what item is about to be deleted, and perform the destructive action only when the user clicks **Confirm / Delete**.
+2. `ConfirmDialog.vue` and all modal popups across `web/src/` MUST wrap their `fixed inset-0` overlay in `<Teleport to="body">` so they center properly over the full viewport, and MUST NOT close when clicking the overlay or outside the dialog (no `@click.self` close handlers).
 
 ## Usage Pattern
 1. Import `ConfirmDialog` from `@/components/common/ConfirmDialog.vue`.

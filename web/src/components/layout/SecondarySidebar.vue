@@ -741,6 +741,7 @@ function onSecondaryLeave(el: Element, done: () => void) {
 
       <button
         type="button"
+        :title="language('common.action.close')"
         :aria-label="language('common.action.close')"
         class="flex size-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-200/70 lg:hidden dark:text-slate-400 dark:hover:bg-slate-800"
         @click="emit('close')"
@@ -959,6 +960,8 @@ function onSecondaryLeave(el: Element, done: () => void) {
             </button>
             <button
               type="button"
+              :title="language('common.action.delete')"
+              :aria-label="language('common.action.delete')"
               class="shrink-0 rounded-lg p-1 text-slate-400 opacity-0 transition group-hover:opacity-100 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40"
               @click="pendingDeleteArtifact = art"
             >
@@ -1266,59 +1269,60 @@ function onSecondaryLeave(el: Element, done: () => void) {
     </div>
 
     <!-- Custom Explorer Create / Rename / Move Modal -->
-    <div
-      v-if="explorerModalMode"
-      class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4"
-      @click.self="explorerModalMode = null"
-    >
-      <form
-        class="w-full max-w-sm rounded-2xl border border-slate-200 bg-[#f8fafc] p-5 shadow-xl dark:border-slate-800 dark:bg-[#0b1120]"
-        @submit.prevent="submitExplorerModal"
+    <Teleport to="body">
+      <div
+        v-if="explorerModalMode"
+        class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4"
       >
-        <h3 class="text-sm font-extrabold text-slate-800 dark:text-slate-100">
-          {{
-            explorerModalMode === 'new-file'
-              ? language('workspace.explorer_modal.new_file_title')
-              : explorerModalMode === 'new-folder'
-                ? language('workspace.explorer_modal.new_folder_title')
-                : language('workspace.explorer_modal.rename_title')
-          }}
-        </h3>
-        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          {{ language('workspace.explorer_modal.path_hint') }}
-        </p>
-        <input
-          v-model="explorerModalValue"
-          type="text"
-          autofocus
-          :placeholder="language('workspace.explorer_modal.path_placeholder')"
-          class="mt-3 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 outline-none focus:border-[#1d63dc] focus:ring-2 focus:ring-[#1d63dc]/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-sky-500"
-        />
-        <p v-if="explorerModalError" class="mt-2 text-xs font-semibold text-red-600 dark:text-red-400">
-          {{ explorerModalError }}
-        </p>
-        <div class="mt-4 flex items-center justify-end gap-2">
-          <button
-            type="button"
-            class="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-            @click="explorerModalMode = null"
-          >
-            {{ language('common.action.cancel') }}
-          </button>
-          <button
-            type="submit"
-            :disabled="explorerModalSubmitting"
-            class="rounded-xl bg-[#1d63dc] px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-[#1552bc] disabled:opacity-50"
-          >
+        <form
+          class="w-full max-w-sm rounded-2xl border border-slate-200 bg-[#f8fafc] p-5 shadow-xl dark:border-slate-800 dark:bg-[#0b1120]"
+          @submit.prevent="submitExplorerModal"
+        >
+          <h3 class="text-sm font-extrabold text-slate-800 dark:text-slate-100">
             {{
-              explorerModalSubmitting
-                ? language('common.action.saving')
-                : language('common.action.save')
+              explorerModalMode === 'new-file'
+                ? language('workspace.explorer_modal.new_file_title')
+                : explorerModalMode === 'new-folder'
+                  ? language('workspace.explorer_modal.new_folder_title')
+                  : language('workspace.explorer_modal.rename_title')
             }}
-          </button>
-        </div>
-      </form>
-    </div>
+          </h3>
+          <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            {{ language('workspace.explorer_modal.path_hint') }}
+          </p>
+          <input
+            v-model="explorerModalValue"
+            type="text"
+            autofocus
+            :placeholder="language('workspace.explorer_modal.path_placeholder')"
+            class="mt-3 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 outline-none focus:border-[#1d63dc] focus:ring-2 focus:ring-[#1d63dc]/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-sky-500"
+          />
+          <p v-if="explorerModalError" class="mt-2 text-xs font-semibold text-red-600 dark:text-red-400">
+            {{ explorerModalError }}
+          </p>
+          <div class="mt-4 flex items-center justify-end gap-2">
+            <button
+              type="button"
+              class="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              @click="explorerModalMode = null"
+            >
+              {{ language('common.action.cancel') }}
+            </button>
+            <button
+              type="submit"
+              :disabled="explorerModalSubmitting"
+              class="rounded-xl bg-[#1d63dc] px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-[#1552bc] disabled:opacity-50"
+            >
+              {{
+                explorerModalSubmitting
+                  ? language('common.action.saving')
+                  : language('common.action.save')
+              }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </Teleport>
 
     <ConfirmDialog
       :open="Boolean(pendingDeleteEntry)"

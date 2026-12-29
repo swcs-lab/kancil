@@ -75,6 +75,8 @@ function onImageLoad(event: Event) {
       <div class="flex items-center gap-1">
         <button
           type="button"
+          :title="language('common.action.zoom_out')"
+          :aria-label="language('common.action.zoom_out')"
           class="rounded-md p-1 text-slate-500 transition hover:bg-slate-200/70 dark:text-slate-400 dark:hover:bg-slate-800"
           @click="zoom = Math.max(25, zoom - 25)"
         >
@@ -89,6 +91,8 @@ function onImageLoad(event: Event) {
         </button>
         <button
           type="button"
+          :title="language('common.action.zoom_in')"
+          :aria-label="language('common.action.zoom_in')"
           class="rounded-md p-1 text-slate-500 transition hover:bg-slate-200/70 dark:text-slate-400 dark:hover:bg-slate-800"
           @click="zoom = Math.min(300, zoom + 25)"
         >

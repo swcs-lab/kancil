@@ -54,6 +54,7 @@ function unlockInput() {
     <button
       type="button"
       tabindex="-1"
+      :title="visible ? language('common.action.hide_password') : language('common.action.show_password')"
       :aria-label="visible ? language('common.action.hide_password') : language('common.action.show_password')"
       class="absolute inset-y-0 right-0 flex items-center pr-2.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
       @click="visible = !visible"

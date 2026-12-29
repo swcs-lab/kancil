@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
 import { HiOutlineCheckCircle as CheckCircle, HiOutlineXMark as X } from 'vue-icons-plus/hi2'
+import { useLanguageStore } from '@/stores/languageStore'
 import { useToastStore } from '@/stores/toastStore'
 
 const toastStore = useToastStore()
 const { toasts } = storeToRefs(toastStore)
 const { dismissToast } = toastStore
+const { language } = useLanguageStore()
 </script>
 
 <template>
@@ -30,6 +32,8 @@ const { dismissToast } = toastStore
       </div>
       <button
         type="button"
+        :title="language('common.action.close')"
+        :aria-label="language('common.action.close')"
         class="rounded p-0.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
         @click="dismissToast(item.id)"
       >

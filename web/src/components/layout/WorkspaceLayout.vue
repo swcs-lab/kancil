@@ -69,10 +69,11 @@ const {
   toggleSecondary: toggleSecondaryState,
 } = sidebarStore
 const tabStore = useTabStore()
-const { tabs, activeTabId, activeTab } = storeToRefs(tabStore)
+const { tabs, activeTabId, activeTab, pendingNewChatDraft } = storeToRefs(tabStore)
 const {
   loadTabsForScope,
   switchScope,
+  setPendingNewChatDraft,
   setActiveTab,
   addChatTab,
   ensureChatTabActive,
@@ -109,7 +110,6 @@ const draggedTabIndex = ref<number | null>(null)
 const pendingRemoveProject = ref<ProjectEntry | null>(null)
 const pendingDeleteSession = ref<{ id: string; title: string } | null>(null)
 const tabsLoading = ref(route.name === 'home' || route.name === 'project')
-const preserveEmptyNewChat = ref(false)
 
 const hasTargetFolder = computed(() => Boolean(chatStore.currentFolder))
 const showWorkspaceTabs = computed(
@@ -253,9 +253,9 @@ async function syncRouteWorkspace() {
       chatStore.activeProjectId = null
       switchScope(null)
       await loadTabsForScope(null)
-      await chatStore.loadSessions(null, !preserveEmptyNewChat.value)
-      if (preserveEmptyNewChat.value) {
-        preserveEmptyNewChat.value = false
+      await chatStore.loadSessions(null, !pendingNewChatDraft.value)
+      if (pendingNewChatDraft.value) {
+        setPendingNewChatDraft(false)
         openOrReuseNewChatTab()
         chatStore.startNewChat()
       } else if (activeTab.value?.kind === 'chat' && activeTab.value.sessionId) {
@@ -313,7 +313,7 @@ async function handleUnlock() {
 }
 
 async function handleNewChat() {
-  preserveEmptyNewChat.value = true
+  setPendingNewChatDraft(true)
   chatStore.startNewChat()
   await loadTabsForScope(null)
   await chatStore.loadSessions(null, false)
@@ -324,7 +324,7 @@ async function handleNewChat() {
     await router.push('/')
     return
   }
-  preserveEmptyNewChat.value = false
+  setPendingNewChatDraft(false)
 }
 
 async function handleAddChatTab() {
@@ -641,6 +641,7 @@ async function navigateTo(path: string) {
         <div class="flex items-center gap-1">
           <button
             type="button"
+            :title="language('chat.aria.close_sidebar')"
             :aria-label="language('chat.aria.close_sidebar')"
             class="hidden size-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-200/70 hover:text-slate-900 lg:flex dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
             @click="sidebarOpen = false"
@@ -649,6 +650,7 @@ async function navigateTo(path: string) {
           </button>
           <button
             type="button"
+            :title="language('chat.aria.close_menu')"
             :aria-label="language('chat.aria.close_menu')"
             class="flex size-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-200/70 lg:hidden dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
             @click="mobileDrawerOpen = false"
@@ -743,6 +745,8 @@ async function navigateTo(path: string) {
               >
                 <button
                   type="button"
+                  :title="language('common.action.expand_collapse')"
+                  :aria-label="language('common.action.expand_collapse')"
                   class="shrink-0 rounded p-0.5 text-slate-400 transition hover:bg-slate-200/70 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                   @click.stop="toggleProjectAccordion(proj)"
                 >
@@ -763,6 +767,7 @@ async function navigateTo(path: string) {
                 </button>
                 <button
                   type="button"
+                  :title="language('common.action.delete')"
                   :aria-label="language('common.action.delete')"
                   class="shrink-0 rounded p-0.5 text-slate-400 opacity-0 transition group-hover:opacity-100 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
                   @click.stop="pendingRemoveProject = proj"
@@ -831,6 +836,7 @@ async function navigateTo(path: string) {
               </button>
               <button
                 type="button"
+                :title="language('common.action.delete')"
                 :aria-label="language('common.action.delete')"
                 class="shrink-0 rounded p-0.5 text-slate-400 opacity-0 transition group-hover:opacity-100 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
                 @click.stop="pendingDeleteSession = { id: sess.id, title: sess.title }"
@@ -891,6 +897,7 @@ async function navigateTo(path: string) {
         <div class="flex min-w-0 flex-1 items-center gap-1.5">
           <button
             type="button"
+            :title="language('chat.aria.open_menu')"
             :aria-label="language('chat.aria.open_menu')"
             class="flex size-8 shrink-0 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-200/70 lg:hidden dark:text-slate-300 dark:hover:bg-slate-800"
             @click="mobileDrawerOpen = true"
@@ -901,6 +908,7 @@ async function navigateTo(path: string) {
           <button
             v-if="!sidebarOpen"
             type="button"
+            :title="language('chat.aria.open_sidebar')"
             :aria-label="language('chat.aria.open_sidebar')"
             class="hidden size-8 shrink-0 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-200/70 lg:flex dark:text-slate-300 dark:hover:bg-slate-800"
             @click="sidebarOpen = true"
@@ -954,6 +962,7 @@ async function navigateTo(path: string) {
                 />
                 <button
                   type="button"
+                  :title="language('common.action.close')"
                   :aria-label="language('common.action.close')"
                   class="rounded p-0.5 text-slate-400 opacity-60 transition hover:bg-slate-300/60 hover:text-slate-800 group-hover:opacity-100 dark:hover:bg-slate-700 dark:hover:text-slate-100"
                   @click.stop="handleCloseTab(tab.id)"

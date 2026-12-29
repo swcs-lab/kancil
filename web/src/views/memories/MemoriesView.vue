@@ -439,6 +439,7 @@ onMounted(() => {
                 </div>
                 <button
                   type="button"
+                  :title="language('common.action.delete')"
                   :aria-label="language('common.action.delete')"
                   class="rounded-lg p-1.5 text-slate-400 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
                   @click="
@@ -526,6 +527,7 @@ onMounted(() => {
                     </button>
                     <button
                       type="button"
+                      :title="language('common.action.delete')"
                       :aria-label="language('common.action.delete')"
                       class="rounded-lg p-1.5 text-slate-400 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
                       @click="
@@ -599,6 +601,7 @@ onMounted(() => {
                 </div>
                 <button
                   type="button"
+                  :title="language('common.action.delete')"
                   :aria-label="language('common.action.delete')"
                   class="rounded-lg p-1.5 text-slate-400 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
                   @click="pendingDelete = { kind: 'directive', id: d.id, label: d.name }"

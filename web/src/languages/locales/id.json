@@ -15,7 +15,11 @@
       "search": "Cari",
       "show_password": "Tampilkan kata sandi",
       "hide_password": "Sembunyikan kata sandi",
-      "copy_path": "Salin path lengkap"
+      "copy_path": "Salin path lengkap",
+      "zoom_in": "Perbesar",
+      "zoom_out": "Perkecil",
+      "home": "Beranda",
+      "expand_collapse": "Buka atau tutup"
     },
     "status": {
       "loading": "Memuat...",
@@ -623,7 +627,9 @@
       "fallback_target_router_label": "Router Tujuan",
       "fallback_error": "Error",
       "fallback_router": "Ke Route Lain",
-      "fallback_orchestrator": "Dengan Orkestrator"
+      "fallback_orchestrator": "Dengan Orkestrator",
+      "move_up": "Geser ke atas",
+      "move_down": "Geser ke bawah"
     }
   }
 }

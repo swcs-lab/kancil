@@ -15,7 +15,11 @@
       "search": "搜索",
       "show_password": "显示密码",
       "hide_password": "隐藏密码",
-      "copy_path": "复制完整路径"
+      "copy_path": "复制完整路径",
+      "zoom_in": "放大",
+      "zoom_out": "缩小",
+      "home": "主目录",
+      "expand_collapse": "展开或折叠"
     },
     "status": {
       "loading": "加载中...",
@@ -623,7 +627,9 @@
       "fallback_target_router_label": "目标路由",
       "fallback_error": "返回错误",
       "fallback_router": "转到其他路由",
-      "fallback_orchestrator": "使用编排器"
+      "fallback_orchestrator": "使用编排器",
+      "move_up": "上移",
+      "move_down": "下移"
     }
   }
 }

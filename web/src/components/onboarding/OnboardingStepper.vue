@@ -1446,7 +1446,8 @@ async function finishSetup() {
                   </div>
                   <button
                     type="button"
-                    aria-label="Remove imported item"
+                    :title="language('common.action.delete')"
+                    :aria-label="language('common.action.delete')"
                     class="rounded-lg p-1 text-slate-400 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40"
                     @click="pendingRemoveImportIndex = idx"
                   >

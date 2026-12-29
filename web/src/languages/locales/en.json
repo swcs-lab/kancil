@@ -15,7 +15,11 @@
       "search": "Search",
       "show_password": "Show password",
       "hide_password": "Hide password",
-      "copy_path": "Copy full path"
+      "copy_path": "Copy full path",
+      "zoom_in": "Zoom in",
+      "zoom_out": "Zoom out",
+      "home": "Home",
+      "expand_collapse": "Expand or collapse"
     },
     "status": {
       "loading": "Loading...",
@@ -623,7 +627,9 @@
       "fallback_target_router_label": "Target Router",
       "fallback_error": "Error",
       "fallback_router": "To Other Route",
-      "fallback_orchestrator": "With Orchestrator"
+      "fallback_orchestrator": "With Orchestrator",
+      "move_up": "Move up",
+      "move_down": "Move down"
     }
   }
 }

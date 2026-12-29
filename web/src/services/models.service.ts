@@ -112,6 +112,22 @@ export const modelsService = {
     await http.delete(`models/providers/${id}`).json()
   },
 
+  async testProvider(id: number): Promise<{ connected: boolean; latency_ms: number; reply?: string; error?: string }> {
+    const res = await parseResponse(
+      http.post(`models/providers/${id}/test`, { timeout: 20000 }).json(),
+      z.object({
+        success: z.boolean(),
+        data: z.object({
+          connected: z.boolean(),
+          latency_ms: z.number().optional().default(0),
+          reply: z.string().optional(),
+          error: z.string().optional(),
+        }),
+      }),
+    )
+    return res.data
+  },
+
   async listRouters(): Promise<ModelRouter[]> {
     const res = await parseResponse(http.get('models/routers').json(), routersListResponseSchema)
     return res.data
