@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
+import { workspaceService } from '@/services/workspace.service'
 
 export type WorkspaceTabKind = 'chat' | 'code' | 'image' | 'markdown'
 
@@ -49,6 +50,10 @@ function scopeKeyFor(projectPath?: string | null): string {
   return clean || NO_PROJECT_SCOPE
 }
 
+function projectPathFromScope(key: string): string {
+  return key === NO_PROJECT_SCOPE ? '' : key
+}
+
 export const useTabStore = defineStore('workspaceTabs', () => {
   const activeScope = ref<string>(NO_PROJECT_SCOPE)
   const tabsByScope = ref<Record<string, WorkspaceTab[]>>({
@@ -85,6 +90,84 @@ export const useTabStore = defineStore('workspaceTabs', () => {
     return tabsByScope.value[key]
   }
 
+  function persistReorder(scopeKey: string) {
+    const list = tabsByScope.value[scopeKey] ?? []
+    const persistedIds = list
+      .filter((t) => t.kind !== 'chat' || Boolean(t.sessionId))
+      .map((t) => t.id)
+    if (!persistedIds.length) return
+    void workspaceService
+      .reorderTabs({
+        project_path: projectPathFromScope(scopeKey),
+        tab_ids: persistedIds,
+        active_tab_id: activeTabIdByScope.value[scopeKey] ?? '',
+      })
+      .catch(() => {})
+  }
+
+  function persistSingleTab(scopeKey: string, tab: WorkspaceTab, index: number, isActive: boolean) {
+    if (tab.kind === 'chat' && !tab.sessionId) return
+    void workspaceService
+      .upsertTab({
+        id: tab.id,
+        project_path: projectPathFromScope(scopeKey),
+        kind: tab.kind,
+        title: tab.title || 'New Chat',
+        file_path: tab.filePath || '',
+        session_id: tab.sessionId || '',
+        sort_order: index,
+        is_active: isActive,
+      })
+      .catch(() => {})
+  }
+
+  async function loadTabsForScope(projectPath?: string | null) {
+    const key = scopeKeyFor(projectPath)
+    const proj = projectPathFromScope(key)
+    try {
+      const saved = await workspaceService.listTabs(proj)
+      if (!saved.length) return
+
+      const list = ensureScope(key)
+      const hasOnlyPlaceholder =
+        list.length === 1 && list[0]?.kind === 'chat' && !list[0].sessionId && !list[0].title
+      if (hasOnlyPlaceholder) {
+        list.splice(0, list.length)
+      }
+
+      for (const s of saved) {
+        const idx = list.findIndex((t) => t.id === s.id)
+        const mapped: WorkspaceTab = {
+          id: s.id,
+          kind: s.kind,
+          title: s.title,
+          filePath: s.file_path || undefined,
+          rootPath: proj || undefined,
+          sessionId: s.session_id || undefined,
+          dirty: false,
+        }
+        if (idx === -1) {
+          list.push(mapped)
+        } else {
+          list[idx] = { ...list[idx], ...mapped }
+        }
+        if (s.is_active) {
+          activeTabIdByScope.value[key] = s.id
+        }
+      }
+
+      // Enforce persisted sort_order
+      const orderMap = new Map(saved.map((s, i) => [s.id, i]))
+      list.sort((a, b) => (orderMap.get(a.id) ?? 9999) - (orderMap.get(b.id) ?? 9999))
+
+      if (list.length > 0 && !list.some((t) => t.id === activeTabIdByScope.value[key])) {
+        activeTabIdByScope.value[key] = list[0]?.id ?? ''
+      }
+    } catch {
+      // ignore non-blocking load error
+    }
+  }
+
   function switchScope(projectPath?: string | null) {
     const key = scopeKeyFor(projectPath)
     ensureScope(key)
@@ -98,7 +181,6 @@ export const useTabStore = defineStore('workspaceTabs', () => {
     const key = scopeKeyFor(projectPath)
     const list = ensureScope(key)
 
-    // Remove untouched placeholder tab when registered sessions exist on refresh
     if (sessions.length > 0) {
       const hasOnlyPlaceholder =
         list.length === 1 && list[0]?.kind === 'chat' && !list[0].sessionId && !list[0].title
@@ -114,12 +196,13 @@ export const useTabStore = defineStore('workspaceTabs', () => {
           existing.title = s.title
         }
       } else {
-        list.push({
+        const newTab: WorkspaceTab = {
           id: `chat-reg-${s.id}`,
           kind: 'chat',
           title: s.title,
           sessionId: s.id,
-        })
+        }
+        list.push(newTab)
       }
     }
 
@@ -132,6 +215,7 @@ export const useTabStore = defineStore('workspaceTabs', () => {
     const list = ensureScope(activeScope.value)
     if (list.some((t) => t.id === id)) {
       activeTabIdByScope.value[activeScope.value] = id
+      persistReorder(activeScope.value)
     }
   }
 
@@ -173,23 +257,31 @@ export const useTabStore = defineStore('workspaceTabs', () => {
     title?: string,
     titleGenerating?: boolean,
   ) {
-    for (const list of Object.values(tabsByScope.value)) {
-      const tab = list.find((t) => t.id === tabId)
-      if (tab) {
+    for (const [scopeKey, list] of Object.entries(tabsByScope.value)) {
+      const idx = list.findIndex((t) => t.id === tabId)
+      if (idx !== -1) {
+        const tab = list[idx]
+        if (!tab) return
         tab.sessionId = sessionId
         if (title !== undefined) tab.title = title
         if (titleGenerating !== undefined) tab.titleGenerating = titleGenerating
+        persistSingleTab(scopeKey, tab, idx, activeTabIdByScope.value[scopeKey] === tab.id)
         return
       }
     }
   }
 
   function setTabTitleGenerating(tabId: string, generating: boolean, title?: string) {
-    for (const list of Object.values(tabsByScope.value)) {
-      const tab = list.find((t) => t.id === tabId)
-      if (tab) {
+    for (const [scopeKey, list] of Object.entries(tabsByScope.value)) {
+      const idx = list.findIndex((t) => t.id === tabId)
+      if (idx !== -1) {
+        const tab = list[idx]
+        if (!tab) return
         tab.titleGenerating = generating
         if (title !== undefined) tab.title = title
+        if (!generating && tab.sessionId) {
+          persistSingleTab(scopeKey, tab, idx, activeTabIdByScope.value[scopeKey] === tab.id)
+        }
         return
       }
     }
@@ -201,25 +293,33 @@ export const useTabStore = defineStore('workspaceTabs', () => {
     const existing = list.find((t) => t.kind === 'chat' && t.sessionId === sessionId)
     if (existing) {
       activeTabIdByScope.value[NO_PROJECT_SCOPE] = existing.id
+      persistReorder(NO_PROJECT_SCOPE)
       return
     }
     const id = `chat-reg-${sessionId}`
-    list.push({
+    const tab: WorkspaceTab = {
       id,
       kind: 'chat',
       title,
       sessionId,
-    })
+    }
+    list.push(tab)
     activeTabIdByScope.value[NO_PROJECT_SCOPE] = id
+    persistSingleTab(NO_PROJECT_SCOPE, tab, list.length - 1, true)
   }
 
   function removeSessionTab(sessionId: string) {
     for (const [scope, list] of Object.entries(tabsByScope.value)) {
       const idx = list.findIndex((t) => t.kind === 'chat' && t.sessionId === sessionId)
       if (idx !== -1) {
+        const removed = list[idx]
         list.splice(idx, 1)
-        if (activeTabIdByScope.value[scope] === `chat-reg-${sessionId}`) {
+        if (removed) {
+          void workspaceService.deleteTab(removed.id).catch(() => {})
+        }
+        if (activeTabIdByScope.value[scope] === removed?.id) {
           activeTabIdByScope.value[scope] = list[0]?.id ?? ''
+          persistReorder(scope)
         }
       }
     }
@@ -234,6 +334,7 @@ export const useTabStore = defineStore('workspaceTabs', () => {
     )
     if (existing) {
       activeTabIdByScope.value[key] = existing.id
+      persistReorder(key)
       return existing
     }
     const kind = detectTabKind(filePath)
@@ -249,6 +350,7 @@ export const useTabStore = defineStore('workspaceTabs', () => {
     }
     list.push(tab)
     activeTabIdByScope.value[key] = id
+    persistSingleTab(key, tab, list.length - 1, true)
     return tab
   }
 
@@ -273,6 +375,7 @@ export const useTabStore = defineStore('workspaceTabs', () => {
     const [moved] = list.splice(fromIndex, 1)
     if (!moved) return
     list.splice(toIndex, 0, moved)
+    persistReorder(activeScope.value)
   }
 
   function closeTab(id: string) {
@@ -280,6 +383,7 @@ export const useTabStore = defineStore('workspaceTabs', () => {
     const idx = list.findIndex((t) => t.id === id)
     if (idx === -1) return
     list.splice(idx, 1)
+    void workspaceService.deleteTab(id).catch(() => {})
     if (!list.length) {
       activeTabIdByScope.value[activeScope.value] = ''
       return
@@ -288,6 +392,31 @@ export const useTabStore = defineStore('workspaceTabs', () => {
       const next = list[Math.max(0, idx - 1)] ?? list[0]
       if (next) activeTabIdByScope.value[activeScope.value] = next.id
     }
+    persistReorder(activeScope.value)
+  }
+
+  function closeOtherTabs(keepId: string) {
+    const list = ensureScope(activeScope.value)
+    const toRemove = list.filter((t) => t.id !== keepId)
+    for (const t of toRemove) {
+      void workspaceService.deleteTab(t.id).catch(() => {})
+    }
+    tabsByScope.value[activeScope.value] = list.filter((t) => t.id === keepId)
+    if (tabsByScope.value[activeScope.value]?.length) {
+      activeTabIdByScope.value[activeScope.value] = keepId
+      persistReorder(activeScope.value)
+    } else {
+      activeTabIdByScope.value[activeScope.value] = ''
+    }
+  }
+
+  function closeAllTabs() {
+    const list = ensureScope(activeScope.value)
+    for (const t of list) {
+      void workspaceService.deleteTab(t.id).catch(() => {})
+    }
+    tabsByScope.value[activeScope.value] = []
+    activeTabIdByScope.value[activeScope.value] = ''
   }
 
   return {
@@ -295,6 +424,7 @@ export const useTabStore = defineStore('workspaceTabs', () => {
     tabs,
     activeTabId,
     activeTab,
+    loadTabsForScope,
     switchScope,
     syncRegisteredChatTabs,
     setActiveTab,
@@ -308,5 +438,7 @@ export const useTabStore = defineStore('workspaceTabs', () => {
     setTabDirty,
     reorderTabs,
     closeTab,
+    closeOtherTabs,
+    closeAllTabs,
   }
 })

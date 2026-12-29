@@ -339,7 +339,8 @@
         "write": "Write",
         "run": "Run",
         "tool": "Tool"
-      }
+      },
+      "finished_in": "Finished in {duration}"
     },
     "results": {
       "loading": "Loading agent results"
@@ -355,6 +356,9 @@
     },
     "mic": {
       "label": "Voice input"
+    },
+    "response": {
+      "stats": "{tps} tok/s · {duration}"
     }
   },
   "workspace": {
@@ -498,6 +502,16 @@
       "directive_content_placeholder": "Directive rule content...",
       "create_directive": "Create Directive",
       "empty": "No items recorded yet."
+    },
+    "context_menu": {
+      "open": "Open",
+      "close_tab": "Close Tab",
+      "close_other_tabs": "Close Other Tabs",
+      "close_all_tabs": "Close All Tabs",
+      "cut": "Cut",
+      "copy": "Copy",
+      "paste": "Paste",
+      "select_all": "Select All"
     }
   }
 }

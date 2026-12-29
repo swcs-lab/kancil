@@ -12,7 +12,7 @@ import AgentTraceBlock from '@/components/chat/AgentTraceBlock.vue'
 import ChatResultListBlock from '@/components/chat/ChatResultListBlock.vue'
 import ComposerControls from '@/components/chat/ComposerControls.vue'
 import WorkspaceLayout from '@/components/layout/WorkspaceLayout.vue'
-import { useChatStore } from '@/stores/chatStore'
+import { formatTraceDuration, useChatStore } from '@/stores/chatStore'
 import { useLanguageStore } from '@/stores/languageStore'
 
 const chatStore = useChatStore()
@@ -43,6 +43,11 @@ watch(
 
 function appendTranscript(text: string) {
   promptInput.value = promptInput.value ? `${promptInput.value.trimEnd()} ${text}` : text
+}
+
+function formatTokPerSec(tokens: number, durationMs: number): string {
+  if (!durationMs || durationMs <= 0 || !tokens || tokens <= 0) return '0.0'
+  return (tokens / (durationMs / 1000)).toFixed(1)
 }
 
 function submitPrompt(customPrompt?: string) {
@@ -206,7 +211,7 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
                 </div>
               </div>
 
-              <div class="flex items-center gap-2 pt-1">
+              <div class="flex flex-wrap items-center gap-3 pt-1">
                 <button
                   type="button"
                   class="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-500 transition hover:bg-slate-200/60 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
@@ -217,6 +222,17 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
                     {{ copiedMessageId === msg.id ? language('common.status.copied') : language('common.action.copy') }}
                   </span>
                 </button>
+                <span
+                  v-if="msg.traceMeta && msg.traceMeta.duration_ms > 0"
+                  class="font-mono text-[11px] text-slate-400 dark:text-slate-500"
+                >
+                  {{
+                    language('chat.response.stats', {
+                      tps: formatTokPerSec(msg.traceMeta.completion_tokens, msg.traceMeta.duration_ms),
+                      duration: formatTraceDuration(msg.traceMeta.duration_ms),
+                    })
+                  }}
+                </span>
               </div>
             </div>
           </div>

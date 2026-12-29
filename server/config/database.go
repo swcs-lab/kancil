@@ -17,6 +17,7 @@ import (
 	"kancil/server/modules/memory"
 	"kancil/server/modules/settings"
 	"kancil/server/modules/setup"
+	"kancil/server/modules/workspace"
 )
 
 // BuildSQLiteDSN builds a Pure-Go SQLite DSN tuned for low-spec environments.
@@ -94,6 +95,9 @@ func NewDatabase(dbPath string) (*gorm.DB, error) {
 	}
 	if err := chat.Migrate(db); err != nil {
 		return nil, fmt.Errorf("auto-migrate chat: %w", err)
+	}
+	if err := workspace.Migrate(db); err != nil {
+		return nil, fmt.Errorf("auto-migrate workspace: %w", err)
 	}
 
 	return db, nil

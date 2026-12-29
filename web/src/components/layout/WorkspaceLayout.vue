@@ -40,8 +40,10 @@ import ImageViewerTab from '@/components/workspace/ImageViewerTab.vue'
 import MarkdownMermaidTab from '@/components/workspace/MarkdownMermaidTab.vue'
 import { workspaceService } from '@/services/workspace.service'
 import { useChatStore, type ProjectEntry } from '@/stores/chatStore'
+import { useContextMenuStore } from '@/stores/contextMenuStore'
 import { useLanguageStore } from '@/stores/languageStore'
 import { useSetupStore } from '@/stores/setupStore'
+import { useToastStore } from '@/stores/toastStore'
 import {
   MIN_SIDEBAR_WIDTH,
   SIDEBAR_COLLAPSE_THRESHOLD,
@@ -64,6 +66,7 @@ const { setSidebarWidth, resetSidebarWidth } = sidebarStore
 const tabStore = useTabStore()
 const { tabs, activeTabId, activeTab } = storeToRefs(tabStore)
 const {
+  loadTabsForScope,
   switchScope,
   setActiveTab,
   addChatTab,
@@ -72,8 +75,12 @@ const {
   openFileTab,
   reorderTabs,
   closeTab,
+  closeOtherTabs,
+  closeAllTabs,
 } = tabStore
 const { language } = useLanguageStore()
+const { showMenu } = useContextMenuStore()
+const { showToast } = useToastStore()
 
 const unlockFormData = reactive<Record<string, unknown>>({ password: '' })
 const unlockFields = computed<DynamicFormField[]>(() => [
@@ -217,9 +224,10 @@ watch(sidebarOpen, (open) => {
 
 watch(
   () => setupStore.initialized && !setupStore.needsUnlock,
-  (ready) => {
+  async (ready) => {
     if (ready && !chatStore.currentFolder) {
-      void chatStore.loadSessions('')
+      await tabStore.loadTabsForScope(null)
+      await chatStore.loadSessions('')
     }
   },
   { immediate: true },
@@ -246,6 +254,7 @@ async function handleUnlock() {
 async function handleNewChat() {
   chatStore.startNewChat()
   switchScope(null)
+  await loadTabsForScope(null)
   await chatStore.loadSessions('')
   ensureChatTabActive('')
   mobileDrawerOpen.value = false
@@ -286,6 +295,7 @@ async function handleFolderSelected(folderPath: string) {
   mobileDrawerOpen.value = false
   chatStore.startFolderChat(folderPath)
   switchScope(folderPath)
+  await loadTabsForScope(folderPath)
   await chatStore.loadSessions(folderPath)
   ensureChatTabActive('')
   secondaryOpen.value = true
@@ -300,6 +310,7 @@ async function handleFolderSelected(folderPath: string) {
 async function handleSelectProject(folderPath: string) {
   chatStore.selectProject(folderPath)
   switchScope(folderPath)
+  await loadTabsForScope(folderPath)
   await chatStore.loadSessions(folderPath)
   ensureChatTabActive('')
   secondaryOpen.value = true
@@ -358,6 +369,73 @@ function onTabDrop(targetIndex: number) {
     reorderTabs(draggedTabIndex.value, targetIndex)
   }
   draggedTabIndex.value = null
+}
+
+function openProjectContextMenu(e: MouseEvent, proj: ProjectEntry) {
+  showMenu(e, [
+    {
+      id: 'open',
+      label: language('workspace.context_menu.open'),
+      action: () => void handleSelectProject(proj.path),
+    },
+    {
+      id: 'copy-path',
+      label: language('common.action.copy_path'),
+      action: () => {
+        void navigator.clipboard.writeText(proj.path)
+        showToast(language('common.status.copied_path'), proj.path)
+      },
+    },
+    { id: 'div-1', label: '', divider: true },
+    {
+      id: 'remove',
+      label: language('common.action.delete'),
+      danger: true,
+      action: () => {
+        pendingRemoveProject.value = proj
+      },
+    },
+  ])
+}
+
+function openSessionContextMenu(e: MouseEvent, sess: { id: string; title: string }) {
+  showMenu(e, [
+    {
+      id: 'open',
+      label: language('workspace.context_menu.open'),
+      action: () => void handleOpenNoProjectSession(sess.id, sess.title),
+    },
+    { id: 'div-1', label: '', divider: true },
+    {
+      id: 'delete',
+      label: language('common.action.delete'),
+      danger: true,
+      action: () => {
+        pendingDeleteSession.value = sess
+      },
+    },
+  ])
+}
+
+function openTabContextMenu(e: MouseEvent, tab: WorkspaceTab) {
+  showMenu(e, [
+    {
+      id: 'close',
+      label: language('workspace.context_menu.close_tab'),
+      action: () => closeTab(tab.id),
+    },
+    {
+      id: 'close-others',
+      label: language('workspace.context_menu.close_other_tabs'),
+      disabled: tabs.value.length <= 1,
+      action: () => closeOtherTabs(tab.id),
+    },
+    {
+      id: 'close-all',
+      label: language('workspace.context_menu.close_all_tabs'),
+      action: () => closeAllTabs(),
+    },
+  ])
 }
 
 async function handleOpenFile(payload: { path: string; name: string }) {
@@ -573,6 +651,7 @@ async function navigateTo(path: string) {
                   ? activeNavClass
                   : inactiveNavClass
               "
+              @contextmenu.prevent.stop="openProjectContextMenu($event, proj)"
             >
               <button
                 type="button"
@@ -613,6 +692,7 @@ async function navigateTo(path: string) {
                   ? activeNavClass
                   : inactiveNavClass
               "
+              @contextmenu.prevent.stop="openSessionContextMenu($event, { id: sess.id, title: sess.title })"
             >
               <button
                 type="button"
@@ -719,6 +799,7 @@ async function navigateTo(path: string) {
                 @dragover.prevent
                 @drop="onTabDrop(idx)"
                 @click="handleSelectTab(tab)"
+                @contextmenu.prevent.stop="openTabContextMenu($event, tab)"
               >
                 <MessageSquarePlus
                   v-if="tab.kind === 'chat'"

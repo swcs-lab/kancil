@@ -339,7 +339,8 @@
         "write": "書込",
         "run": "実行",
         "tool": "ツール"
-      }
+      },
+      "finished_in": "{duration} で完了"
     },
     "results": {
       "loading": "エージェント結果を読み込み中"
@@ -355,6 +356,9 @@
     },
     "mic": {
       "label": "音声入力"
+    },
+    "response": {
+      "stats": "{tps} tok/s · {duration}"
     }
   },
   "workspace": {
@@ -498,6 +502,16 @@
       "directive_content_placeholder": "ルール内容...",
       "create_directive": "ディレクティブ作成",
       "empty": "まだ項目がありません。"
+    },
+    "context_menu": {
+      "open": "開く",
+      "close_tab": "タブを閉じる",
+      "close_other_tabs": "他のタブを閉じる",
+      "close_all_tabs": "すべてのタブを閉じる",
+      "cut": "切り取り",
+      "copy": "コピー",
+      "paste": "貼り付け",
+      "select_all": "すべて選択"
     }
   }
 }

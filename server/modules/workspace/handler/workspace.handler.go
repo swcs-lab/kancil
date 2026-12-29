@@ -132,3 +132,46 @@ func (h *Handler) GitGenerateMessage(c *fiber.Ctx) error {
 	}
 	return response.Success(c, model.GitGenerateMessageResponse{Message: msg})
 }
+
+// ListTabs returns persisted header tabs for a project_path scope.
+func (h *Handler) ListTabs(c *fiber.Ctx) error {
+	projectPath := c.Query("project_path", "")
+	tabs, err := h.svc.ListTabs(c.UserContext(), projectPath)
+	if err != nil {
+		return response.Error(c, fiber.StatusInternalServerError, err.Error(), "workspace_tabs_failed")
+	}
+	return response.Success(c, tabs)
+}
+
+// UpsertTab creates or updates a persisted header tab.
+func (h *Handler) UpsertTab(c *fiber.Ctx) error {
+	var req model.UpsertTabRequest
+	if err := c.BodyParser(&req); err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "invalid request body", "invalid_body")
+	}
+	tab, err := h.svc.UpsertTab(c.UserContext(), req)
+	if err != nil {
+		return response.Error(c, fiber.StatusUnprocessableEntity, err.Error(), "workspace_tab_save_failed")
+	}
+	return response.Success(c, tab)
+}
+
+// ReorderTabs persists tab sort_order and active tab selection.
+func (h *Handler) ReorderTabs(c *fiber.Ctx) error {
+	var req model.ReorderTabsRequest
+	if err := c.BodyParser(&req); err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "invalid request body", "invalid_body")
+	}
+	if err := h.svc.ReorderTabs(c.UserContext(), req); err != nil {
+		return response.Error(c, fiber.StatusUnprocessableEntity, err.Error(), "workspace_tab_reorder_failed")
+	}
+	return response.Success(c, fiber.Map{"reordered": true})
+}
+
+// DeleteTab removes a persisted header tab.
+func (h *Handler) DeleteTab(c *fiber.Ctx) error {
+	if err := h.svc.DeleteTab(c.UserContext(), c.Params("id")); err != nil {
+		return response.Error(c, fiber.StatusInternalServerError, err.Error(), "workspace_tab_delete_failed")
+	}
+	return response.Success(c, fiber.Map{"deleted": true})
+}

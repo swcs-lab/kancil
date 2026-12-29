@@ -339,7 +339,8 @@
         "write": "كتابة",
         "run": "تشغيل",
         "tool": "أداة"
-      }
+      },
+      "finished_in": "اكتمل في {duration}"
     },
     "results": {
       "loading": "جارٍ تحميل نتائج الوكيل"
@@ -355,6 +356,9 @@
     },
     "mic": {
       "label": "إدخال صوتي"
+    },
+    "response": {
+      "stats": "{tps} رمز/ث · {duration}"
     }
   },
   "workspace": {
@@ -498,6 +502,16 @@
       "directive_content_placeholder": "محتوى القاعدة...",
       "create_directive": "إنشاء توجيه",
       "empty": "لا توجد عناصر مسجلة بعد."
+    },
+    "context_menu": {
+      "open": "فتح",
+      "close_tab": "إغلاق التبويب",
+      "close_other_tabs": "إغلاق التبويبات الأخرى",
+      "close_all_tabs": "إغلاق كل التبويبات",
+      "cut": "قص",
+      "copy": "نسخ",
+      "paste": "لصق",
+      "select_all": "تحديد الكل"
     }
   }
 }

@@ -339,7 +339,8 @@
         "write": "Запись",
         "run": "Запуск",
         "tool": "Инструмент"
-      }
+      },
+      "finished_in": "Завершено за {duration}"
     },
     "results": {
       "loading": "Загрузка результатов агента"
@@ -355,6 +356,9 @@
     },
     "mic": {
       "label": "Голосовой ввод"
+    },
+    "response": {
+      "stats": "{tps} ток/с · {duration}"
     }
   },
   "workspace": {
@@ -498,6 +502,16 @@
       "directive_content_placeholder": "Текст правила...",
       "create_directive": "Создать директиву",
       "empty": "Пока нет записей."
+    },
+    "context_menu": {
+      "open": "Открыть",
+      "close_tab": "Закрыть вкладку",
+      "close_other_tabs": "Закрыть другие вкладки",
+      "close_all_tabs": "Закрыть все вкладки",
+      "cut": "Вырезать",
+      "copy": "Копировать",
+      "paste": "Вставить",
+      "select_all": "Выделить всё"
     }
   }
 }

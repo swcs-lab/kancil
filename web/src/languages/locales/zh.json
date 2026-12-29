@@ -339,7 +339,8 @@
         "write": "写入",
         "run": "运行",
         "tool": "工具"
-      }
+      },
+      "finished_in": "完成于 {duration}"
     },
     "results": {
       "loading": "正在加载智能体结果"
@@ -355,6 +356,9 @@
     },
     "mic": {
       "label": "语音输入"
+    },
+    "response": {
+      "stats": "{tps} tok/s · {duration}"
     }
   },
   "workspace": {
@@ -498,6 +502,16 @@
       "directive_content_placeholder": "规则内容...",
       "create_directive": "创建指令",
       "empty": "暂无记录。"
+    },
+    "context_menu": {
+      "open": "打开",
+      "close_tab": "关闭标签页",
+      "close_other_tabs": "关闭其他标签页",
+      "close_all_tabs": "关闭所有标签页",
+      "cut": "剪切",
+      "copy": "复制",
+      "paste": "粘贴",
+      "select_all": "全选"
     }
   }
 }

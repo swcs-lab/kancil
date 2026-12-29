@@ -125,3 +125,16 @@ Table chat_messages {
   trace_json text
   created_at datetime
 }
+
+Table workspace_tabs {
+  id varchar(64) [pk]
+  project_path varchar(512) [not null, default: '']
+  kind varchar(32) [not null] // chat | code | image | markdown
+  title varchar(255) [not null]
+  file_path varchar(512) [not null, default: '']
+  session_id varchar(64) [not null, default: '']
+  sort_order integer [not null, default: 0]
+  is_active boolean [not null, default: false]
+  created_at datetime
+  updated_at datetime
+}

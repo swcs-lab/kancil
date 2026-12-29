@@ -339,7 +339,8 @@
         "write": "Tulis",
         "run": "Jalankan",
         "tool": "Alat"
-      }
+      },
+      "finished_in": "Selesai dalam {duration}"
     },
     "results": {
       "loading": "Memuat hasil agen"
@@ -355,6 +356,9 @@
     },
     "mic": {
       "label": "Input suara"
+    },
+    "response": {
+      "stats": "{tps} tok/s · {duration}"
     }
   },
   "workspace": {
@@ -498,6 +502,16 @@
       "directive_content_placeholder": "Isi aturan direktif...",
       "create_directive": "Buat Direktif",
       "empty": "Belum ada data tercatat."
+    },
+    "context_menu": {
+      "open": "Buka",
+      "close_tab": "Tutup Tab",
+      "close_other_tabs": "Tutup Tab Lainnya",
+      "close_all_tabs": "Tutup Semua Tab",
+      "cut": "Potong",
+      "copy": "Salin",
+      "paste": "Tempel",
+      "select_all": "Pilih Semua"
     }
   }
 }

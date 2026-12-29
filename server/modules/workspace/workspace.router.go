@@ -24,4 +24,8 @@ func Routes(v1 fiber.Router, db *gorm.DB) {
 	grp.Get("/git/graph", h.GitGraph)
 	grp.Post("/git/commit", h.GitCommit)
 	grp.Post("/git/generate-message", h.GitGenerateMessage)
+	grp.Get("/tabs", h.ListTabs)
+	grp.Post("/tabs", h.UpsertTab)
+	grp.Put("/tabs/reorder", h.ReorderTabs)
+	grp.Delete("/tabs/:id", h.DeleteTab)
 }

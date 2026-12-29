@@ -108,6 +108,22 @@ export const saveFileSchema = z.object({
   }),
 })
 
+export const persistedTabSchema = z.object({
+  id: z.string(),
+  project_path: z.string().optional().default(''),
+  kind: z.enum(['chat', 'code', 'image', 'markdown']),
+  title: z.string(),
+  file_path: z.string().optional().default(''),
+  session_id: z.string().optional().default(''),
+  sort_order: z.number(),
+  is_active: z.boolean(),
+})
+
+export const persistedTabsListSchema = z.object({
+  success: z.boolean(),
+  data: z.array(persistedTabSchema).nullable().optional().transform((v) => v ?? []),
+})
+
 export const generateCommitResponseSchema = z.object({
   success: z.boolean(),
   data: z.object({
@@ -123,6 +139,7 @@ export type GitStatus = z.infer<typeof gitStatusSchema>['data']
 export type GitGraphCommit = z.infer<typeof gitGraphCommitSchema>
 export type GitGraph = z.infer<typeof gitGraphSchema>['data']
 export type PickFolderResult = z.infer<typeof pickFolderSchema>['data']
+export type PersistedTab = z.infer<typeof persistedTabSchema>
 
 export const workspaceService = {
   async pickNativeFolder(): Promise<PickFolderResult> {
@@ -203,5 +220,36 @@ export const workspaceService = {
       generateCommitResponseSchema,
     )
     return res.data.message
+  },
+
+  async listTabs(projectPath = ''): Promise<PersistedTab[]> {
+    const qs = projectPath ? `?project_path=${encodeURIComponent(projectPath)}` : ''
+    const res = await parseResponse(http.get(`workspace/tabs${qs}`).json(), persistedTabsListSchema)
+    return res.data
+  },
+
+  async upsertTab(payload: {
+    id: string
+    project_path: string
+    kind: 'chat' | 'code' | 'image' | 'markdown'
+    title: string
+    file_path?: string
+    session_id?: string
+    sort_order: number
+    is_active: boolean
+  }): Promise<void> {
+    await http.post('workspace/tabs', { json: payload }).json()
+  },
+
+  async reorderTabs(payload: {
+    project_path: string
+    tab_ids: string[]
+    active_tab_id: string
+  }): Promise<void> {
+    await http.put('workspace/tabs/reorder', { json: payload }).json()
+  },
+
+  async deleteTab(id: string): Promise<void> {
+    await http.delete(`workspace/tabs/${encodeURIComponent(id)}`).json()
   },
 }

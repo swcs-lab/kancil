@@ -72,6 +72,12 @@
         "schemaName": "public",
         "x": 334.26416015625,
         "y": 1378
+      },
+      {
+        "name": "workspace_tabs",
+        "schemaName": "public",
+        "x": 12,
+        "y": 1652
       }
     ],
     "tableGroupCollapseStates": [],

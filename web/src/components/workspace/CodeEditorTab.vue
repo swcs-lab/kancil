@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { basicSetup, EditorView } from 'codemirror'
+import { selectAll } from '@codemirror/commands'
 import { Compartment, EditorState } from '@codemirror/state'
 import { keymap } from '@codemirror/view'
 import { LanguageDescription } from '@codemirror/language'
@@ -12,6 +13,7 @@ import {
   HiOutlineDocumentText as FileText,
 } from 'vue-icons-plus/hi2'
 import { workspaceService } from '@/services/workspace.service'
+import { useContextMenuStore } from '@/stores/contextMenuStore'
 import { useLanguageStore } from '@/stores/languageStore'
 import { useTabStore } from '@/stores/tabStore'
 import { useThemeStore } from '@/stores/themeStore'
@@ -24,6 +26,7 @@ const props = defineProps<{
 }>()
 
 const { language } = useLanguageStore()
+const { showMenu } = useContextMenuStore()
 const { setTabDirty } = useTabStore()
 const { showToast } = useToastStore()
 const themeStore = useThemeStore()
@@ -41,6 +44,79 @@ async function copyFullPath() {
   } catch {
     // ignore clipboard error
   }
+}
+
+function openEditorContextMenu(e: MouseEvent) {
+  if (!view || isBinary.value || loading.value) return
+  const activeView = view
+  const selRange = activeView.state.selection.main
+  const hasSelection = !selRange.empty
+  const selectedText = hasSelection ? activeView.state.sliceDoc(selRange.from, selRange.to) : ''
+
+  showMenu(e, [
+    {
+      id: 'cut',
+      label: language('workspace.context_menu.cut'),
+      shortcut: '⌘X',
+      disabled: !hasSelection,
+      action: () => {
+        if (!hasSelection) return
+        void navigator.clipboard.writeText(selectedText)
+        activeView.dispatch({
+          changes: { from: selRange.from, to: selRange.to, insert: '' },
+        })
+        activeView.focus()
+      },
+    },
+    {
+      id: 'copy',
+      label: language('workspace.context_menu.copy'),
+      shortcut: '⌘C',
+      disabled: !hasSelection,
+      action: () => {
+        if (!hasSelection) return
+        void navigator.clipboard.writeText(selectedText)
+        activeView.focus()
+      },
+    },
+    {
+      id: 'paste',
+      label: language('workspace.context_menu.paste'),
+      shortcut: '⌘V',
+      action: () => {
+        void navigator.clipboard
+          .readText()
+          .then((clip) => {
+            if (!clip) return
+            const cur = activeView.state.selection.main
+            activeView.dispatch({
+              changes: { from: cur.from, to: cur.to, insert: clip },
+            })
+            activeView.focus()
+          })
+          .catch(() => {})
+      },
+    },
+    { id: 'div-1', label: '', divider: true },
+    {
+      id: 'select-all',
+      label: language('workspace.context_menu.select_all'),
+      shortcut: '⌘A',
+      action: () => {
+        selectAll(activeView)
+        activeView.focus()
+      },
+    },
+    {
+      id: 'save',
+      label: language('common.action.save'),
+      shortcut: '⌘S',
+      disabled: saving.value || currentDoc.value === originalDoc.value,
+      action: () => {
+        void saveFile()
+      },
+    },
+  ])
 }
 
 const editorHost = ref<HTMLElement | null>(null)
@@ -272,6 +348,10 @@ onBeforeUnmount(() => {
       {{ language('workspace.secondary.binary_notice') }}
     </div>
 
-    <div ref="editorHost" class="min-h-0 flex-1 overflow-auto" />
+    <div
+      ref="editorHost"
+      class="min-h-0 flex-1 overflow-auto"
+      @contextmenu.prevent.stop="openEditorContextMenu"
+    />
   </div>
 </template>

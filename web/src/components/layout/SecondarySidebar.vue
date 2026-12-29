@@ -25,7 +25,9 @@ import {
   type GitStatus,
   type TreeEntry,
 } from '@/services/workspace.service'
+import { useContextMenuStore } from '@/stores/contextMenuStore'
 import { useLanguageStore } from '@/stores/languageStore'
+import { useToastStore } from '@/stores/toastStore'
 
 export type SecondaryTab = 'explorer' | 'source-control'
 export type SourceControlSubTab = 'changes' | 'graph'
@@ -50,6 +52,8 @@ const emit = defineEmits<{
 }>()
 
 const { language } = useLanguageStore()
+const { showMenu } = useContextMenuStore()
+const { showToast } = useToastStore()
 
 // Explorer state
 const rootName = ref('workspace')
@@ -228,6 +232,58 @@ async function copyHash(hash: string) {
   } catch {
     // ignore clipboard error
   }
+}
+
+function copyRelativePath(relPath: string) {
+  const r = props.rootPath.replace(/\/+$/, '')
+  const f = relPath.replace(/^\/+/, '')
+  const full = r ? `${r}/${f}` : relPath
+  void navigator.clipboard.writeText(full)
+  showToast(language('common.status.copied_path'), full)
+}
+
+function openExplorerContextMenu(e: MouseEvent, entry: TreeEntry) {
+  showMenu(e, [
+    ...(entry.is_dir
+      ? []
+      : [
+          {
+            id: 'open',
+            label: language('workspace.context_menu.open'),
+            action: () => emit('openFile', { path: entry.path, name: entry.name }),
+          },
+        ]),
+    {
+      id: 'copy-path',
+      label: language('common.action.copy_path'),
+      action: () => copyRelativePath(entry.path),
+    },
+    {
+      id: 'refresh',
+      label: language('workspace.secondary.refresh'),
+      action: () => void loadDir(''),
+    },
+  ])
+}
+
+function openSourceControlContextMenu(e: MouseEvent, ch: { path: string; name: string }) {
+  showMenu(e, [
+    {
+      id: 'open',
+      label: language('workspace.context_menu.open'),
+      action: () => emit('openFile', { path: ch.path, name: ch.name }),
+    },
+    {
+      id: 'copy-path',
+      label: language('common.action.copy_path'),
+      action: () => copyRelativePath(ch.path),
+    },
+    {
+      id: 'refresh',
+      label: language('workspace.secondary.refresh'),
+      action: () => void loadGitStatus(),
+    },
+  ])
 }
 
 function statusLetterClass(status: string): string {
@@ -459,6 +515,7 @@ function onSecondaryLeave(el: Element, done: () => void) {
                   : 'text-slate-700 dark:text-slate-200'
               "
               @click="toggleEntry(row.entry)"
+              @contextmenu.prevent.stop="openExplorerContextMenu($event, row.entry)"
             >
               <template v-if="row.entry.is_dir">
                 <ChevronDown
@@ -637,6 +694,7 @@ function onSecondaryLeave(el: Element, done: () => void) {
               type="button"
               class="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs hover:bg-slate-200/60 dark:hover:bg-slate-800/70"
               @click="emit('openFile', { path: ch.path, name: ch.name })"
+              @contextmenu.prevent.stop="openSourceControlContextMenu($event, ch)"
             >
               <div class="flex min-w-0 flex-1 items-center gap-1.5">
                 <FileIcon class="size-3.5 shrink-0 text-slate-400" />

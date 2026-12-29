@@ -62,6 +62,20 @@ function extractFolderName(folderPath: string): string {
   return parts[parts.length - 1] || folderPath
 }
 
+export function formatTraceDuration(ms: number): string {
+  if (!Number.isFinite(ms) || ms <= 0) return '0ms'
+  if (ms < 1000) return `${Math.round(ms)}ms`
+  if (ms < 60000) return `${(ms / 1000).toFixed(1)}s`
+  if (ms < 3600000) {
+    const m = Math.floor(ms / 60000)
+    const s = Math.round((ms % 60000) / 1000)
+    return `${m}m ${s}s`
+  }
+  const h = Math.floor(ms / 3600000)
+  const m = Math.floor((ms % 3600000) / 60000)
+  return `${h}h ${m}m`
+}
+
 export const useChatStore = defineStore('chat', () => {
   const sessions = ref<ChatSession[]>(INITIAL_SESSIONS)
   const projects = ref<ProjectEntry[]>(loadStoredProjects())
@@ -202,15 +216,17 @@ export const useChatStore = defineStore('chat', () => {
     activeTargetFolder.value = found?.targetFolder ?? null
     if (found && found.messages.length === 0) {
       try {
+        const { language } = useLanguageStore()
         const msgs = await chatService.listMessages(id)
         found.messages = msgs.map((m) => {
           const parsedMeta = parseTraceJSON(m.trace_json)
           let trace: AgentTraceData | undefined
           if (parsedMeta && (parsedMeta.thinking_steps.length > 0 || parsedMeta.duration_ms > 0)) {
-            const sec = (parsedMeta.duration_ms / 1000).toFixed(1)
             trace = {
               thinkingStatus: 'completed',
-              reasoningSummary: `${sec}s`,
+              reasoningSummary: language('chat.trace.finished_in', {
+                duration: formatTraceDuration(parsedMeta.duration_ms),
+              }),
               reasoningSteps: parsedMeta.thinking_steps,
               toolCalls: [],
             }
@@ -245,7 +261,7 @@ export const useChatStore = defineStore('chat', () => {
     if (!text) return
 
     const tabStore = useTabStore()
-    const { languageCode } = useLanguageStore()
+    const { language, languageCode } = useLanguageStore()
     const currentTabId = tabStore.activeTabId
     const projectPath = activeTargetFolder.value || ''
 
@@ -371,11 +387,12 @@ export const useChatStore = defineStore('chat', () => {
           current.text = res.assistant_message.content
           if (meta) {
             current.traceMeta = meta
-            const sec = (meta.duration_ms / 1000).toFixed(1)
             if (meta.thinking_steps.length > 0) {
               current.trace = {
                 thinkingStatus: 'completed',
-                reasoningSummary: `${sec}s`,
+                reasoningSummary: language('chat.trace.finished_in', {
+                  duration: formatTraceDuration(meta.duration_ms),
+                }),
                 reasoningSteps: meta.thinking_steps,
                 toolCalls: [],
               }
