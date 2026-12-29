@@ -452,9 +452,24 @@ onMounted(() => {
 
     <!-- TAB 2: SOURCE CONTROL -->
     <div v-else class="flex min-h-0 flex-1 flex-col">
+      <!-- Loading Skeleton (prevents Changes/Graph flicker on Refresh) -->
+      <div
+        v-if="loadingGit && (!gitStatus || !gitStatus.is_repo)"
+        class="flex-1 space-y-3 p-3"
+      >
+        <div class="h-4 w-24 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
+        <div class="h-14 w-full animate-pulse rounded-lg bg-slate-200/80 dark:bg-slate-800/80" />
+        <div class="h-8 w-full animate-pulse rounded-lg bg-slate-200/80 dark:bg-slate-800/80" />
+        <div class="space-y-2 pt-2">
+          <div class="h-5 w-full animate-pulse rounded bg-slate-200/70 dark:bg-slate-800/70" />
+          <div class="h-5 w-4/5 animate-pulse rounded bg-slate-200/70 dark:bg-slate-800/70" />
+          <div class="h-5 w-3/4 animate-pulse rounded bg-slate-200/70 dark:bg-slate-800/70" />
+        </div>
+      </div>
+
       <!-- No .git repository initialized -->
       <div
-        v-if="gitStatus && !gitStatus.is_repo && !loadingGit"
+        v-else-if="gitStatus && !gitStatus.is_repo"
         class="flex flex-1 flex-col items-center justify-center gap-3 px-5 text-center"
       >
         <GitBranch class="size-6 text-slate-400 dark:text-slate-500" />

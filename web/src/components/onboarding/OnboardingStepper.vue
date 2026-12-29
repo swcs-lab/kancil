@@ -14,6 +14,7 @@ import {
   HiOutlineSparkles as Sparkles,
   HiOutlineTrash as Trash2,
 } from 'vue-icons-plus/hi2'
+import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import ThemeToggleButton from '@/components/common/ThemeToggleButton.vue'
 import DynamicForm from '@/components/pkg/DynamicForm.vue'
 import type {
@@ -736,7 +737,12 @@ async function uploadFiles(files: File[]) {
   }
 }
 
-async function removeImportedItem(index: number) {
+const pendingRemoveImportIndex = ref<number | null>(null)
+
+async function confirmRemoveImportedItem() {
+  if (pendingRemoveImportIndex.value === null) return
+  const index = pendingRemoveImportIndex.value
+  pendingRemoveImportIndex.value = null
   const item = importedItems.value[index]
   importedItems.value.splice(index, 1)
   if (item?.slug) {
@@ -1523,7 +1529,7 @@ async function finishSetup() {
                     type="button"
                     aria-label="Remove imported item"
                     class="rounded-lg p-1 text-slate-400 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40"
-                    @click="removeImportedItem(idx)"
+                    @click="pendingRemoveImportIndex = idx"
                   >
                     <Trash2 class="size-3.5" />
                   </button>
@@ -1663,6 +1669,21 @@ async function finishSetup() {
         </div>
       </div>
     </div>
+
+    <ConfirmDialog
+      :open="pendingRemoveImportIndex !== null"
+      :title="language('common.confirm.delete_title')"
+      :message="
+        language('common.confirm.delete_message', {
+          name:
+            pendingRemoveImportIndex !== null
+              ? importedItems[pendingRemoveImportIndex]?.name || ''
+              : '',
+        })
+      "
+      @confirm="confirmRemoveImportedItem"
+      @cancel="pendingRemoveImportIndex = null"
+    />
   </div>
 </template>
 

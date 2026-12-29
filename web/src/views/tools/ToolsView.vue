@@ -10,6 +10,7 @@ import {
   HiOutlineWrenchScrewdriver as Wrench,
   HiOutlineXMark as X,
 } from 'vue-icons-plus/hi2'
+import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import WorkspaceLayout from '@/components/layout/WorkspaceLayout.vue'
 import {
   mcpService,
@@ -26,6 +27,7 @@ const loading = ref(true)
 const error = ref('')
 const expandedId = ref<number | null>(null)
 const testingRowId = ref<number | null>(null)
+const pendingDeleteServer = ref<MCPServer | null>(null)
 
 // Modal state
 const modalOpen = ref(false)
@@ -190,9 +192,12 @@ async function handleTestRow(item: MCPServer) {
   }
 }
 
-async function handleDelete(id: number) {
+async function confirmDeleteServer() {
+  if (!pendingDeleteServer.value) return
+  const target = pendingDeleteServer.value
+  pendingDeleteServer.value = null
   try {
-    await mcpService.remove(id)
+    await mcpService.remove(target.id)
     await loadServers()
   } catch {
     // ignore non-blocking error
@@ -312,7 +317,7 @@ onMounted(() => {
                   type="button"
                   :aria-label="language('common.action.delete')"
                   class="rounded-lg p-1.5 text-slate-400 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
-                  @click="handleDelete(item.id)"
+                  @click="pendingDeleteServer = item"
                 >
                   <Trash2 class="size-3.5" />
                 </button>
@@ -561,5 +566,17 @@ onMounted(() => {
         </div>
       </div>
     </div>
+
+    <ConfirmDialog
+      :open="Boolean(pendingDeleteServer)"
+      :title="language('common.confirm.delete_title')"
+      :message="
+        language('common.confirm.delete_message', {
+          name: pendingDeleteServer?.name || '',
+        })
+      "
+      @confirm="confirmDeleteServer"
+      @cancel="pendingDeleteServer = null"
+    />
   </WorkspaceLayout>
 </template>

@@ -80,6 +80,7 @@ func (s *Service) ImportFiles(ctx context.Context, files []*multipart.FileHeader
 			Filename:    entryFile,
 			StoragePath: storagePath,
 			FileCount:   len(pkg.files),
+			Enabled:     true,
 			Content:     pkg.entryContent,
 		}
 
@@ -200,6 +201,7 @@ func (s *Service) loadImportedItems(ctx context.Context) ([]model.ImportedItemDT
 			StoragePath:  sk.StoragePath,
 			FileCount:    sk.FileCount,
 			VectorSynced: sk.VectorSynced,
+			Enabled:      sk.Enabled,
 			Content:      content,
 		})
 	}

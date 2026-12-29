@@ -12,16 +12,18 @@
       "saving": "Сохранение...",
       "skip": "Пропустить",
       "copy": "Копировать",
-      "search": "Поиск...",
+      "search": "Поиск",
       "show_password": "Показать пароль",
-      "hide_password": "Скрыть пароль"
+      "hide_password": "Скрыть пароль",
+      "copy_path": "Копировать полный путь"
     },
     "status": {
       "loading": "Загрузка...",
       "ready": "Готово",
       "error": "Ошибка",
       "success": "Успешно",
-      "copied": "Скопировано"
+      "copied": "Скопировано",
+      "copied_path": "Путь скопирован в буфер обмена"
     },
     "empty": {
       "no_matches": "Подходящих вариантов не найдено"
@@ -32,6 +34,10 @@
     },
     "validation": {
       "required": "Это поле обязательно для заполнения."
+    },
+    "confirm": {
+      "delete_title": "Подтвердите удаление",
+      "delete_message": "Вы уверены, что хотите удалить «{name}»? Это действие нельзя отменить."
     }
   },
   "onboarding": {
@@ -293,7 +299,10 @@
       "recent_chats": "Недавние чаты",
       "no_conversations": "Диалогов пока нет",
       "skills": "Навыки",
-      "tools": "Инструменты и MCP"
+      "tools": "Инструменты и MCP",
+      "projects": "Проекты",
+      "no_projects": "Проекты ещё не добавлены",
+      "memories": "Память"
     },
     "welcome": {
       "title": "Над чем поработаем сегодня?"
@@ -420,7 +429,9 @@
     "tabs": {
       "new_chat_tab": "Новая вкладка чата",
       "preview": "Просмотр",
-      "source": "Исходник"
+      "source": "Исходник",
+      "empty_title": "Нет открытых вкладок",
+      "empty_desc": "Откройте новую вкладку чата или добавьте папку проекта на боковой панели."
     },
     "sidebar": {
       "resize_hint": "Потяните для изменения ширины (двойной клик для сброса)"
@@ -434,7 +445,45 @@
       "installed_title": "Установленные навыки",
       "installed_subtitle": "Навыки в storage/skills, проиндексированные в vector.db.",
       "package_drop_title": "Импорт пакетов навыков",
-      "package_drop_desc": "Загрузите архивы .zip или файлы .md. Существующие slug обновляются автоматически."
+      "package_drop_desc": "Загрузите архивы .zip или файлы .md. Существующие slug обновляются автоматически.",
+      "explorer_sh_subtitle": "Поиск и установка навыков напрямую с skills.sh.",
+      "search_sh_placeholder": "Поиск навыков на skills.sh...",
+      "install": "Установить",
+      "uninstall": "Удалить",
+      "enable": "Включить",
+      "disable": "Отключить",
+      "installs_count": "{count} установок",
+      "explorer_empty": "Навыки на skills.sh не найдены."
+    },
+    "projects": {
+      "confirm_remove": "Убрать проект «{name}» из списка боковой панели?"
+    },
+    "memories": {
+      "title": "Память",
+      "nav_banks": "Банки памяти",
+      "nav_memories": "Воспоминания",
+      "nav_mental_models": "Ментальные модели",
+      "nav_directives": "Директивы",
+      "banks_subtitle": "Управление изолированными банками памяти.",
+      "bank_name_placeholder": "Имя банка",
+      "bank_desc_placeholder": "Краткое описание",
+      "bank_mission_placeholder": "Миссия банка",
+      "create_bank": "Создать банк",
+      "memories_subtitle": "Сохранение фактов и семантический поиск.",
+      "retain_placeholder": "Введите факт или наблюдение...",
+      "tags_placeholder": "Теги (через запятую)",
+      "retain_button": "Сохранить",
+      "recall_placeholder": "Поиск по памяти...",
+      "recall_button": "Найти",
+      "mental_models_subtitle": "Синтез повторяющихся фактов в ментальные модели.",
+      "model_name_placeholder": "Имя модели",
+      "model_query_placeholder": "Запрос источника",
+      "create_mental_model": "Создать модель",
+      "directives_subtitle": "Жёсткие правила поведения для этого банка.",
+      "directive_name_placeholder": "Имя директивы",
+      "directive_content_placeholder": "Текст правила...",
+      "create_directive": "Создать директиву",
+      "empty": "Пока нет записей."
     }
   }
 }

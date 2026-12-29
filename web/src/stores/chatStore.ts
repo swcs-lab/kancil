@@ -78,8 +78,39 @@ function findMatchingResults(query: string): AgentResultItem[] {
   return (scored.length ? scored : SAMPLE_RESULTS).slice(0, 4)
 }
 
+export interface ProjectEntry {
+  path: string
+  name: string
+}
+
+const PROJECTS_STORAGE_KEY = 'kancil-projects'
+
+function loadStoredProjects(): ProjectEntry[] {
+  if (typeof localStorage === 'undefined') return []
+  try {
+    const raw = localStorage.getItem(PROJECTS_STORAGE_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter((p) => p && typeof p.path === 'string' && p.path.trim())
+  } catch {
+    return []
+  }
+}
+
+function saveStoredProjects(items: ProjectEntry[]) {
+  if (typeof localStorage === 'undefined') return
+  localStorage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify(items))
+}
+
+function extractFolderName(folderPath: string): string {
+  const parts = folderPath.replace(/\\/g, '/').split('/').filter(Boolean)
+  return parts[parts.length - 1] || folderPath
+}
+
 export const useChatStore = defineStore('chat', () => {
   const sessions = ref<ChatSession[]>(INITIAL_SESSIONS)
+  const projects = ref<ProjectEntry[]>(loadStoredProjects())
   const activeSessionId = ref<string | null>(null)
   const activeTargetFolder = ref<string | null>(null)
   const thinkMode = ref(false)
@@ -100,9 +131,42 @@ export const useChatStore = defineStore('chat', () => {
     activeTargetFolder.value = null
   }
 
-  function startFolderChat(folderPath: string) {
+  function addProject(folderPath: string) {
+    const clean = folderPath.trim()
+    if (!clean) return
+    const existing = projects.value.find((p) => p.path === clean)
+    if (!existing) {
+      projects.value.unshift({
+        path: clean,
+        name: extractFolderName(clean),
+      })
+      saveStoredProjects(projects.value)
+    }
+  }
+
+  function removeProject(folderPath: string) {
+    projects.value = projects.value.filter((p) => p.path !== folderPath)
+    saveStoredProjects(projects.value)
+    if (activeTargetFolder.value === folderPath) {
+      activeTargetFolder.value = null
+    }
+  }
+
+  function selectProject(folderPath: string) {
+    const clean = folderPath.trim()
+    if (!clean) return
+    addProject(clean)
     activeSessionId.value = null
-    activeTargetFolder.value = folderPath.trim() || null
+    activeTargetFolder.value = clean
+  }
+
+  function startFolderChat(folderPath: string) {
+    const clean = folderPath.trim()
+    activeSessionId.value = null
+    activeTargetFolder.value = clean || null
+    if (clean) {
+      addProject(clean)
+    }
   }
 
   function selectSession(id: string) {
@@ -516,6 +580,7 @@ export const useChatStore = defineStore('chat', () => {
 
   return {
     sessions,
+    projects,
     activeSessionId,
     activeTargetFolder,
     activeSession,
@@ -523,6 +588,9 @@ export const useChatStore = defineStore('chat', () => {
     hasActiveMessages,
     thinkMode,
     isResponding,
+    addProject,
+    removeProject,
+    selectProject,
     startNewChat,
     startFolderChat,
     selectSession,

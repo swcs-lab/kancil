@@ -12,16 +12,18 @@
       "saving": "保存中...",
       "skip": "スキップ",
       "copy": "コピー",
-      "search": "検索...",
+      "search": "検索",
       "show_password": "パスワードを表示",
-      "hide_password": "パスワードを隠す"
+      "hide_password": "パスワードを隠す",
+      "copy_path": "フルパスをコピー"
     },
     "status": {
       "loading": "読み込み中...",
       "ready": "準備完了",
       "error": "エラー",
       "success": "成功",
-      "copied": "コピー済み"
+      "copied": "コピー済み",
+      "copied_path": "パスをクリップボードにコピーしました"
     },
     "empty": {
       "no_matches": "一致する項目がありません"
@@ -32,6 +34,10 @@
     },
     "validation": {
       "required": "この項目は必須です。"
+    },
+    "confirm": {
+      "delete_title": "削除の確認",
+      "delete_message": "「{name}」を削除してもよろしいですか？この操作は取り消せません。"
     }
   },
   "onboarding": {
@@ -293,7 +299,10 @@
       "recent_chats": "最近のチャット",
       "no_conversations": "会話はまだありません",
       "skills": "スキル",
-      "tools": "ツール・MCP"
+      "tools": "ツール・MCP",
+      "projects": "プロジェクト",
+      "no_projects": "プロジェクトがまだありません",
+      "memories": "メモリ"
     },
     "welcome": {
       "title": "今日は何を進めますか？"
@@ -420,7 +429,9 @@
     "tabs": {
       "new_chat_tab": "新しいチャットタブ",
       "preview": "プレビュー",
-      "source": "ソース"
+      "source": "ソース",
+      "empty_title": "開いているタブがありません",
+      "empty_desc": "新しいチャットタブを開くか、サイドバーからプロジェクトフォルダを追加してください。"
     },
     "sidebar": {
       "resize_hint": "ドラッグしてサイドバー幅を調整（ダブルクリックでリセット）"
@@ -434,7 +445,45 @@
       "installed_title": "インストール済みスキル",
       "installed_subtitle": "storage/skills に保存され vector.db にインデックスされたスキル。",
       "package_drop_title": "スキルパッケージのインポート",
-      "package_drop_desc": ".zip または .md ファイルをアップロードします。重複するスラッグは上書き更新されます。"
+      "package_drop_desc": ".zip または .md ファイルをアップロードします。重複するスラッグは上書き更新されます。",
+      "explorer_sh_subtitle": "skills.sh から直接スキルを検索・インストールします。",
+      "search_sh_placeholder": "skills.sh でスキルを検索...",
+      "install": "インストール",
+      "uninstall": "アンインストール",
+      "enable": "有効化",
+      "disable": "無効化",
+      "installs_count": "{count} インストール",
+      "explorer_empty": "skills.sh で一致するスキルが見つかりませんでした。"
+    },
+    "projects": {
+      "confirm_remove": "サイドバーからプロジェクト「{name}」を削除しますか？"
+    },
+    "memories": {
+      "title": "メモリ",
+      "nav_banks": "バンク",
+      "nav_memories": "メモリ一覧",
+      "nav_mental_models": "メンタルモデル",
+      "nav_directives": "ディレクティブ",
+      "banks_subtitle": "プロジェクトごとに分離されたメモリバンクを管理します。",
+      "bank_name_placeholder": "バンク名",
+      "bank_desc_placeholder": "概要",
+      "bank_mission_placeholder": "ミッション",
+      "create_bank": "バンク作成",
+      "memories_subtitle": "事実を記憶し、意味検索で呼び出します。",
+      "retain_placeholder": "記憶する事実や観察を入力...",
+      "tags_placeholder": "タグ（カンマ区切り）",
+      "retain_button": "記憶する",
+      "recall_placeholder": "セマンティック検索またはキーワード...",
+      "recall_button": "検索",
+      "mental_models_subtitle": "繰り返される記憶を構造化されたモデルに統合します。",
+      "model_name_placeholder": "モデル名",
+      "model_query_placeholder": "ソースクエリ",
+      "create_mental_model": "モデル作成",
+      "directives_subtitle": "このバンクの行動ルールを定義します。",
+      "directive_name_placeholder": "ディレクティブ名",
+      "directive_content_placeholder": "ルール内容...",
+      "create_directive": "ディレクティブ作成",
+      "empty": "まだ項目がありません。"
     }
   }
 }

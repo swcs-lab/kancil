@@ -20,7 +20,23 @@ export const importedItemSchema = z.object({
   storage_path: z.string().optional(),
   file_count: z.number().optional(),
   vector_synced: z.boolean().optional(),
+  enabled: z.boolean().optional(),
   content: z.string(),
+})
+
+export const exploreSkillSchema = z.object({
+  id: z.string(),
+  source: z.string(),
+  skill_id: z.string(),
+  name: z.string(),
+  installs: z.number(),
+  slug: z.string(),
+  installed: z.boolean(),
+})
+
+export const exploreSkillsResponseSchema = z.object({
+  success: z.boolean(),
+  data: z.array(exploreSkillSchema).nullable().optional().transform((v) => v ?? []),
 })
 
 export const setupStatusSchema = z.object({
@@ -159,6 +175,7 @@ export const embeddingCatalogResponseSchema = z.object({
 
 export type ProviderSummary = z.infer<typeof providerSummarySchema>
 export type ImportedItem = z.infer<typeof importedItemSchema>
+export type ExploreSkill = z.infer<typeof exploreSkillSchema>
 export type SetupStatus = z.infer<typeof setupStatusSchema>['data']
 export type GenerateSummaryResult = z.infer<typeof generateSummaryResponseSchema>['data']
 export type TestConnectionResult = z.infer<typeof testConnectionResponseSchema>['data']
@@ -340,6 +357,31 @@ export const setupService = {
 
   async deleteImport(slug: string): Promise<void> {
     await http.delete(`setup/import/${encodeURIComponent(slug)}`).json()
+  },
+
+  async exploreSkills(query = ''): Promise<ExploreSkill[]> {
+    const qs = query.trim() ? `?q=${encodeURIComponent(query.trim())}` : ''
+    const res = await parseResponse(
+      http.get(`setup/skills/explore${qs}`, { timeout: 15000 }).json(),
+      exploreSkillsResponseSchema,
+    )
+    return res.data
+  },
+
+  async installRemoteSkill(payload: {
+    source: string
+    skill_id: string
+    name: string
+  }): Promise<void> {
+    await http
+      .post('setup/skills/install', { json: payload, timeout: 30000 })
+      .json()
+  },
+
+  async toggleSkill(slug: string, enabled: boolean): Promise<void> {
+    await http
+      .patch(`setup/skills/${encodeURIComponent(slug)}/toggle`, { json: { enabled } })
+      .json()
   },
 
   async generateSummary(payload: GenerateSummaryPayload): Promise<GenerateSummaryResult> {

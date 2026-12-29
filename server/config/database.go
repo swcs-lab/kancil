@@ -13,6 +13,7 @@ import (
 	"gorm.io/gorm/logger"
 
 	"kancil/server/modules/mcp"
+	"kancil/server/modules/memory"
 	"kancil/server/modules/settings"
 	"kancil/server/modules/setup"
 )
@@ -86,6 +87,9 @@ func NewDatabase(dbPath string) (*gorm.DB, error) {
 	}
 	if err := mcp.Migrate(db); err != nil {
 		return nil, fmt.Errorf("auto-migrate mcp: %w", err)
+	}
+	if err := memory.Migrate(db); err != nil {
+		return nil, fmt.Errorf("auto-migrate memory: %w", err)
 	}
 
 	return db, nil

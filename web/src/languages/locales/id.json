@@ -12,16 +12,18 @@
       "saving": "Menyimpan...",
       "skip": "Lewati",
       "copy": "Salin",
-      "search": "Cari...",
+      "search": "Cari",
       "show_password": "Tampilkan kata sandi",
-      "hide_password": "Sembunyikan kata sandi"
+      "hide_password": "Sembunyikan kata sandi",
+      "copy_path": "Salin path lengkap"
     },
     "status": {
       "loading": "Memuat...",
       "ready": "Siap",
       "error": "Galat",
       "success": "Berhasil",
-      "copied": "Tersalin"
+      "copied": "Tersalin",
+      "copied_path": "Path disalin ke clipboard"
     },
     "empty": {
       "no_matches": "Tidak ada pilihan yang cocok"
@@ -32,6 +34,10 @@
     },
     "validation": {
       "required": "Kolom ini wajib diisi."
+    },
+    "confirm": {
+      "delete_title": "Konfirmasi Hapus",
+      "delete_message": "Apakah Anda yakin ingin menghapus \"{name}\"? Tindakan ini tidak dapat dibatalkan."
     }
   },
   "onboarding": {
@@ -293,7 +299,10 @@
       "recent_chats": "Obrolan Terakhir",
       "no_conversations": "Belum ada percakapan",
       "skills": "Keterampilan",
-      "tools": "Alat & MCP"
+      "tools": "Alat & MCP",
+      "projects": "Proyek",
+      "no_projects": "Belum ada proyek",
+      "memories": "Memori"
     },
     "welcome": {
       "title": "Apa yang ingin dikerjakan hari ini?"
@@ -420,7 +429,9 @@
     "tabs": {
       "new_chat_tab": "Tab Obrolan Baru",
       "preview": "Pratinjau",
-      "source": "Sumber"
+      "source": "Sumber",
+      "empty_title": "Tidak ada tab terbuka",
+      "empty_desc": "Buka tab Obrolan AI baru atau tambahkan folder proyek untuk mulai bekerja."
     },
     "sidebar": {
       "resize_hint": "Geser untuk mengubah lebar sidebar (Klik 2x untuk reset)"
@@ -434,7 +445,45 @@
       "installed_title": "Keterampilan Terpasang",
       "installed_subtitle": "Keterampilan tersimpan di storage/skills dan terindeks di vector.db.",
       "package_drop_title": "Impor Paket Keterampilan",
-      "package_drop_desc": "Unggah arsip .zip atau file .md. Slug yang sama akan otomatis diperbarui."
+      "package_drop_desc": "Unggah arsip .zip atau file .md. Slug yang sama akan otomatis diperbarui.",
+      "explorer_sh_subtitle": "Jelajahi dan pasang keterampilan langsung dari skills.sh.",
+      "search_sh_placeholder": "Cari keterampilan di skills.sh...",
+      "install": "Pasang",
+      "uninstall": "Copot",
+      "enable": "Aktifkan",
+      "disable": "Nonaktifkan",
+      "installs_count": "{count} pemasangan",
+      "explorer_empty": "Tidak ada keterampilan yang cocok di skills.sh."
+    },
+    "projects": {
+      "confirm_remove": "Hapus proyek \"{name}\" dari daftar sidebar?"
+    },
+    "memories": {
+      "title": "Memori",
+      "nav_banks": "Bank Memori",
+      "nav_memories": "Daftar Memori",
+      "nav_mental_models": "Model Mental",
+      "nav_directives": "Direktif",
+      "banks_subtitle": "Kelola bank memori terisolasi untuk tiap proyek atau domain.",
+      "bank_name_placeholder": "Nama bank (mis. kancil)",
+      "bank_desc_placeholder": "Deskripsi singkat",
+      "bank_mission_placeholder": "Misi bank memori",
+      "create_bank": "Buat Bank",
+      "memories_subtitle": "Simpan fakta (Retain) dan panggil kembali memori semantik (Recall).",
+      "retain_placeholder": "Tulis fakta, pengalaman, atau observasi untuk disimpan...",
+      "tags_placeholder": "Tag (pisahkan koma)",
+      "retain_button": "Simpan Memori",
+      "recall_placeholder": "Cari memori secara semantik atau kata kunci...",
+      "recall_button": "Cari Memori",
+      "mental_models_subtitle": "Gabungkan memori berulang menjadi model mental terstruktur.",
+      "model_name_placeholder": "Nama model",
+      "model_query_placeholder": "Kueri sumber",
+      "create_mental_model": "Buat Model Mental",
+      "directives_subtitle": "Tetapkan aturan perilaku wajib untuk bank memori ini.",
+      "directive_name_placeholder": "Nama direktif",
+      "directive_content_placeholder": "Isi aturan direktif...",
+      "create_directive": "Buat Direktif",
+      "empty": "Belum ada data tercatat."
     }
   }
 }

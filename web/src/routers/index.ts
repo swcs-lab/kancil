@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { chatRoutes } from '@/views/chat/router'
+import { memoriesRoutes } from '@/views/memories/router'
 import { providersRoutes } from '@/views/providers/router'
 import { settingsRoutes } from '@/views/settings/router'
 import { skillsRoutes } from '@/views/skills/router'
@@ -12,6 +13,7 @@ const router = createRouter({
     ...skillsRoutes,
     ...toolsRoutes,
     ...providersRoutes,
+    ...memoriesRoutes,
     ...settingsRoutes,
   ],
 })

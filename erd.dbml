@@ -44,6 +44,7 @@ Table skills {
   vector_dim integer [not null, default: 0]
   vector_model_id varchar(256)
   vector_synced boolean [not null, default: false]
+  enabled boolean [not null, default: true]
   created_at datetime
   updated_at datetime
 }
@@ -62,6 +63,48 @@ Table mcp_servers {
   tools_json text
   last_status varchar(32) // connected | error | untested
   last_error text
+  created_at datetime
+  updated_at datetime
+}
+
+Table memory_banks {
+  id integer [pk, increment]
+  name varchar(128) [unique, not null]
+  description text
+  mission text
+  created_at datetime
+  updated_at datetime
+}
+
+Table memories {
+  id integer [pk, increment]
+  bank_id integer [not null, ref: > memory_banks.id]
+  content text [not null]
+  kind varchar(32) [not null, default: 'world'] // world | experience | opinion | observation
+  tags varchar(512)
+  context text
+  vector_synced boolean [not null, default: false]
+  created_at datetime
+  updated_at datetime
+}
+
+Table memory_mental_models {
+  id integer [pk, increment]
+  bank_id integer [not null, ref: > memory_banks.id]
+  name varchar(128) [not null]
+  source_query text
+  content text
+  last_refreshed_at datetime
+  created_at datetime
+  updated_at datetime
+}
+
+Table memory_directives {
+  id integer [pk, increment]
+  bank_id integer [not null, ref: > memory_banks.id]
+  name varchar(128) [not null]
+  content text [not null]
+  priority integer [not null, default: 0]
   created_at datetime
   updated_at datetime
 }

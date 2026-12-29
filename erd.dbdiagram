@@ -36,11 +36,81 @@
         "schemaName": "public",
         "x": 366.44677734375,
         "y": 382
+      },
+      {
+        "name": "memory_banks",
+        "schemaName": "public",
+        "x": 12,
+        "y": 1008
+      },
+      {
+        "name": "memories",
+        "schemaName": "public",
+        "x": 288.891796875,
+        "y": 1008
+      },
+      {
+        "name": "memory_mental_models",
+        "schemaName": "public",
+        "x": 588.58369140625,
+        "y": 1008
+      },
+      {
+        "name": "memory_directives",
+        "schemaName": "public",
+        "x": 885.4337890625,
+        "y": 1008
       }
     ],
     "tableGroupCollapseStates": [],
     "stickyNoteLayouts": [],
-    "referencePaths": [],
+    "referencePaths": [
+      {
+        "firstFieldNames": [
+          "id"
+        ],
+        "firstTableName": "memory_banks",
+        "firstSchemaName": "public",
+        "firstRelation": "1",
+        "secondFieldNames": [
+          "bank_id"
+        ],
+        "secondTableName": "memories",
+        "secondSchemaName": "public",
+        "secondRelation": "*",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "id"
+        ],
+        "firstTableName": "memory_banks",
+        "firstSchemaName": "public",
+        "firstRelation": "1",
+        "secondFieldNames": [
+          "bank_id"
+        ],
+        "secondTableName": "memory_mental_models",
+        "secondSchemaName": "public",
+        "secondRelation": "*",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "id"
+        ],
+        "firstTableName": "memory_banks",
+        "firstSchemaName": "public",
+        "firstRelation": "1",
+        "secondFieldNames": [
+          "bank_id"
+        ],
+        "secondTableName": "memory_directives",
+        "secondSchemaName": "public",
+        "secondRelation": "*",
+        "checkPoints": []
+      }
+    ],
     "elementPositions": [],
     "groupCollapseStates": [],
     "linkPaths": []

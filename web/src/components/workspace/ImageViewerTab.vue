@@ -6,16 +6,36 @@ import {
   HiOutlinePhoto as PhotoIcon,
 } from 'vue-icons-plus/hi2'
 import { workspaceService } from '@/services/workspace.service'
+import { useLanguageStore } from '@/stores/languageStore'
+import { useToastStore } from '@/stores/toastStore'
 
 const props = defineProps<{
   rootPath: string
   filePath: string
 }>()
 
+const { language } = useLanguageStore()
+const { showToast } = useToastStore()
+
 const zoom = ref(100)
 const dimensions = ref('')
 
+const fullPath = computed(() => {
+  const r = props.rootPath.replace(/\/+$/, '')
+  const f = props.filePath.replace(/^\/+/, '')
+  return r ? `${r}/${f}` : props.filePath
+})
+
 const rawUrl = computed(() => workspaceService.getRawFileUrl(props.rootPath, props.filePath))
+
+async function copyFullPath() {
+  try {
+    await navigator.clipboard.writeText(fullPath.value)
+    showToast(language('common.status.copied_path'), fullPath.value)
+  } catch {
+    // ignore clipboard error
+  }
+}
 
 function onImageLoad(event: Event) {
   const img = event.target as HTMLImageElement
@@ -32,12 +52,17 @@ function onImageLoad(event: Event) {
     >
       <div class="flex min-w-0 items-center gap-2">
         <PhotoIcon class="size-3.5 shrink-0 text-slate-400" />
-        <span class="truncate font-mono text-[11px] text-slate-600 dark:text-slate-300">
-          {{ filePath }}
-        </span>
+        <button
+          type="button"
+          :title="language('common.action.copy_path')"
+          class="truncate text-left font-mono text-[11px] text-slate-600 transition hover:text-[#1d63dc] dark:text-slate-300 dark:hover:text-sky-400"
+          @click="copyFullPath"
+        >
+          {{ fullPath }}
+        </button>
         <span
           v-if="dimensions"
-          class="rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+          class="shrink-0 rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
         >
           {{ dimensions }}
         </span>

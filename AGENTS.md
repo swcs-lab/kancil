@@ -65,13 +65,14 @@ Project guidelines and architecture rules for AI agents and contributors working
 - **GoFiber v2 Only**: Never import `github.com/gofiber/fiber/v3`.
 
 ### 4. Frontend Modular Structure (`web/src/`)
-- **`web/src/views/`**: Feature pages (`chat/`, `skills/`, `tools/`, `providers/`, `settings/`).
+- **`web/src/views/`**: Feature pages (`chat/`, `skills/`, `tools/`, `providers/`, `memories/`, `settings/`).
 - **`web/src/services/`**: Typed HTTP client (`http.ts`) and per-module API services.
 - **`web/src/stores/`**: Pinia stores (`authStore.ts`, `themeStore.ts`, `chatStore.ts`).
 - **`web/src/components/`**: Reusable UI components (chat messages, tool-call trace cards, markdown renderer, modals).
 - **`web/src/routers/`**: Modular Vue Router configuration.
 - **Import Alias `@/`**: Always use `@/` for cross-directory imports inside `web/src/` (never `../`).
 - **No Native Browser Dialogs**: Never use `window.alert()`, `window.confirm()`, or `window.prompt()`. Use custom modal/toast components.
+- **Mandatory Delete Confirmation**: Every delete, remove, or uninstall button anywhere in the UI MUST open a custom confirmation popup (`ConfirmDialog.vue`) asking the user before deleting (see `.agents/rules/delete-confirmation.md` and `.agents/skills/delete-confirmation/SKILL.md`).
 - **English Identifiers**: All code symbols, DB tables/columns, and API fields must use English.
 - **Pinia Store Destructuring**: Never chain store calls directly (`useLanguageStore().setLanguage(...)`). Always destructure actions/helpers (`const { setLanguage, language } = useLanguageStore()`) and use `storeToRefs(...)` when destructuring reactive state.
 - **Pure Frontend i18n & Chain Keys**: All user-facing UI text MUST be localized on the frontend by destructuring `const { language } = useLanguageStore()` and calling `language(key, params)` using `web/src/languages/locales/*.json`. The Go backend and `web/public/*.json` catalogs MUST NEVER embed `*_i18n` translation maps or return hardcoded localized UI sentences — return only structured booleans/metrics (`connected`, `latency_ms`, `reply`) or i18n chain keys (`notes_key`, `error_key`) that the frontend resolves via `language(...)`.

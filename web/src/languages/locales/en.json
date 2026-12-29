@@ -12,16 +12,18 @@
       "saving": "Saving...",
       "skip": "Skip",
       "copy": "Copy",
-      "search": "Search...",
+      "search": "Search",
       "show_password": "Show password",
-      "hide_password": "Hide password"
+      "hide_password": "Hide password",
+      "copy_path": "Copy full path"
     },
     "status": {
       "loading": "Loading...",
       "ready": "Ready",
       "error": "Error",
       "success": "Success",
-      "copied": "Copied"
+      "copied": "Copied",
+      "copied_path": "Path copied to clipboard"
     },
     "empty": {
       "no_matches": "No matching options found"
@@ -32,6 +34,10 @@
     },
     "validation": {
       "required": "This field is required."
+    },
+    "confirm": {
+      "delete_title": "Confirm Delete",
+      "delete_message": "Are you sure you want to delete \"{name}\"? This action cannot be undone."
     }
   },
   "onboarding": {
@@ -293,7 +299,10 @@
       "recent_chats": "Recent Chats",
       "no_conversations": "No conversations yet",
       "skills": "Skills",
-      "tools": "Tools"
+      "tools": "Tools",
+      "projects": "Projects",
+      "no_projects": "No projects added yet",
+      "memories": "Memories"
     },
     "welcome": {
       "title": "What would you like to work on?"
@@ -420,7 +429,9 @@
     "tabs": {
       "new_chat_tab": "New Chat Tab",
       "preview": "Preview",
-      "source": "Source"
+      "source": "Source",
+      "empty_title": "No open tabs",
+      "empty_desc": "Open a new Chat AI tab or add a project folder from the sidebar to get started."
     },
     "sidebar": {
       "resize_hint": "Drag to resize sidebar (Double-click to reset)"
@@ -434,7 +445,45 @@
       "installed_title": "Installed Skills",
       "installed_subtitle": "Skills stored locally in storage/skills and indexed in vector.db.",
       "package_drop_title": "Import Skill Packages",
-      "package_drop_desc": "Upload .zip bundles or standalone .md skill/rule files. Duplicate slugs are updated cleanly."
+      "package_drop_desc": "Upload .zip bundles or standalone .md skill/rule files. Duplicate slugs are updated cleanly.",
+      "explorer_sh_subtitle": "Browse and install skills directly from skills.sh.",
+      "search_sh_placeholder": "Search skills on skills.sh...",
+      "install": "Install",
+      "uninstall": "Uninstall",
+      "enable": "Enable",
+      "disable": "Disable",
+      "installs_count": "{count} installs",
+      "explorer_empty": "No matching skills found on skills.sh."
+    },
+    "projects": {
+      "confirm_remove": "Remove project \"{name}\" from the sidebar list?"
+    },
+    "memories": {
+      "title": "Memories",
+      "nav_banks": "Banks",
+      "nav_memories": "Memories",
+      "nav_mental_models": "Mental Models",
+      "nav_directives": "Directives",
+      "banks_subtitle": "Manage isolated memory banks for different projects or domains.",
+      "bank_name_placeholder": "Bank name (e.g. kancil)",
+      "bank_desc_placeholder": "Short description",
+      "bank_mission_placeholder": "Memory bank mission",
+      "create_bank": "Create Bank",
+      "memories_subtitle": "Retain facts and recall semantic memories.",
+      "retain_placeholder": "Write a fact, experience, or observation to retain...",
+      "tags_placeholder": "Tags (comma-separated)",
+      "retain_button": "Retain",
+      "recall_placeholder": "Recall memories by semantic query or keyword...",
+      "recall_button": "Recall",
+      "mental_models_subtitle": "Synthesize recurring memories into structured mental models.",
+      "model_name_placeholder": "Model name",
+      "model_query_placeholder": "Source query",
+      "create_mental_model": "Create Mental Model",
+      "directives_subtitle": "Define hard behavioral rules for this memory bank.",
+      "directive_name_placeholder": "Directive name",
+      "directive_content_placeholder": "Directive rule content...",
+      "create_directive": "Create Directive",
+      "empty": "No items recorded yet."
     }
   }
 }

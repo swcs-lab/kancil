@@ -14,15 +14,19 @@ import {
   HiOutlinePhoto as Photo,
   HiOutlinePlus as Plus,
   HiOutlineSparkles as Sparkles,
+  HiOutlineTrash as Trash2,
   HiOutlineWrenchScrewdriver as Wrench,
   HiOutlineXMark as X,
 } from 'vue-icons-plus/hi2'
 import {
+  RiBrainLine as Brain,
   RiLayoutRightLine as PanelRight,
   RiSidebarFoldLine as PanelLeftClose,
   RiSidebarUnfoldLine as PanelLeftOpen,
 } from 'vue-icons-plus/ri'
+import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import ThemeToggleButton from '@/components/common/ThemeToggleButton.vue'
+import ToastContainer from '@/components/common/ToastContainer.vue'
 import FolderPickerModal from '@/components/layout/FolderPickerModal.vue'
 import SecondarySidebar, { type SecondaryTab } from '@/components/layout/SecondarySidebar.vue'
 import OnboardingStepper from '@/components/onboarding/OnboardingStepper.vue'
@@ -33,7 +37,7 @@ import CodeEditorTab from '@/components/workspace/CodeEditorTab.vue'
 import ImageViewerTab from '@/components/workspace/ImageViewerTab.vue'
 import MarkdownMermaidTab from '@/components/workspace/MarkdownMermaidTab.vue'
 import { workspaceService } from '@/services/workspace.service'
-import { useChatStore } from '@/stores/chatStore'
+import { useChatStore, type ProjectEntry } from '@/stores/chatStore'
 import { useLanguageStore } from '@/stores/languageStore'
 import { useSetupStore } from '@/stores/setupStore'
 import {
@@ -57,7 +61,8 @@ const { sidebarWidth } = storeToRefs(sidebarStore)
 const { setSidebarWidth, resetSidebarWidth } = sidebarStore
 const tabStore = useTabStore()
 const { tabs, activeTabId, activeTab } = storeToRefs(tabStore)
-const { setActiveTab, addChatTab, ensureChatTabActive, openFileTab, closeTab } = tabStore
+const { setActiveTab, addChatTab, ensureChatTabActive, openFileTab, reorderTabs, closeTab } =
+  tabStore
 const { language } = useLanguageStore()
 
 const unlockFormData = reactive<Record<string, unknown>>({ password: '' })
@@ -76,6 +81,8 @@ const mobileDrawerOpen = ref(false)
 const folderPickerOpen = ref(false)
 const pickingFolder = ref(false)
 const isResizing = ref(false)
+const draggedTabIndex = ref<number | null>(null)
+const pendingRemoveProject = ref<ProjectEntry | null>(null)
 
 const hasTargetFolder = computed(() => Boolean(chatStore.currentFolder))
 const showWorkspaceTabs = computed(() => route.path === '/' && !props.topTitle)
@@ -186,7 +193,6 @@ async function handleNewChat() {
 }
 
 async function handleAddChatTab() {
-  chatStore.startNewChat()
   addChatTab(language('chat.nav.new_chat'))
   if (route.path !== '/') {
     await router.push('/')
@@ -226,14 +232,23 @@ async function handleFolderSelected(folderPath: string) {
   }
 }
 
-async function handleSelectSession(id: string) {
-  chatStore.selectSession(id)
-  const session = chatStore.sessions.find((s) => s.id === id)
-  ensureChatTabActive(session?.title || language('chat.nav.new_chat'), id)
+async function handleSelectProject(folderPath: string) {
+  chatStore.selectProject(folderPath)
+  ensureChatTabActive(folderBasename(folderPath))
+  secondaryOpen.value = true
+  if (typeof localStorage !== 'undefined') {
+    localStorage.setItem('kancil-secondary-open', '1')
+  }
   mobileDrawerOpen.value = false
   if (route.path !== '/') {
     await router.push('/')
   }
+}
+
+function confirmRemoveProject() {
+  if (!pendingRemoveProject.value) return
+  chatStore.removeProject(pendingRemoveProject.value.path)
+  pendingRemoveProject.value = null
 }
 
 function handleSelectTab(tab: WorkspaceTab) {
@@ -241,6 +256,17 @@ function handleSelectTab(tab: WorkspaceTab) {
   if (tab.kind === 'chat' && tab.sessionId) {
     chatStore.selectSession(tab.sessionId)
   }
+}
+
+function onTabDragStart(index: number) {
+  draggedTabIndex.value = index
+}
+
+function onTabDrop(targetIndex: number) {
+  if (draggedTabIndex.value !== null && draggedTabIndex.value !== targetIndex) {
+    reorderTabs(draggedTabIndex.value, targetIndex)
+  }
+  draggedTabIndex.value = null
 }
 
 async function handleOpenFile(payload: { path: string; name: string }) {
@@ -384,7 +410,7 @@ function folderBasename(p?: string): string {
           <button
             type="button"
             class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold transition"
-            :class="route.path === '/' && !chatStore.activeSessionId ? activeNavClass : inactiveNavClass"
+            :class="route.path === '/' && !chatStore.currentFolder ? activeNavClass : inactiveNavClass"
             @click="handleNewChat"
           >
             <MessageSquarePlus class="size-4" />
@@ -420,12 +446,23 @@ function folderBasename(p?: string): string {
             <Cpu class="size-4" />
             <span>{{ language('chat.nav.providers') }}</span>
           </button>
+
+          <button
+            type="button"
+            class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold transition"
+            :class="route.path === '/memories' ? activeNavClass : inactiveNavClass"
+            @click="navigateTo('/memories')"
+          >
+            <Brain class="size-4" />
+            <span>{{ language('chat.nav.memories') }}</span>
+          </button>
         </div>
 
+        <!-- Projects Section -->
         <div class="mt-6">
           <div class="flex items-center justify-between px-3 pb-2">
             <p class="text-[11px] font-bold tracking-wider text-slate-400 uppercase dark:text-slate-500">
-              {{ language('chat.nav.recent_chats') }}
+              {{ language('chat.nav.projects') }}
             </p>
             <button
               type="button"
@@ -438,31 +475,38 @@ function folderBasename(p?: string): string {
               <Plus class="size-3.5" />
             </button>
           </div>
-          <div v-if="chatStore.sessions.length" class="space-y-0.5">
-            <button
-              v-for="session in chatStore.sessions"
-              :key="session.id"
-              type="button"
-              class="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs transition"
+          <div v-if="chatStore.projects.length" class="space-y-0.5">
+            <div
+              v-for="proj in chatStore.projects"
+              :key="proj.path"
+              class="group flex items-center justify-between gap-1 rounded-xl px-3 py-2 text-xs transition"
               :class="
-                route.path === '/' && chatStore.activeSessionId === session.id
+                route.path === '/' && chatStore.currentFolder === proj.path
                   ? activeNavClass
                   : inactiveNavClass
               "
-              @click="handleSelectSession(session.id)"
             >
-              <span class="truncate">{{ session.title }}</span>
-              <span
-                v-if="session.targetFolder"
-                class="inline-flex shrink-0 items-center gap-1 rounded bg-slate-200/70 px-1.5 py-0.5 font-mono text-[10px] text-slate-600 dark:bg-slate-800 dark:text-slate-400"
+              <button
+                type="button"
+                class="flex min-w-0 flex-1 items-center gap-2 text-left"
+                :title="proj.path"
+                @click="handleSelectProject(proj.path)"
               >
-                <Folder class="size-2.5" />
-                {{ folderBasename(session.targetFolder) }}
-              </span>
-            </button>
+                <Folder class="size-3.5 shrink-0 text-[#1d63dc] dark:text-sky-400" />
+                <span class="truncate font-medium">{{ proj.name }}</span>
+              </button>
+              <button
+                type="button"
+                :aria-label="language('common.action.delete')"
+                class="shrink-0 rounded p-0.5 text-slate-400 opacity-0 transition group-hover:opacity-100 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                @click.stop="pendingRemoveProject = proj"
+              >
+                <Trash2 class="size-3" />
+              </button>
+            </div>
           </div>
           <p v-else class="px-3 py-2 text-[11px] text-slate-400 dark:text-slate-500">
-            {{ language('chat.nav.no_conversations') }}
+            {{ language('chat.nav.no_projects') }}
           </p>
         </div>
       </div>
@@ -508,7 +552,7 @@ function folderBasename(p?: string): string {
 
     <!-- Main Content Area -->
     <div class="flex min-w-0 flex-1 flex-col bg-[#f1f5f9] dark:bg-[#0f172a]">
-      <!-- Top Bar with Scrollable Workspace Tabs -->
+      <!-- Top Bar with Scrollable Draggable Workspace Tabs (+ on Right) -->
       <header class="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-slate-200/90 bg-[#f8fafc]/80 px-2.5 dark:border-slate-800/80 dark:bg-[#0b1120]/70">
         <div class="flex min-w-0 flex-1 items-center gap-1.5">
           <button
@@ -532,26 +576,20 @@ function folderBasename(p?: string): string {
 
           <!-- Workspace Tabs Strip (on /) -->
           <template v-if="showWorkspaceTabs">
-            <button
-              type="button"
-              :title="language('workspace.tabs.new_chat_tab')"
-              :aria-label="language('workspace.tabs.new_chat_tab')"
-              class="flex size-7 shrink-0 items-center justify-center rounded-lg border border-slate-200/80 bg-white text-slate-600 transition hover:border-[#1d63dc]/40 hover:text-[#1d63dc] dark:border-slate-700/80 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-sky-500/40 dark:hover:text-sky-400"
-              @click="handleAddChatTab"
-            >
-              <Plus class="size-3.5" />
-            </button>
-
             <div class="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto">
               <div
-                v-for="tab in tabs"
+                v-for="(tab, idx) in tabs"
                 :key="tab.id"
+                draggable="true"
                 class="group flex h-9 shrink-0 cursor-pointer items-center gap-2 border-t-2 px-3 text-xs transition select-none"
                 :class="
                   activeTabId === tab.id
                     ? 'border-[#1d63dc] bg-[#f1f5f9] font-semibold text-slate-900 dark:border-sky-400 dark:bg-[#0f172a] dark:text-slate-100'
                     : 'border-transparent text-slate-500 hover:bg-slate-200/50 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-200'
                 "
+                @dragstart="onTabDragStart(idx)"
+                @dragover.prevent
+                @drop="onTabDrop(idx)"
                 @click="handleSelectTab(tab)"
               >
                 <MessageSquarePlus
@@ -584,6 +622,17 @@ function folderBasename(p?: string): string {
                   <X class="size-3" />
                 </button>
               </div>
+
+              <!-- + New Chat Tab Button (Right of Rightmost Tab) -->
+              <button
+                type="button"
+                :title="language('workspace.tabs.new_chat_tab')"
+                :aria-label="language('workspace.tabs.new_chat_tab')"
+                class="ms-1 flex size-7 shrink-0 items-center justify-center rounded-lg border border-slate-200/80 bg-white text-slate-600 transition hover:border-[#1d63dc]/40 hover:text-[#1d63dc] dark:border-slate-700/80 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-sky-500/40 dark:hover:text-sky-400"
+                @click="handleAddChatTab"
+              >
+                <Plus class="size-3.5" />
+              </button>
             </div>
           </template>
 
@@ -595,14 +644,6 @@ function folderBasename(p?: string): string {
               {{ props.topTitle }}
             </span>
           </template>
-
-          <span
-            v-if="chatStore.currentFolder"
-            class="hidden shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-0.5 font-mono text-[11px] text-slate-600 sm:inline-flex dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
-          >
-            <Folder class="size-3 text-[#1d63dc] dark:text-sky-400" />
-            {{ folderBasename(chatStore.currentFolder) }}
-          </span>
         </div>
 
         <div class="flex shrink-0 items-center gap-2">
@@ -625,8 +666,39 @@ function folderBasename(p?: string): string {
         </div>
       </header>
 
+      <!-- Empty Tab State -->
+      <div
+        v-if="showWorkspaceTabs && tabs.length === 0"
+        class="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center"
+      >
+        <p class="text-sm font-bold text-slate-700 dark:text-slate-200">
+          {{ language('workspace.tabs.empty_title') }}
+        </p>
+        <p class="max-w-sm text-xs text-slate-500 dark:text-slate-400">
+          {{ language('workspace.tabs.empty_desc') }}
+        </p>
+        <div class="flex flex-wrap items-center justify-center gap-2.5">
+          <button
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-xl bg-[#1d63dc] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#1552bc]"
+            @click="handleAddChatTab"
+          >
+            <Plus class="size-3.5" />
+            <span>{{ language('workspace.tabs.new_chat_tab') }}</span>
+          </button>
+          <button
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 transition hover:border-[#1d63dc]/40 hover:text-[#1d63dc] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-sky-500/40 dark:hover:text-sky-400"
+            @click="handlePickFolder"
+          >
+            <Folder class="size-3.5" />
+            <span>{{ language('workspace.folder_picker.add_folder_chat') }}</span>
+          </button>
+        </div>
+      </div>
+
       <!-- Active Non-Chat Workspace Tab Viewer -->
-      <template v-if="showWorkspaceTabs && activeTab && activeTab.kind !== 'chat'">
+      <template v-else-if="showWorkspaceTabs && activeTab && activeTab.kind !== 'chat'">
         <ImageViewerTab
           v-if="activeTab.kind === 'image'"
           :root-path="activeTab.rootPath || ''"
@@ -663,5 +735,19 @@ function folderBasename(p?: string): string {
       @close="folderPickerOpen = false"
       @select="handleFolderSelected"
     />
+
+    <ConfirmDialog
+      :open="Boolean(pendingRemoveProject)"
+      :title="language('common.confirm.delete_title')"
+      :message="
+        language('workspace.projects.confirm_remove', {
+          name: pendingRemoveProject?.name || '',
+        })
+      "
+      @confirm="confirmRemoveProject"
+      @cancel="pendingRemoveProject = null"
+    />
+
+    <ToastContainer />
   </div>
 </template>

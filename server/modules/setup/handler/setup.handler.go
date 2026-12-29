@@ -101,6 +101,42 @@ func (h *Handler) DeleteImport(c *fiber.Ctx) error {
 	return response.Success(c, fiber.Map{"deleted": true, "slug": slug})
 }
 
+// ExploreSkills searches skills.sh for discoverable agent skills.
+func (h *Handler) ExploreSkills(c *fiber.Ctx) error {
+	q := c.Query("q", "")
+	items, err := h.svc.ExploreSkills(c.UserContext(), q)
+	if err != nil {
+		return response.Error(c, fiber.StatusBadGateway, err.Error(), "skills_explore_failed")
+	}
+	return response.Success(c, items)
+}
+
+// InstallSkill installs a remote skill from skills.sh into ./storage/skills and vector.db.
+func (h *Handler) InstallSkill(c *fiber.Ctx) error {
+	var req model.InstallRemoteSkillRequest
+	if err := c.BodyParser(&req); err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "invalid request body", "invalid_body")
+	}
+	item, err := h.svc.InstallRemoteSkill(c.UserContext(), req)
+	if err != nil {
+		return response.Error(c, fiber.StatusUnprocessableEntity, err.Error(), "skills_install_failed")
+	}
+	return response.Created(c, item, "Installed")
+}
+
+// ToggleSkill enables or disables an installed skill.
+func (h *Handler) ToggleSkill(c *fiber.Ctx) error {
+	slug := c.Params("slug")
+	var req model.ToggleSkillRequest
+	if err := c.BodyParser(&req); err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "invalid request body", "invalid_body")
+	}
+	if err := h.svc.ToggleSkill(c.UserContext(), slug, req.Enabled); err != nil {
+		return response.Error(c, fiber.StatusUnprocessableEntity, err.Error(), "skills_toggle_failed")
+	}
+	return response.Success(c, fiber.Map{"slug": slug, "enabled": req.Enabled})
+}
+
 // GenerateSummary produces an AI-generated summary of the onboarding choices.
 func (h *Handler) GenerateSummary(c *fiber.Ctx) error {
 	var req model.GenerateSummaryRequest

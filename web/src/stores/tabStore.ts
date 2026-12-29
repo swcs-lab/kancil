@@ -122,18 +122,27 @@ export const useTabStore = defineStore('workspaceTabs', () => {
     }
   }
 
+  function reorderTabs(fromIndex: number, toIndex: number) {
+    if (
+      fromIndex === toIndex ||
+      fromIndex < 0 ||
+      toIndex < 0 ||
+      fromIndex >= tabs.value.length ||
+      toIndex >= tabs.value.length
+    ) {
+      return
+    }
+    const [moved] = tabs.value.splice(fromIndex, 1)
+    if (!moved) return
+    tabs.value.splice(toIndex, 0, moved)
+  }
+
   function closeTab(id: string) {
     const idx = tabs.value.findIndex((t) => t.id === id)
     if (idx === -1) return
     tabs.value.splice(idx, 1)
     if (!tabs.value.length) {
-      const fallback: WorkspaceTab = {
-        id: `chat-${Date.now()}`,
-        kind: 'chat',
-        title: 'Chat AI',
-      }
-      tabs.value.push(fallback)
-      activeTabId.value = fallback.id
+      activeTabId.value = ''
       return
     }
     if (activeTabId.value === id) {
@@ -151,6 +160,7 @@ export const useTabStore = defineStore('workspaceTabs', () => {
     ensureChatTabActive,
     openFileTab,
     setTabDirty,
+    reorderTabs,
     closeTab,
   }
 })

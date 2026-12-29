@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { basicSetup, EditorView } from 'codemirror'
 import { Compartment, EditorState } from '@codemirror/state'
 import { keymap } from '@codemirror/view'
@@ -15,6 +15,7 @@ import { workspaceService } from '@/services/workspace.service'
 import { useLanguageStore } from '@/stores/languageStore'
 import { useTabStore } from '@/stores/tabStore'
 import { useThemeStore } from '@/stores/themeStore'
+import { useToastStore } from '@/stores/toastStore'
 
 const props = defineProps<{
   tabId: string
@@ -24,7 +25,23 @@ const props = defineProps<{
 
 const { language } = useLanguageStore()
 const { setTabDirty } = useTabStore()
+const { showToast } = useToastStore()
 const themeStore = useThemeStore()
+
+const fullPath = computed(() => {
+  const r = props.rootPath.replace(/\/+$/, '')
+  const f = props.filePath.replace(/^\/+/, '')
+  return r ? `${r}/${f}` : props.filePath
+})
+
+async function copyFullPath() {
+  try {
+    await navigator.clipboard.writeText(fullPath.value)
+    showToast(language('common.status.copied_path'), fullPath.value)
+  } catch {
+    // ignore clipboard error
+  }
+}
 
 const editorHost = ref<HTMLElement | null>(null)
 const loading = ref(true)
@@ -206,11 +223,16 @@ onBeforeUnmount(() => {
     >
       <div class="flex min-w-0 items-center gap-2">
         <FileText class="size-3.5 shrink-0 text-slate-400" />
-        <span class="truncate font-mono text-[11px] text-slate-600 dark:text-slate-300">
-          {{ filePath }}
-        </span>
+        <button
+          type="button"
+          :title="language('common.action.copy_path')"
+          class="truncate text-left font-mono text-[11px] text-slate-600 transition hover:text-[#1d63dc] dark:text-slate-300 dark:hover:text-sky-400"
+          @click="copyFullPath"
+        >
+          {{ fullPath }}
+        </button>
         <span
-          class="rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+          class="shrink-0 rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
         >
           {{ detectedLang }}
         </span>

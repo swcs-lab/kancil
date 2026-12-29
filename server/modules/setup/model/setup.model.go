@@ -52,6 +52,7 @@ type Skill struct {
 	VectorDim       int       `gorm:"not null;default:0" json:"vector_dim"`
 	VectorModelID   string    `gorm:"size:256" json:"vector_model_id"`
 	VectorSynced    bool      `gorm:"not null;default:false" json:"vector_synced"`
+	Enabled         bool      `gorm:"not null;default:true" json:"enabled"`
 	CreatedAt       time.Time `json:"created_at"`
 	UpdatedAt       time.Time `json:"updated_at"`
 }
@@ -82,7 +83,31 @@ type ImportedItemDTO struct {
 	StoragePath  string   `json:"storage_path,omitempty"`
 	FileCount    int      `json:"file_count,omitempty"`
 	VectorSynced bool     `json:"vector_synced,omitempty"`
+	Enabled      bool     `json:"enabled"`
 	Content      string   `json:"content"`
+}
+
+// ExploreSkillDTO represents a skill returned from skills.sh search.
+type ExploreSkillDTO struct {
+	ID        string `json:"id"`
+	Source    string `json:"source"`
+	SkillID   string `json:"skill_id"`
+	Name      string `json:"name"`
+	Installs  int    `json:"installs"`
+	Slug      string `json:"slug"`
+	Installed bool   `json:"installed"`
+}
+
+// InstallRemoteSkillRequest installs a skill from skills.sh into ./storage/skills.
+type InstallRemoteSkillRequest struct {
+	Source  string `json:"source" validate:"required"`
+	SkillID string `json:"skill_id" validate:"required"`
+	Name    string `json:"name"`
+}
+
+// ToggleSkillRequest enables or disables an installed skill.
+type ToggleSkillRequest struct {
+	Enabled bool `json:"enabled"`
 }
 
 // SetupStatusDTO represents the current onboarding and lock status.

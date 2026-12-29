@@ -12,16 +12,18 @@
       "saving": "جاري الحفظ...",
       "skip": "تخطي",
       "copy": "نسخ",
-      "search": "بحث...",
+      "search": "بحث",
       "show_password": "إظهار كلمة المرور",
-      "hide_password": "إخفاء كلمة المرور"
+      "hide_password": "إخفاء كلمة المرور",
+      "copy_path": "نسخ المسار الكامل"
     },
     "status": {
       "loading": "جاري التحميل...",
       "ready": "جاهز",
       "error": "خطأ",
       "success": "تم بنجاح",
-      "copied": "تم النسخ"
+      "copied": "تم النسخ",
+      "copied_path": "تم نسخ المسار إلى الحافظة"
     },
     "empty": {
       "no_matches": "لم يتم العثور على نتائج مطابقة"
@@ -32,6 +34,10 @@
     },
     "validation": {
       "required": "هذا الحقل مطلوب."
+    },
+    "confirm": {
+      "delete_title": "تأكيد الحذف",
+      "delete_message": "هل أنت متأكد أنك تريد حذف \"{name}\"؟ لا يمكن التراجع عن هذا الإجراء."
     }
   },
   "onboarding": {
@@ -293,7 +299,10 @@
       "recent_chats": "المحادثات الأخيرة",
       "no_conversations": "لا توجد محادثات بعد",
       "skills": "المهارات",
-      "tools": "الأدوات و MCP"
+      "tools": "الأدوات و MCP",
+      "projects": "المشاريع",
+      "no_projects": "لا توجد مشاريع مضافة بعد",
+      "memories": "الذكريات"
     },
     "welcome": {
       "title": "بماذا تود أن نبدأ اليوم؟"
@@ -420,7 +429,9 @@
     "tabs": {
       "new_chat_tab": "تبويب محادثة جديد",
       "preview": "معاينة",
-      "source": "المصدر"
+      "source": "المصدر",
+      "empty_title": "لا توجد علامات تبويب مفتوحة",
+      "empty_desc": "افتح علامة تبويب محادثة جديدة أو أضف مجلد مشروع للبدء."
     },
     "sidebar": {
       "resize_hint": "اسحب لتغيير عرض الشريط الجانبي (نقر مزدوج لإعادة التعيين)"
@@ -434,7 +445,45 @@
       "installed_title": "المهارات المثبتة",
       "installed_subtitle": "المهارات المحفوظة محلياً في storage/skills والمفهرسة في vector.db.",
       "package_drop_title": "استيراد حزم المهارات",
-      "package_drop_desc": "ارفع ملفات .zip أو .md. يتم تحديث العناصر المكررة تلقائياً."
+      "package_drop_desc": "ارفع ملفات .zip أو .md. يتم تحديث العناصر المكررة تلقائياً.",
+      "explorer_sh_subtitle": "تصفح وثبت المهارات مباشرة من skills.sh.",
+      "search_sh_placeholder": "ابحث عن المهارات في skills.sh...",
+      "install": "تثبيت",
+      "uninstall": "إزالة",
+      "enable": "تفعيل",
+      "disable": "تعطيل",
+      "installs_count": "{count} تثبيت",
+      "explorer_empty": "لم يتم العثور على مهارات مطابقة في skills.sh."
+    },
+    "projects": {
+      "confirm_remove": "إزالة المشروع \"{name}\" من القائمة الجانبية؟"
+    },
+    "memories": {
+      "title": "الذكريات",
+      "nav_banks": "بنوك الذاكرة",
+      "nav_memories": "الذكريات",
+      "nav_mental_models": "النماذج الذهنية",
+      "nav_directives": "التوجيهات",
+      "banks_subtitle": "إدارة بنوك الذاكرة المعزولة.",
+      "bank_name_placeholder": "اسم البنك",
+      "bank_desc_placeholder": "وصف مختصر",
+      "bank_mission_placeholder": "مهمة البنك",
+      "create_bank": "إنشاء بنك",
+      "memories_subtitle": "حفظ الحقائق واسترجاع الذكريات الدلالية.",
+      "retain_placeholder": "اكتب حقيقة أو تجربة لحفظها...",
+      "tags_placeholder": "الوسوم (مفصولة بفاصلة)",
+      "retain_button": "حفظ",
+      "recall_placeholder": "استرجاع الذكريات...",
+      "recall_button": "استرجاع",
+      "mental_models_subtitle": "تلخيص الذكريات المتكررة في نماذج ذهنية.",
+      "model_name_placeholder": "اسم النموذج",
+      "model_query_placeholder": "استعلام المصدر",
+      "create_mental_model": "إنشاء نموذج ذهني",
+      "directives_subtitle": "تحديد القواعد السلوكية لبنك الذاكرة.",
+      "directive_name_placeholder": "اسم التوجيه",
+      "directive_content_placeholder": "محتوى القاعدة...",
+      "create_directive": "إنشاء توجيه",
+      "empty": "لا توجد عناصر مسجلة بعد."
     }
   }
 }

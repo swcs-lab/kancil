@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import DOMPurify from 'dompurify'
 import { marked } from 'marked'
 import mermaid from 'mermaid'
@@ -12,6 +12,7 @@ import CodeEditorTab from '@/components/workspace/CodeEditorTab.vue'
 import { workspaceService } from '@/services/workspace.service'
 import { useLanguageStore } from '@/stores/languageStore'
 import { useThemeStore } from '@/stores/themeStore'
+import { useToastStore } from '@/stores/toastStore'
 
 const props = defineProps<{
   tabId: string
@@ -20,7 +21,23 @@ const props = defineProps<{
 }>()
 
 const { language } = useLanguageStore()
+const { showToast } = useToastStore()
 const themeStore = useThemeStore()
+
+const fullPath = computed(() => {
+  const r = props.rootPath.replace(/\/+$/, '')
+  const f = props.filePath.replace(/^\/+/, '')
+  return r ? `${r}/${f}` : props.filePath
+})
+
+async function copyFullPath() {
+  try {
+    await navigator.clipboard.writeText(fullPath.value)
+    showToast(language('common.status.copied_path'), fullPath.value)
+  } catch {
+    // ignore clipboard error
+  }
+}
 
 const mode = ref<'preview' | 'source'>('preview')
 const loading = ref(true)
@@ -95,9 +112,14 @@ onMounted(() => {
     <div
       class="flex h-9 shrink-0 items-center justify-between border-b border-slate-200/80 px-4 text-xs dark:border-slate-800/80"
     >
-      <span class="truncate font-mono text-[11px] text-slate-600 dark:text-slate-300">
-        {{ filePath }}
-      </span>
+      <button
+        type="button"
+        :title="language('common.action.copy_path')"
+        class="truncate text-left font-mono text-[11px] text-slate-600 transition hover:text-[#1d63dc] dark:text-slate-300 dark:hover:text-sky-400"
+        @click="copyFullPath"
+      >
+        {{ fullPath }}
+      </button>
       <div class="flex items-center gap-1 rounded-lg border border-slate-200 p-0.5 dark:border-slate-700">
         <button
           type="button"
