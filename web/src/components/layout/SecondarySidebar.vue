@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
+import DOMPurify from 'dompurify'
 import gsap from 'gsap'
 import {
   HiOutlineArrowLeft as ArrowLeft,
@@ -24,6 +25,7 @@ import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import SkeletonShimmer from '@/components/common/SkeletonShimmer.vue'
 import { type ChatArtifact, chatService } from '@/services/chat.service'
 import { useChatStore } from '@/stores/chatStore'
+import { highlightCodeHtml } from '@/utils/highlightCode'
 import { getMaterialFileIconUrl, getMaterialFolderIconUrl } from '@/utils/materialIcons'
 import {
   workspaceService,
@@ -773,8 +775,11 @@ function onSecondaryLeave(el: Element, done: () => void) {
           </p>
           <pre
             v-else
-            class="font-mono text-[11px] leading-relaxed whitespace-pre-wrap break-words text-slate-700 dark:text-slate-300"
-          >{{ previewFile.content }}</pre>
+            class="font-mono text-[11px] leading-relaxed whitespace-pre-wrap break-words text-slate-800 dark:text-slate-200"
+          ><code
+            class="hljs block bg-transparent p-0 font-mono text-[11px] leading-relaxed"
+            v-html="DOMPurify.sanitize(highlightCodeHtml(previewFile.content, previewFile.path))"
+          /></pre>
         </div>
       </div>
 

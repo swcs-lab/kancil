@@ -572,7 +572,11 @@
       "delete_message": "Apakah Anda yakin ingin menghapus \"{name}\"? Tindakan ini tidak dapat dibatalkan."
     },
     "editor": {
-      "chat_selection": "Chat"
+      "chat_selection": "Chat",
+      "select_session_title": "Pilih Sesi Obrolan",
+      "select_session_label": "Target Sesi",
+      "attach_to_session": "Kirim ke Chat",
+      "syntax_errors_count": "{count} error"
     },
     "models": {
       "title": "Model",

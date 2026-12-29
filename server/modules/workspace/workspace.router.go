@@ -20,6 +20,7 @@ func Routes(v1 fiber.Router, db *gorm.DB) {
 	grp.Get("/file", h.File)
 	grp.Get("/file-raw", h.FileRaw)
 	grp.Put("/file", h.SaveFile)
+	grp.Post("/diagnostics", h.DiagnoseCode)
 	grp.Post("/create", h.CreateEntry)
 	grp.Post("/rename", h.RenameEntry)
 	grp.Delete("/entry", h.DeleteEntry)

@@ -108,6 +108,26 @@ export const saveFileSchema = z.object({
   }),
 })
 
+export const codeDiagnosticSchema = z.object({
+  line: z.number(),
+  column: z.number(),
+  end_column: z.number(),
+  severity: z.enum(['error', 'warning', 'info', 'hint']).catch('error'),
+  message: z.string(),
+  source: z.string(),
+})
+
+export const codeDiagnosticsResponseSchema = z.object({
+  success: z.boolean(),
+  data: z
+    .array(codeDiagnosticSchema)
+    .nullable()
+    .optional()
+    .transform((v) => v ?? []),
+})
+
+export type CodeDiagnosticItem = z.infer<typeof codeDiagnosticSchema>
+
 export const persistedTabSchema = z.object({
   id: z.string(),
   project_id: z.string().nullable().optional().default(null),
@@ -326,5 +346,13 @@ export const workspaceService = {
 
   async deleteProject(id: string): Promise<void> {
     await http.delete(`workspace/projects/${encodeURIComponent(id)}`).json()
+  },
+
+  async diagnoseCode(filePath: string, content: string): Promise<CodeDiagnosticItem[]> {
+    const res = await parseResponse(
+      http.post('workspace/diagnostics', { json: { file_path: filePath, content }, timeout: 5000 }).json(),
+      codeDiagnosticsResponseSchema,
+    )
+    return res.data
   },
 }

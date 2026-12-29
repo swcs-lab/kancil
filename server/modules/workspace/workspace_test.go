@@ -1,6 +1,7 @@
 package workspace_test
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -65,5 +66,20 @@ func TestParsePorcelainAndGraphLog(t *testing.T) {
 	commits := service.ParseGitGraphLog(graphRaw)
 	if len(commits) != 1 || commits[0].ShortHash != "23c01d1" || commits[0].FilesChanged != 2 || commits[0].Additions != 157 || commits[0].Deletions != 253 {
 		t.Fatalf("unexpected parsed graph commits: %+v", commits)
+	}
+}
+
+func TestDiagnoseGoCode(t *testing.T) {
+	svc := service.NewWithRoot(nil, t.TempDir())
+	ctx := context.Background()
+
+	okDiags := svc.DiagnoseCode(ctx, "main.go", "package main\nfunc main() {}\n")
+	if len(okDiags) != 0 {
+		t.Fatalf("expected 0 diagnostics for valid go code, got %+v", okDiags)
+	}
+
+	errDiags := svc.DiagnoseCode(ctx, "main.go", "package main\nfunc main( {\n}\n")
+	if len(errDiags) == 0 || errDiags[0].Severity != "error" || errDiags[0].Line != 2 {
+		t.Fatalf("expected line 2 syntax error for broken go code, got %+v", errDiags)
 	}
 }

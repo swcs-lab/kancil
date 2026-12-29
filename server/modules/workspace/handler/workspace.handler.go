@@ -248,3 +248,13 @@ func (h *Handler) DeleteProject(c *fiber.Ctx) error {
 	}
 	return response.Success(c, fiber.Map{"deleted": true})
 }
+
+// DiagnoseCode returns syntax diagnostics for unsaved code buffer content.
+func (h *Handler) DiagnoseCode(c *fiber.Ctx) error {
+	var req model.DiagnoseCodeRequest
+	if err := c.BodyParser(&req); err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "invalid request body", "invalid_body")
+	}
+	items := h.svc.DiagnoseCode(c.UserContext(), req.FilePath, req.Content)
+	return response.Success(c, items)
+}

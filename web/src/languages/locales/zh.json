@@ -572,7 +572,11 @@
       "delete_message": "确定要删除“{name}”吗？此操作无法撤销。"
     },
     "editor": {
-      "chat_selection": "对话"
+      "chat_selection": "对话",
+      "select_session_title": "选择对话会话",
+      "select_session_label": "目标会话",
+      "attach_to_session": "发送到对话",
+      "syntax_errors_count": "{count} 个错误"
     },
     "models": {
       "title": "模型",

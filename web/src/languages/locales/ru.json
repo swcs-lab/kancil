@@ -572,7 +572,11 @@
       "delete_message": "Вы уверены, что хотите удалить «{name}»? Это действие нельзя отменить."
     },
     "editor": {
-      "chat_selection": "Чат"
+      "chat_selection": "Чат",
+      "select_session_title": "Выбор сессии чата",
+      "select_session_label": "Целевая сессия",
+      "attach_to_session": "Отправить в чат",
+      "syntax_errors_count": "Ошибок: {count}"
     },
     "models": {
       "title": "Модели",

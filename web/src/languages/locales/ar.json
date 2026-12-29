@@ -572,7 +572,11 @@
       "delete_message": "هل أنت متأكد أنك تريد حذف \"{name}\"؟ لا يمكن التراجع عن هذا الإجراء."
     },
     "editor": {
-      "chat_selection": "محادثة"
+      "chat_selection": "محادثة",
+      "select_session_title": "اختر جلسة المحادثة",
+      "select_session_label": "الجلسة المستهدفة",
+      "attach_to_session": "إرسال إلى المحادثة",
+      "syntax_errors_count": "{count} أخطاء"
     },
     "models": {
       "title": "النماذج",

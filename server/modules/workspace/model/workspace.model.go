@@ -174,3 +174,19 @@ type RenameEntryRequest struct {
 	Source      string `json:"source" validate:"required"`
 	Destination string `json:"destination" validate:"required"`
 }
+
+// DiagnoseCodeRequest validates unsaved editor buffer content for syntax/compile errors.
+type DiagnoseCodeRequest struct {
+	FilePath string `json:"file_path" validate:"required"`
+	Content  string `json:"content"`
+}
+
+// CodeDiagnosticDTO represents a syntax or parse error diagnostic for CodeMirror lint markers.
+type CodeDiagnosticDTO struct {
+	Line      int    `json:"line"`
+	Column    int    `json:"column"`
+	EndColumn int    `json:"end_column"`
+	Severity  string `json:"severity"`
+	Message   string `json:"message"`
+	Source    string `json:"source"`
+}

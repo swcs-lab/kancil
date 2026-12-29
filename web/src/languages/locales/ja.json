@@ -572,7 +572,11 @@
       "delete_message": "「{name}」を削除してもよろしいですか？この操作は取り消せません。"
     },
     "editor": {
-      "chat_selection": "Chat"
+      "chat_selection": "Chat",
+      "select_session_title": "チャットセッションを選択",
+      "select_session_label": "送信先セッション",
+      "attach_to_session": "チャットに送信",
+      "syntax_errors_count": "{count} 件のエラー"
     },
     "models": {
       "title": "モデル",

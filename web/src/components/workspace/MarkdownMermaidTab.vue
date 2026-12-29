@@ -13,6 +13,7 @@ import { workspaceService } from '@/services/workspace.service'
 import { useLanguageStore } from '@/stores/languageStore'
 import { useThemeStore } from '@/stores/themeStore'
 import { useToastStore } from '@/stores/toastStore'
+import { enhanceMarkdownPreBlocks } from '@/utils/highlightCode'
 
 const props = defineProps<{
   tabId: string
@@ -58,6 +59,7 @@ async function renderMarkdownAndMermaid() {
     loading.value = false
     await nextTick()
     await renderMermaidBlocks()
+    enhanceMarkdownPreBlocks(previewRef.value, language('common.action.copy'))
   } catch (err) {
     error.value = err instanceof Error ? err.message : language('common.status.error')
     loading.value = false
@@ -172,7 +174,7 @@ onMounted(() => {
     <div v-else class="flex-1 overflow-y-auto px-8 py-6">
       <article
         ref="previewRef"
-        class="prose prose-sm dark:prose-invert mx-auto max-w-3xl text-slate-800 dark:text-slate-200 [&_code]:rounded [&_code]:bg-slate-200/70 [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[12px] dark:[&_code]:bg-slate-800 [&_h1]:mt-4 [&_h1]:mb-3 [&_h1]:text-2xl [&_h1]:font-extrabold [&_h2]:mt-5 [&_h2]:mb-2 [&_h2]:border-b [&_h2]:border-slate-200 [&_h2]:pb-1 [&_h2]:text-lg [&_h2]:font-bold dark:[&_h2]:border-slate-800 [&_h3]:mt-4 [&_h3]:mb-1.5 [&_h3]:text-base [&_h3]:font-bold [&_li]:my-1 [&_p]:my-2.5 [&_p]:leading-relaxed [&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:rounded-xl [&_pre]:border [&_pre]:border-slate-200 [&_pre]:bg-slate-100 [&_pre]:p-3.5 dark:[&_pre]:border-slate-800 dark:[&_pre]:bg-slate-900 [&_table]:my-3 [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:border-slate-200 [&_td]:px-3 [&_td]:py-1.5 dark:[&_td]:border-slate-800 [&_th]:border [&_th]:border-slate-200 [&_th]:bg-slate-100 [&_th]:px-3 [&_th]:py-1.5 [&_th]:text-left dark:[&_th]:border-slate-800 dark:[&_th]:bg-slate-800/70 [&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-5"
+        class="prose prose-sm dark:prose-invert mx-auto max-w-3xl text-slate-800 dark:text-slate-200 [&_code]:rounded [&_code]:bg-slate-200/70 [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[12px] dark:[&_code]:bg-slate-800 [&_h1]:mt-4 [&_h1]:mb-3 [&_h1]:text-2xl [&_h1]:font-extrabold [&_h2]:mt-5 [&_h2]:mb-2 [&_h2]:border-b [&_h2]:border-slate-200 [&_h2]:pb-1 [&_h2]:text-lg [&_h2]:font-bold dark:[&_h2]:border-slate-800 [&_h3]:mt-4 [&_h3]:mb-1.5 [&_h3]:text-base [&_h3]:font-bold [&_li]:my-1 [&_p]:my-2.5 [&_p]:leading-relaxed [&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:rounded-xl [&_pre]:border [&_pre]:border-slate-200 [&_pre]:bg-slate-100 [&_pre]:p-3.5 [&_pre]:text-slate-800 dark:[&_pre]:border-slate-800 dark:[&_pre]:bg-slate-900 dark:[&_pre]:text-slate-100 [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_pre_code]:text-[12px] [&_table]:my-3 [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:border-slate-200 [&_td]:px-3 [&_td]:py-1.5 dark:[&_td]:border-slate-800 [&_th]:border [&_th]:border-slate-200 [&_th]:bg-slate-100 [&_th]:px-3 [&_th]:py-1.5 [&_th]:text-left dark:[&_th]:border-slate-800 dark:[&_th]:bg-slate-800/70 [&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-5"
         v-html="renderedHtml"
       />
     </div>

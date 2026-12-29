@@ -572,7 +572,11 @@
       "delete_message": "Are you sure you want to delete \"{name}\"? This action cannot be undone."
     },
     "editor": {
-      "chat_selection": "Chat"
+      "chat_selection": "Chat",
+      "select_session_title": "Select Chat Session",
+      "select_session_label": "Target Session",
+      "attach_to_session": "Send to Chat",
+      "syntax_errors_count": "{count} error(s)"
     },
     "models": {
       "title": "Models",
