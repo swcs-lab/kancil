@@ -177,6 +177,7 @@ type RenameEntryRequest struct {
 
 // DiagnoseCodeRequest validates unsaved editor buffer content for syntax/compile errors.
 type DiagnoseCodeRequest struct {
+	Root     string `json:"root"`
 	FilePath string `json:"file_path" validate:"required"`
 	Content  string `json:"content"`
 }
@@ -189,4 +190,20 @@ type CodeDiagnosticDTO struct {
 	Severity  string `json:"severity"`
 	Message   string `json:"message"`
 	Source    string `json:"source"`
+}
+
+// CompleteCodeRequest requests autocomplete items at the given 1-based cursor position.
+type CompleteCodeRequest struct {
+	Root     string `json:"root"`
+	FilePath string `json:"file_path" validate:"required"`
+	Content  string `json:"content"`
+	Line     int    `json:"line" validate:"min=1"`
+	Column   int    `json:"column" validate:"min=1"`
+}
+
+// CompletionItemDTO represents a single CodeMirror completion suggestion.
+type CompletionItemDTO struct {
+	Label  string `json:"label"`
+	Kind   string `json:"kind"`
+	Detail string `json:"detail,omitempty"`
 }

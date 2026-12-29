@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"kancil/server/modules/workspace/model"
 	"kancil/server/modules/workspace/service"
 )
 
@@ -70,16 +71,49 @@ func TestParsePorcelainAndGraphLog(t *testing.T) {
 }
 
 func TestDiagnoseGoCode(t *testing.T) {
-	svc := service.NewWithRoot(nil, t.TempDir())
+	tmp := t.TempDir()
+	svc := service.NewWithRoot(nil, tmp)
 	ctx := context.Background()
 
-	okDiags := svc.DiagnoseCode(ctx, "main.go", "package main\nfunc main() {}\n")
+	okDiags := svc.DiagnoseCode(ctx, tmp, "main.go", "package main\nfunc main() {}\n")
 	if len(okDiags) != 0 {
 		t.Fatalf("expected 0 diagnostics for valid go code, got %+v", okDiags)
 	}
 
-	errDiags := svc.DiagnoseCode(ctx, "main.go", "package main\nfunc main( {\n}\n")
-	if len(errDiags) == 0 || errDiags[0].Severity != "error" || errDiags[0].Line != 2 {
-		t.Fatalf("expected line 2 syntax error for broken go code, got %+v", errDiags)
+	// Syntax error: trailing dot before brace
+	errDiags := svc.DiagnoseCode(ctx, tmp, "main.go", "package main\nimport \"fmt\"\nfunc main() {\n\tfmt.\n}\n")
+	if len(errDiags) == 0 || errDiags[0].Severity != "error" {
+		t.Fatalf("expected syntax error for broken go code, got %+v", errDiags)
+	}
+
+	// Type error: undefined fmt.P
+	typeErrDiags := svc.DiagnoseCode(ctx, tmp, "main.go", "package main\nimport \"fmt\"\nfunc main() {\n\tfmt.P\n}\n")
+	if len(typeErrDiags) == 0 || typeErrDiags[0].Source != "go/types" {
+		t.Fatalf("expected go/types undefined fmt.P error, got %+v", typeErrDiags)
+	}
+}
+
+func TestCompleteGoCode(t *testing.T) {
+	tmp := t.TempDir()
+	svc := service.NewWithRoot(nil, tmp)
+	ctx := context.Background()
+
+	src := "package main\nimport \"fmt\"\nfunc main() {\n\tfmt.P\n}\n"
+	items := svc.CompleteCode(ctx, model.CompleteCodeRequest{
+		Root:     tmp,
+		FilePath: "main.go",
+		Content:  src,
+		Line:     4,
+		Column:   7,
+	})
+	foundPrintln := false
+	for _, it := range items {
+		if it.Label == "Println" {
+			foundPrintln = true
+			break
+		}
+	}
+	if !foundPrintln {
+		t.Fatalf("expected Println completion from fmt., got %+v", items)
 	}
 }

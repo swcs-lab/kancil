@@ -576,7 +576,12 @@
       "select_session_title": "اختر جلسة المحادثة",
       "select_session_label": "الجلسة المستهدفة",
       "attach_to_session": "إرسال إلى المحادثة",
-      "syntax_errors_count": "{count} أخطاء"
+      "syntax_errors_count": "{count} أخطاء",
+      "ln_col": "سطر {line}، عمود {col}",
+      "tab_size_label": "حجم Tab: {size}",
+      "tab_size_title": "حجم المسافة البادئة",
+      "tab_size_spaces": "{count} مسافات",
+      "change_tab_size": "تغيير حجم Tab"
     },
     "models": {
       "title": "النماذج",

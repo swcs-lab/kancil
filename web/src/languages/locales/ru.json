@@ -576,7 +576,12 @@
       "select_session_title": "Выбор сессии чата",
       "select_session_label": "Целевая сессия",
       "attach_to_session": "Отправить в чат",
-      "syntax_errors_count": "Ошибок: {count}"
+      "syntax_errors_count": "Ошибок: {count}",
+      "ln_col": "Стр {line}, Стлб {col}",
+      "tab_size_label": "Tab Size: {size}",
+      "tab_size_title": "Размер отступа",
+      "tab_size_spaces": "{count} пробела(ов)",
+      "change_tab_size": "Изменить размер Tab"
     },
     "models": {
       "title": "Модели",

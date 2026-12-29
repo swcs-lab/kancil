@@ -576,7 +576,12 @@
       "select_session_title": "选择对话会话",
       "select_session_label": "目标会话",
       "attach_to_session": "发送到对话",
-      "syntax_errors_count": "{count} 个错误"
+      "syntax_errors_count": "{count} 个错误",
+      "ln_col": "行 {line}, 列 {col}",
+      "tab_size_label": "Tab Size: {size}",
+      "tab_size_title": "缩进大小",
+      "tab_size_spaces": "{count} 个空格",
+      "change_tab_size": "更改缩进大小"
     },
     "models": {
       "title": "模型",

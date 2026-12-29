@@ -576,7 +576,12 @@
       "select_session_title": "Pilih Sesi Obrolan",
       "select_session_label": "Target Sesi",
       "attach_to_session": "Kirim ke Chat",
-      "syntax_errors_count": "{count} error"
+      "syntax_errors_count": "{count} error",
+      "ln_col": "Ln {line}, Col {col}",
+      "tab_size_label": "Tab Size: {size}",
+      "tab_size_title": "Ukuran Tab",
+      "tab_size_spaces": "{count} Spasi",
+      "change_tab_size": "Ubah Ukuran Tab"
     },
     "models": {
       "title": "Model",

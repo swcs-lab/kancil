@@ -255,6 +255,16 @@ func (h *Handler) DiagnoseCode(c *fiber.Ctx) error {
 	if err := c.BodyParser(&req); err != nil {
 		return response.Error(c, fiber.StatusBadRequest, "invalid request body", "invalid_body")
 	}
-	items := h.svc.DiagnoseCode(c.UserContext(), req.FilePath, req.Content)
+	items := h.svc.DiagnoseCode(c.UserContext(), req.Root, req.FilePath, req.Content)
+	return response.Success(c, items)
+}
+
+// CompleteCode returns language-aware autocomplete suggestions at the cursor position.
+func (h *Handler) CompleteCode(c *fiber.Ctx) error {
+	var req model.CompleteCodeRequest
+	if err := c.BodyParser(&req); err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "invalid request body", "invalid_body")
+	}
+	items := h.svc.CompleteCode(c.UserContext(), req)
 	return response.Success(c, items)
 }

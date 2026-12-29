@@ -128,6 +128,23 @@ export const codeDiagnosticsResponseSchema = z.object({
 
 export type CodeDiagnosticItem = z.infer<typeof codeDiagnosticSchema>
 
+export const completionItemSchema = z.object({
+  label: z.string(),
+  kind: z.string(),
+  detail: z.string().optional().default(''),
+})
+
+export const codeCompletionsResponseSchema = z.object({
+  success: z.boolean(),
+  data: z
+    .array(completionItemSchema)
+    .nullable()
+    .optional()
+    .transform((v) => v ?? []),
+})
+
+export type CodeCompletionItem = z.infer<typeof completionItemSchema>
+
 export const persistedTabSchema = z.object({
   id: z.string(),
   project_id: z.string().nullable().optional().default(null),
@@ -348,10 +365,24 @@ export const workspaceService = {
     await http.delete(`workspace/projects/${encodeURIComponent(id)}`).json()
   },
 
-  async diagnoseCode(filePath: string, content: string): Promise<CodeDiagnosticItem[]> {
+  async diagnoseCode(root: string, filePath: string, content: string): Promise<CodeDiagnosticItem[]> {
     const res = await parseResponse(
-      http.post('workspace/diagnostics', { json: { file_path: filePath, content }, timeout: 5000 }).json(),
+      http.post('workspace/diagnostics', { json: { root, file_path: filePath, content }, timeout: 5000 }).json(),
       codeDiagnosticsResponseSchema,
+    )
+    return res.data
+  },
+
+  async completeCode(payload: {
+    root: string
+    file_path: string
+    content: string
+    line: number
+    column: number
+  }): Promise<CodeCompletionItem[]> {
+    const res = await parseResponse(
+      http.post('workspace/completions', { json: payload, timeout: 4000 }).json(),
+      codeCompletionsResponseSchema,
     )
     return res.data
   },

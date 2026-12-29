@@ -24,7 +24,8 @@ function collectSyntaxTreeDiagnostics(state: EditorState): Diagnostic[] {
   const tree = syntaxTree(state)
   tree.iterate({
     enter(node) {
-      if (!node.type.isError) return false
+      // Returning nothing allows tree traversal to descend into child AST nodes.
+      if (!node.type.isError) return
       const lineNo = state.doc.lineAt(Math.min(node.from, state.doc.length)).number
       if (seenLines.has(lineNo) || results.length >= 25) return false
       seenLines.add(lineNo)
@@ -119,10 +120,11 @@ function lineColToOffset(state: EditorState, lineNum: number, colNum: number): n
 
 /**
  * Combines instant Lezer syntax tree error detection with JSON/XML validation
- * and backend compiler/parser diagnostics for real-time red error highlighting.
+ * and backend compiler/type diagnostics (go/types, go/parser, python3, sh, php).
  */
 export async function runEditorDiagnostics(
   state: EditorState,
+  rootPath: string,
   filePath: string,
   onCountChange?: (count: number) => void,
 ): Promise<Diagnostic[]> {
@@ -140,7 +142,6 @@ export async function runEditorDiagnostics(
     merged = [...treeDiags]
   }
 
-  // Query backend diagnostics for languages with deeper parser/compiler support (.go, .py, .sh, .php)
   const lower = filePath.toLowerCase()
   const supportsBackendCheck =
     lower.endsWith('.go') ||
@@ -151,7 +152,7 @@ export async function runEditorDiagnostics(
 
   if (supportsBackendCheck && content.trim()) {
     try {
-      const backendItems = await workspaceService.diagnoseCode(filePath, content)
+      const backendItems = await workspaceService.diagnoseCode(rootPath, filePath, content)
       if (backendItems.length > 0) {
         const backendDiags: Diagnostic[] = backendItems.map((item) => {
           const fromOffset = lineColToOffset(state, item.line, item.column)
@@ -165,7 +166,6 @@ export async function runEditorDiagnostics(
             message: item.message,
           }
         })
-        // Prefer exact compiler error messages over generic Lezer "Syntax error" on the same line
         const coveredLines = new Set(backendItems.map((b) => b.line))
         const nonOverlappingTree = merged.filter((d) => {
           const ln = state.doc.lineAt(Math.min(d.from, state.doc.length)).number

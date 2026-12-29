@@ -576,7 +576,12 @@
       "select_session_title": "チャットセッションを選択",
       "select_session_label": "送信先セッション",
       "attach_to_session": "チャットに送信",
-      "syntax_errors_count": "{count} 件のエラー"
+      "syntax_errors_count": "{count} 件のエラー",
+      "ln_col": "行 {line}, 列 {col}",
+      "tab_size_label": "Tab Size: {size}",
+      "tab_size_title": "インデント幅",
+      "tab_size_spaces": "{count} スペース",
+      "change_tab_size": "インデント設定を変更"
     },
     "models": {
       "title": "モデル",

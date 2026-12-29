@@ -576,7 +576,12 @@
       "select_session_title": "Select Chat Session",
       "select_session_label": "Target Session",
       "attach_to_session": "Send to Chat",
-      "syntax_errors_count": "{count} error(s)"
+      "syntax_errors_count": "{count} error(s)",
+      "ln_col": "Ln {line}, Col {col}",
+      "tab_size_label": "Tab Size: {size}",
+      "tab_size_title": "Tab Size",
+      "tab_size_spaces": "{count} Spaces",
+      "change_tab_size": "Select Indentation"
     },
     "models": {
       "title": "Models",

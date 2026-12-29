@@ -205,3 +205,23 @@
   background-color: #0f172a;
   color: #f1f5f9;
 }
+
+.cm-tooltip.cm-tooltip-autocomplete {
+  border-radius: 0.65rem;
+  border: 1px solid #cbd5e1;
+  background-color: #ffffff;
+  color: #1e293b;
+  box-shadow: 0 12px 28px -6px rgb(15 23 42 / 0.16);
+  overflow: hidden;
+}
+
+.dark .cm-tooltip.cm-tooltip-autocomplete {
+  border-color: #334155;
+  background-color: #0f172a;
+  color: #e2e8f0;
+}
+
+.cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected] {
+  background-color: #1d63dc;
+  color: #ffffff;
+}

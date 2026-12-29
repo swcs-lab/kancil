@@ -1,10 +1,16 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { basicSetup, EditorView } from 'codemirror'
-import { selectAll } from '@codemirror/commands'
-import { Compartment, EditorState } from '@codemirror/state'
+import { acceptCompletion, autocompletion } from '@codemirror/autocomplete'
+import { indentLess, indentMore, selectAll } from '@codemirror/commands'
+import { Compartment, countColumn, EditorState, Prec } from '@codemirror/state'
 import { keymap } from '@codemirror/view'
-import { HighlightStyle, LanguageDescription, syntaxHighlighting } from '@codemirror/language'
+import {
+  HighlightStyle,
+  indentUnit,
+  LanguageDescription,
+  syntaxHighlighting,
+} from '@codemirror/language'
 import { languages } from '@codemirror/language-data'
 import { lintGutter, linter } from '@codemirror/lint'
 import { oneDark } from '@codemirror/theme-one-dark'
@@ -24,6 +30,7 @@ import { useLanguageStore } from '@/stores/languageStore'
 import { useTabStore } from '@/stores/tabStore'
 import { useThemeStore } from '@/stores/themeStore'
 import { useToastStore } from '@/stores/toastStore'
+import { createMultiLanguageCompletionSource } from '@/utils/editorCompletions'
 import { runEditorDiagnostics } from '@/utils/editorDiagnostics'
 import { getMaterialFileIconUrl } from '@/utils/materialIcons'
 
@@ -284,6 +291,14 @@ function openEditorContextMenu(e: MouseEvent) {
   ])
 }
 
+const TAB_SIZE_STORAGE_KEY = 'kancil.editor.tabSize'
+
+function readStoredTabSize(): number {
+  if (typeof window === 'undefined') return 4
+  const parsed = Number(window.localStorage.getItem(TAB_SIZE_STORAGE_KEY) || '4')
+  return parsed >= 1 && parsed <= 8 ? parsed : 4
+}
+
 const editorHost = ref<HTMLElement | null>(null)
 const loading = ref(true)
 const saving = ref(false)
@@ -294,10 +309,67 @@ const detectedLang = ref('Plain Text')
 const currentDoc = ref('')
 const originalDoc = ref('')
 const diagnosticCount = ref(0)
+const tabSize = ref<number>(readStoredTabSize())
+const cursorLine = ref(1)
+const cursorCol = ref(1)
+const tabSizeModalOpen = ref(false)
+const tabSizeForm = reactive<{ tabSize: number }>({
+  tabSize: tabSize.value,
+})
+
+const tabSizeFields = computed<DynamicFormField[]>(() => [
+  {
+    key: 'tabSize',
+    label: language('workspace.editor.tab_size_title'),
+    type: 'select',
+    required: true,
+    selectOptions: [2, 4, 6, 8].map((n) => ({
+      label: language('workspace.editor.tab_size_spaces', { count: n }),
+      value: n,
+    })),
+    col: 12,
+  },
+])
+
+function updateTabSizeField(key: string, val: unknown) {
+  ;(tabSizeForm as Record<string, unknown>)[key] = Number(val) || 4
+}
+
+function openTabSizeModal() {
+  tabSizeForm.tabSize = tabSize.value
+  tabSizeModalOpen.value = true
+}
+
+function saveTabSizeConfig() {
+  const nextSize = Math.max(1, Math.min(8, Number(tabSizeForm.tabSize) || 4))
+  tabSize.value = nextSize
+  if (typeof window !== 'undefined') {
+    window.localStorage.setItem(TAB_SIZE_STORAGE_KEY, String(nextSize))
+  }
+  tabSizeModalOpen.value = false
+  if (view) {
+    view.dispatch({
+      effects: indentCompartment.reconfigure([
+        EditorState.tabSize.of(nextSize),
+        indentUnit.of(' '.repeat(nextSize)),
+      ]),
+    })
+    updateCursorPosition(view.state)
+    view.focus()
+  }
+}
+
+function updateCursorPosition(state: EditorState) {
+  const head = state.selection.main.head
+  const line = state.doc.lineAt(head)
+  cursorLine.value = line.number
+  cursorCol.value = countColumn(line.text, state.tabSize, head - line.from) + 1
+}
 
 let view: EditorView | null = null
 const languageCompartment = new Compartment()
 const themeCompartment = new Compartment()
+const indentCompartment = new Compartment()
 
 const oneLightHighlightStyle = HighlightStyle.define([
   { tag: tags.keyword, color: '#a626a4' },
@@ -469,35 +541,66 @@ async function mountEditor() {
     loading.value = false
 
     if (!editorHost.value) return
+    const completionSource = createMultiLanguageCompletionSource(() => ({
+      rootPath: props.rootPath,
+      filePath: props.filePath,
+    }))
     const state = EditorState.create({
       doc: file.content,
       extensions: [
         basicSetup,
+        indentCompartment.of([
+          EditorState.tabSize.of(tabSize.value),
+          indentUnit.of(' '.repeat(tabSize.value)),
+        ]),
+        EditorState.languageData.of(() => [{ autocomplete: completionSource }]),
+        autocompletion({ activateOnTyping: true }),
         lintGutter(),
         linter(
           (editorView) =>
-            runEditorDiagnostics(editorView.state, props.filePath, (count) => {
+            runEditorDiagnostics(editorView.state, props.rootPath, props.filePath, (count) => {
               diagnosticCount.value = count
             }),
           { delay: 250 },
         ),
         languageCompartment.of(langExt),
         themeCompartment.of(themeStore.isDark ? darkThemeExtension : lightThemeExtension),
-        keymap.of([
-          {
-            key: 'Mod-s',
-            run: () => {
-              void saveFile()
-              return true
+        Prec.highest(
+          keymap.of([
+            {
+              key: 'Tab',
+              run: (targetView) => {
+                if (acceptCompletion(targetView)) return true
+                if (targetView.state.readOnly) return false
+                if (targetView.state.selection.ranges.some((r) => !r.empty)) {
+                  return indentMore(targetView)
+                }
+                targetView.dispatch(
+                  targetView.state.update(
+                    targetView.state.replaceSelection(targetView.state.facet(indentUnit)),
+                    { scrollIntoView: true, userEvent: 'input' },
+                  ),
+                )
+                return true
+              },
+              shift: indentLess,
             },
-          },
-        ]),
+            {
+              key: 'Mod-s',
+              run: () => {
+                void saveFile()
+                return true
+              },
+            },
+          ]),
+        ),
         EditorView.updateListener.of((update) => {
           if (update.docChanged) {
             currentDoc.value = update.state.doc.toString()
             setTabDirty(props.tabId, currentDoc.value !== originalDoc.value)
           }
           if (update.selectionSet || update.docChanged) {
+            updateCursorPosition(update.state)
             const sel = update.state.selection.main
             if (!sel.empty && editorContainerRef.value) {
               const startLine = update.state.doc.lineAt(sel.from).number
@@ -527,6 +630,7 @@ async function mountEditor() {
       state,
       parent: editorHost.value,
     })
+    updateCursorPosition(view.state)
   } catch (err) {
     error.value = err instanceof Error ? err.message : language('common.status.error')
     loading.value = false
@@ -650,6 +754,59 @@ onBeforeUnmount(() => {
         <span>{{ language('workspace.editor.chat_selection') }}</span>
       </button>
     </div>
+
+    <!-- VS Code Style Status Bar Footer -->
+    <footer
+      v-if="!loading && !isBinary"
+      class="flex h-7 shrink-0 items-center justify-end gap-4 border-t border-slate-200/80 bg-[#f1f5f9] px-4 text-[11px] font-medium text-slate-600 tabular-nums select-none dark:border-slate-800/80 dark:bg-[#0b1120] dark:text-slate-400"
+    >
+      <span>{{ language('workspace.editor.ln_col', { line: cursorLine, col: cursorCol }) }}</span>
+      <button
+        type="button"
+        :title="language('workspace.editor.change_tab_size')"
+        class="rounded px-1.5 py-0.5 transition hover:bg-slate-200/70 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+        @click="openTabSizeModal"
+      >
+        {{ language('workspace.editor.tab_size_label', { size: tabSize }) }}
+      </button>
+    </footer>
+
+    <!-- Tab Size Modal (DynamicForm) -->
+    <Teleport to="body">
+      <div
+        v-if="tabSizeModalOpen"
+        class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4"
+      >
+        <form
+          class="w-full max-w-sm space-y-4 rounded-2xl border border-slate-200 bg-[#f8fafc] p-5 shadow-xl dark:border-slate-800 dark:bg-[#0b1120]"
+          @submit.prevent="saveTabSizeConfig"
+        >
+          <h3 class="text-sm font-extrabold text-slate-800 dark:text-slate-100">
+            {{ language('workspace.editor.tab_size_title') }}
+          </h3>
+          <DynamicForm
+            :fields="tabSizeFields"
+            :form-data="tabSizeForm"
+            :on-change="updateTabSizeField"
+          />
+          <div class="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300"
+              @click="tabSizeModalOpen = false"
+            >
+              {{ language('common.action.cancel') }}
+            </button>
+            <button
+              type="submit"
+              class="rounded-xl bg-[#1d63dc] px-4 py-1.5 text-xs font-bold text-white transition hover:bg-[#1552bc]"
+            >
+              {{ language('common.action.save') }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </Teleport>
 
     <!-- Choose Target Chat Session Modal (>1 session in scope) -->
     <Teleport to="body">
