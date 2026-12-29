@@ -593,7 +593,7 @@
       "router_prompt_label": "System Prompt",
       "router_prompt_placeholder": "Describe how this router should behave...",
       "router_saved": "Router saved",
-      "router_models_heading": "Model Fallback Order",
+      "router_models_heading": "Models",
       "router_models_hint": "Models run from top to bottom; if one fails or runs out of quota, the next is used.",
       "add_model": "Add Model",
       "no_router_models": "No models added to this router yet.",
@@ -601,7 +601,7 @@
       "select_provider": "Active Provider",
       "select_model": "Model",
       "effort_level": "Reasoning Effort",
-      "orchestrator_title": "Orchestrator Model",
+      "orchestrator_title": "Model Setting",
       "orchestrator_desc": "The orchestrator inspects each user prompt and picks the best matching router before execution.",
       "orchestrator_saved": "Orchestrator saved",
       "delete_router_title": "Delete Router",
@@ -615,7 +615,15 @@
       "api_key_missing": "No API key saved",
       "no_accounts": "No accounts configured for this provider yet. Click Add Account to create one.",
       "delete_account_title": "Delete Account",
-      "delete_account_message": "Are you sure you want to delete account '{name}'?"
+      "delete_account_message": "Are you sure you want to delete account '{name}'?",
+      "edit_router": "Edit Router",
+      "router_prompt_hint": "{count} characters (minimum 10 characters to improve with AI)",
+      "fallback_title": "Fallback",
+      "fallback_mode_label": "Fallback Action",
+      "fallback_target_router_label": "Target Router",
+      "fallback_error": "Error",
+      "fallback_router": "To Other Route",
+      "fallback_orchestrator": "With Orchestrator"
     }
   }
 }

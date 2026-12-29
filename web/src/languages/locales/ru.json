@@ -593,7 +593,7 @@
       "router_prompt_label": "Системный промпт",
       "router_prompt_placeholder": "Опишите поведение этого роутера...",
       "router_saved": "Роутер сохранён",
-      "router_models_heading": "Порядок и резервирование моделей",
+      "router_models_heading": "Модели",
       "router_models_hint": "Модели выполняются сверху вниз; при ошибке используется следующая.",
       "add_model": "Добавить модель",
       "no_router_models": "Модели ещё не добавлены.",
@@ -601,7 +601,7 @@
       "select_provider": "Активный провайдер",
       "select_model": "Модель",
       "effort_level": "Уровень усилий",
-      "orchestrator_title": "Модель оркестратора",
+      "orchestrator_title": "Настройка модели",
       "orchestrator_desc": "Оркестратор анализирует запрос и выбирает подходящий роутер.",
       "orchestrator_saved": "Оркестратор сохранён",
       "delete_router_title": "Удалить роутер",
@@ -615,7 +615,15 @@
       "api_key_missing": "API-ключ не сохранён",
       "no_accounts": "Для этого провайдера ещё нет аккаунтов. Нажмите Добавить аккаунт.",
       "delete_account_title": "Удалить аккаунт",
-      "delete_account_message": "Вы уверены, что хотите удалить аккаунт «{name}»?"
+      "delete_account_message": "Вы уверены, что хотите удалить аккаунт «{name}»?",
+      "edit_router": "Редактировать роутер",
+      "router_prompt_hint": "{count} симв. (минимум 10 символов для улучшения ИИ)",
+      "fallback_title": "Резервный переход",
+      "fallback_mode_label": "Действие при сбое",
+      "fallback_target_router_label": "Целевой роутер",
+      "fallback_error": "Ошибка",
+      "fallback_router": "К другому маршруту",
+      "fallback_orchestrator": "Через оркестратор"
     }
   }
 }

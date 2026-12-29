@@ -28,7 +28,7 @@ const colClass = computed(() => {
     11: 'col-span-12 sm:col-span-11',
     12: 'col-span-12',
   }
-  return `${map[c] ?? 'col-span-12'} ${props.className}`.trim()
+  return `${map[c] ?? 'col-span-12'} min-w-0 ${props.className}`.trim()
 })
 </script>
 

@@ -666,62 +666,103 @@ func (s *Service) resolveExecutionPlan(ctx context.Context, userPrompt string) (
 
 	if len(validRouters) > 0 {
 		selected := validRouters[0]
-		if len(validRouters) > 1 {
-			var orchIDSetting, orchType, orchModel settingsModel.Setting
-			_ = s.db.WithContext(ctx).First(&orchIDSetting, "key = ?", "orchestrator_provider_id").Error
-			_ = s.db.WithContext(ctx).First(&orchType, "key = ?", "orchestrator_provider_type").Error
-			_ = s.db.WithContext(ctx).First(&orchModel, "key = ?", "orchestrator_model_name").Error
-			orchPID, _ := strconv.ParseUint(strings.TrimSpace(orchIDSetting.Value), 10, 64)
-			orchProv, ok := provByID[uint(orchPID)]
-			if !ok {
-				orchProv, ok = provByType[strings.TrimSpace(orchType.Value)]
+		var orchIDSetting, orchType, orchModel, orchEffort settingsModel.Setting
+		_ = s.db.WithContext(ctx).First(&orchIDSetting, "key = ?", "orchestrator_provider_id").Error
+		_ = s.db.WithContext(ctx).First(&orchType, "key = ?", "orchestrator_provider_type").Error
+		_ = s.db.WithContext(ctx).First(&orchModel, "key = ?", "orchestrator_model_name").Error
+		_ = s.db.WithContext(ctx).First(&orchEffort, "key = ?", "orchestrator_effort").Error
+		orchPID, _ := strconv.ParseUint(strings.TrimSpace(orchIDSetting.Value), 10, 64)
+		orchProv, hasOrchProv := provByID[uint(orchPID)]
+		if !hasOrchProv {
+			orchProv, hasOrchProv = provByType[strings.TrimSpace(orchType.Value)]
+		}
+
+		if len(validRouters) > 1 && hasOrchProv {
+			orchCtx, cancel := context.WithTimeout(ctx, 12*time.Second)
+			defer cancel()
+			mName := strings.TrimSpace(orchModel.Value)
+			if mName == "" {
+				mName = orchProv.ModelName
 			}
-			if ok {
-				orchCtx, cancel := context.WithTimeout(ctx, 12*time.Second)
-				defer cancel()
-				mName := strings.TrimSpace(orchModel.Value)
-				if mName == "" {
-					mName = orchProv.ModelName
+			if orchLLM, err := agent.NewLLM(orchCtx, agent.ProviderConfig{
+				ProviderType: orchProv.ProviderType,
+				APIKey:       orchProv.APIKey,
+				BaseURL:      orchProv.BaseURL,
+				ModelName:    mName,
+			}); err == nil {
+				var sb strings.Builder
+				sb.WriteString("Available routers:\n")
+				for _, r := range validRouters {
+					fmt.Fprintf(&sb, "- %s: %s\n", r.Name, r.SystemPrompt)
 				}
-				if orchLLM, err := agent.NewLLM(orchCtx, agent.ProviderConfig{
-					ProviderType: orchProv.ProviderType,
-					APIKey:       orchProv.APIKey,
-					BaseURL:      orchProv.BaseURL,
-					ModelName:    mName,
-				}); err == nil {
-					var sb strings.Builder
-					sb.WriteString("Available routers:\n")
+				sb.WriteString("\nUser prompt:\n" + userPrompt + "\n\nReply with ONLY the exact router name that best matches this request.")
+				if resp, gErr := llms.GenerateFromSinglePrompt(orchCtx, orchLLM, sb.String(), llms.WithMaxTokens(32), llms.WithTemperature(0)); gErr == nil {
+					pick := strings.ToLower(strings.TrimSpace(resp))
 					for _, r := range validRouters {
-						fmt.Fprintf(&sb, "- %s: %s\n", r.Name, r.SystemPrompt)
-					}
-					sb.WriteString("\nUser prompt:\n" + userPrompt + "\n\nReply with ONLY the exact router name that best matches this request.")
-					if resp, gErr := llms.GenerateFromSinglePrompt(orchCtx, orchLLM, sb.String(), llms.WithMaxTokens(32), llms.WithTemperature(0)); gErr == nil {
-						pick := strings.ToLower(strings.TrimSpace(resp))
-						for _, r := range validRouters {
-							if strings.Contains(pick, strings.ToLower(r.Name)) {
-								selected = r
-								break
-							}
+						if strings.Contains(pick, strings.ToLower(r.Name)) {
+							selected = r
+							break
 						}
 					}
 				}
 			}
 		}
 
+		routerByID := make(map[string]modelsModel.ModelRouter, len(routers))
+		for _, r := range routers {
+			routerByID[r.ID] = r
+		}
+
 		var cands []modelCandidate
-		for _, e := range selected.Entries {
-			p, ok := provByID[e.ProviderID]
-			if !ok {
-				p, ok = provByType[e.ProviderType]
+		visited := make(map[string]bool)
+		var appendRouterEntries func(r modelsModel.ModelRouter)
+		appendRouterEntries = func(r modelsModel.ModelRouter) {
+			if visited[r.ID] {
+				return
 			}
-			if ok {
-				cands = append(cands, modelCandidate{
-					Provider:    p,
-					ModelName:   e.ModelName,
-					EffortLevel: e.EffortLevel,
-				})
+			visited[r.ID] = true
+			for _, e := range r.Entries {
+				p, ok := provByID[e.ProviderID]
+				if !ok {
+					p, ok = provByType[e.ProviderType]
+				}
+				if ok {
+					cands = append(cands, modelCandidate{
+						Provider:    p,
+						ModelName:   e.ModelName,
+						EffortLevel: e.EffortLevel,
+					})
+				}
+			}
+			switch strings.ToLower(strings.TrimSpace(r.FallbackMode)) {
+			case "router":
+				if nextR, ok := routerByID[strings.TrimSpace(r.FallbackRouterID)]; ok {
+					appendRouterEntries(nextR)
+				}
+			case "orchestrator":
+				fbProv := orchProv
+				if !hasOrchProv {
+					fbProv = activeProviders[0]
+				}
+				fbModel := strings.TrimSpace(orchModel.Value)
+				if fbModel == "" {
+					fbModel = fbProv.ModelName
+				}
+				fbEffort := strings.TrimSpace(orchEffort.Value)
+				if fbEffort == "" {
+					fbEffort = "low"
+				}
+				if fbModel != "" {
+					cands = append(cands, modelCandidate{
+						Provider:    fbProv,
+						ModelName:   fbModel,
+						EffortLevel: fbEffort,
+					})
+				}
 			}
 		}
+		appendRouterEntries(selected)
+
 		if len(cands) > 0 {
 			return selected.SystemPrompt, cands, selected.Name
 		}

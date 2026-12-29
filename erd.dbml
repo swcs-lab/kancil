@@ -164,6 +164,8 @@ Table model_routers {
   id varchar(64) [pk] // UUIDv7
   name varchar(128) [not null]
   system_prompt text
+  fallback_mode varchar(32) [not null, default: 'error'] // error | router | orchestrator
+  fallback_router_id varchar(64) [not null, default: '']
   sort_order integer [not null, default: 0]
   created_at datetime
   updated_at datetime

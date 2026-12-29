@@ -593,7 +593,7 @@
       "router_prompt_label": "موجه النظام",
       "router_prompt_placeholder": "صف سلوك هذا الموجه...",
       "router_saved": "تم حفظ الموجه",
-      "router_models_heading": "ترتيب النماذج والبدائل",
+      "router_models_heading": "النماذج",
       "router_models_hint": "تعمل النماذج من الأعلى إلى الأسفل؛ وإذا فشل أحدها يتم الانتقال للتالي.",
       "add_model": "إضافة نموذج",
       "no_router_models": "لا توجد نماذج في هذا الموجه بعد.",
@@ -601,7 +601,7 @@
       "select_provider": "المزود النشط",
       "select_model": "النموذج",
       "effort_level": "مستوى الجهد",
-      "orchestrator_title": "نموذج المنسق",
+      "orchestrator_title": "إعدادات النموذج",
       "orchestrator_desc": "يفحص المنسق كل رسالة ويختار الموجه الأنسب قبل التنفيذ.",
       "orchestrator_saved": "تم حفظ المنسق",
       "delete_router_title": "حذف الموجه",
@@ -615,7 +615,15 @@
       "api_key_missing": "لم يتم حفظ مفتاح API",
       "no_accounts": "لا توجد حسابات لهذا المزود بعد. انقر فوق إضافة حساب.",
       "delete_account_title": "حذف الحساب",
-      "delete_account_message": "هل أنت متأكد من حذف الحساب '{name}'؟"
+      "delete_account_message": "هل أنت متأكد من حذف الحساب '{name}'؟",
+      "edit_router": "تعديل الموجه",
+      "router_prompt_hint": "{count} حرفاً (10 أحرف على الأقل للتحسين بالذكاء الاصطناعي)",
+      "fallback_title": "الاحتياطي",
+      "fallback_mode_label": "إجراء الاحتياطي",
+      "fallback_target_router_label": "الموجه المستهدف",
+      "fallback_error": "خطأ",
+      "fallback_router": "إلى مسار آخر",
+      "fallback_orchestrator": "مع المنسق"
     }
   }
 }

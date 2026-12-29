@@ -593,7 +593,7 @@
       "router_prompt_label": "系统提示词",
       "router_prompt_placeholder": "描述此路由器的行为方式...",
       "router_saved": "路由器已保存",
-      "router_models_heading": "模型优先级与回退列表",
+      "router_models_heading": "模型列表",
       "router_models_hint": "按从上到下顺序执行；若失败或额度耗尽则自动切换下一个模型。",
       "add_model": "添加模型",
       "no_router_models": "暂未添加模型。",
@@ -601,7 +601,7 @@
       "select_provider": "已启用的提供商",
       "select_model": "模型",
       "effort_level": "推理强度",
-      "orchestrator_title": "编排模型 (Orchestrator)",
+      "orchestrator_title": "模型设置",
       "orchestrator_desc": "编排模型会在执行前分析用户请求并选择最匹配的路由器。",
       "orchestrator_saved": "编排模型已保存",
       "delete_router_title": "删除路由器",
@@ -615,7 +615,15 @@
       "api_key_missing": "未保存 API 密钥",
       "no_accounts": "此提供商暂无账号。点击“添加账号”创建一个。",
       "delete_account_title": "删除账号",
-      "delete_account_message": "确定要删除账号“{name}”吗？"
+      "delete_account_message": "确定要删除账号“{name}”吗？",
+      "edit_router": "编辑路由",
+      "router_prompt_hint": "{count} 个字符（至少 10 个字符才能使用 AI 优化）",
+      "fallback_title": "回退策略",
+      "fallback_mode_label": "回退方式",
+      "fallback_target_router_label": "目标路由",
+      "fallback_error": "返回错误",
+      "fallback_router": "转到其他路由",
+      "fallback_orchestrator": "使用编排器"
     }
   }
 }

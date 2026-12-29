@@ -307,20 +307,30 @@ func (s *Service) SaveProgress(ctx context.Context, req model.SaveProgressReques
 			if err := tx.Model(&model.AIProvider{}).Where("is_active = ?", true).Update("is_active", false).Error; err != nil {
 				return err
 			}
-			label := strings.TrimSpace(req.ProviderLabel)
-			if label == "" {
-				label = req.ProviderType
-			}
-			provider := model.AIProvider{
-				ProviderType: req.ProviderType,
-				Label:        label,
-				APIKey:       apiKey,
-				BaseURL:      strings.TrimSpace(req.BaseURL),
-				ModelName:    strings.TrimSpace(req.ModelName),
-				IsActive:     true,
-			}
-			if err := tx.Create(&provider).Error; err != nil {
-				return err
+			var existingOnboarding model.AIProvider
+			findErr := tx.Where("label = ? AND provider_type = ?", "From Onboarding", req.ProviderType).Order("id desc").First(&existingOnboarding).Error
+			if findErr == nil && existingOnboarding.ID > 0 {
+				if apiKey != "" {
+					existingOnboarding.APIKey = apiKey
+				}
+				existingOnboarding.BaseURL = strings.TrimSpace(req.BaseURL)
+				existingOnboarding.ModelName = strings.TrimSpace(req.ModelName)
+				existingOnboarding.IsActive = true
+				if err := tx.Save(&existingOnboarding).Error; err != nil {
+					return err
+				}
+			} else {
+				provider := model.AIProvider{
+					ProviderType: req.ProviderType,
+					Label:        "From Onboarding",
+					APIKey:       apiKey,
+					BaseURL:      strings.TrimSpace(req.BaseURL),
+					ModelName:    strings.TrimSpace(req.ModelName),
+					IsActive:     true,
+				}
+				if err := tx.Create(&provider).Error; err != nil {
+					return err
+				}
 			}
 		}
 
@@ -417,16 +427,30 @@ func (s *Service) CompleteSetup(ctx context.Context, req model.CompleteSetupRequ
 			return err
 		}
 
-		provider := model.AIProvider{
-			ProviderType: strings.ToLower(strings.TrimSpace(req.ProviderType)),
-			Label:        label,
-			APIKey:       strings.TrimSpace(req.APIKey),
-			BaseURL:      resolvedBaseURL,
-			ModelName:    modelName,
-			IsActive:     true,
-		}
-		if err := tx.Create(&provider).Error; err != nil {
-			return err
+		providerTypeClean := strings.ToLower(strings.TrimSpace(req.ProviderType))
+		var provider model.AIProvider
+		if tx.Where("label = ? AND provider_type = ?", "From Onboarding", providerTypeClean).Order("id desc").First(&provider).Error == nil && provider.ID > 0 {
+			if strings.TrimSpace(req.APIKey) != "" {
+				provider.APIKey = strings.TrimSpace(req.APIKey)
+			}
+			provider.BaseURL = resolvedBaseURL
+			provider.ModelName = modelName
+			provider.IsActive = true
+			if err := tx.Save(&provider).Error; err != nil {
+				return err
+			}
+		} else {
+			provider = model.AIProvider{
+				ProviderType: providerTypeClean,
+				Label:        "From Onboarding",
+				APIKey:       strings.TrimSpace(req.APIKey),
+				BaseURL:      resolvedBaseURL,
+				ModelName:    modelName,
+				IsActive:     true,
+			}
+			if err := tx.Create(&provider).Error; err != nil {
+				return err
+			}
 		}
 
 		if err := tx.Where("1 = 1").Delete(&model.AgentCustomization{}).Error; err != nil {
@@ -473,6 +497,10 @@ func (s *Service) CompleteSetup(ctx context.Context, req model.CompleteSetupRequ
 			settingPersonaPrompt:       strings.TrimSpace(req.PersonaPrompt),
 			settingDefaultLanguage:     langCode,
 			settingOnboardingSummary:   summary,
+			"orchestrator_provider_id":   strconv.FormatUint(uint64(provider.ID), 10),
+			"orchestrator_provider_type": provider.ProviderType,
+			"orchestrator_model_name":    modelName,
+			"orchestrator_effort":        "low",
 		}
 		if embedModelID != "" {
 			pairs[settingEmbeddingModelID] = embedModelID

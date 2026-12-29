@@ -593,7 +593,7 @@
       "router_prompt_label": "システムプロンプト",
       "router_prompt_placeholder": "このルーターの役割を入力...",
       "router_saved": "ルーターを保存しました",
-      "router_models_heading": "モデル優先順位・フォールバック",
+      "router_models_heading": "モデル一覧",
       "router_models_hint": "上から順に実行し、失敗やクォータ切れ時は次のモデルへ切り替えます。",
       "add_model": "モデルを追加",
       "no_router_models": "モデルがまだ追加されていません。",
@@ -601,7 +601,7 @@
       "select_provider": "有効なプロバイダー",
       "select_model": "モデル",
       "effort_level": "推論レベル",
-      "orchestrator_title": "オーケストレーターモデル",
+      "orchestrator_title": "モデル設定",
       "orchestrator_desc": "プロンプトの内容に応じて最適なルーターを選択します。",
       "orchestrator_saved": "オーケストレーターを保存しました",
       "delete_router_title": "ルーターを削除",
@@ -615,7 +615,15 @@
       "api_key_missing": "APIキー未保存",
       "no_accounts": "このプロバイダーのアカウントはまだありません。「アカウントを追加」をクリックしてください。",
       "delete_account_title": "アカウントを削除",
-      "delete_account_message": "アカウント「{name}」を削除してもよろしいですか？"
+      "delete_account_message": "アカウント「{name}」を削除してもよろしいですか？",
+      "edit_router": "ルーターを編集",
+      "router_prompt_hint": "{count} 文字（AI改善には最低10文字必要です）",
+      "fallback_title": "フォールバック",
+      "fallback_mode_label": "フォールバック動作",
+      "fallback_target_router_label": "移行先ルーター",
+      "fallback_error": "エラー",
+      "fallback_router": "別のルートへ",
+      "fallback_orchestrator": "オーケストレーターを使用"
     }
   }
 }

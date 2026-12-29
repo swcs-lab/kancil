@@ -25,6 +25,8 @@ export const modelRouterSchema = z.object({
   id: z.string(),
   name: z.string(),
   system_prompt: z.string().optional().default(''),
+  fallback_mode: z.string().optional().default('error'),
+  fallback_router_id: z.string().optional().default(''),
   sort_order: z.number(),
   entries: z
     .array(routerEntrySchema)
@@ -70,6 +72,14 @@ const orchestratorResponseSchema = z.object({
   data: orchestratorSettingSchema,
 })
 
+const routerAIResponseSchema = z.object({
+  success: z.boolean(),
+  data: z.object({
+    name: z.string().optional(),
+    prompt: z.string().optional(),
+  }),
+})
+
 export type ProviderConfig = z.infer<typeof providerConfigSchema>
 export type ModelRouterEntry = z.infer<typeof routerEntrySchema>
 export type ModelRouter = z.infer<typeof modelRouterSchema>
@@ -107,7 +117,12 @@ export const modelsService = {
     return res.data
   },
 
-  async createRouter(payload: { name: string; system_prompt: string }): Promise<ModelRouter> {
+  async createRouter(payload: {
+    name: string
+    system_prompt: string
+    fallback_mode?: string
+    fallback_router_id?: string
+  }): Promise<ModelRouter> {
     const res = await parseResponse(
       http.post('models/routers', { json: payload }).json(),
       routerResponseSchema,
@@ -117,13 +132,42 @@ export const modelsService = {
 
   async updateRouter(
     id: string,
-    payload: { name: string; system_prompt: string },
+    payload: {
+      name: string
+      system_prompt: string
+      fallback_mode?: string
+      fallback_router_id?: string
+    },
   ): Promise<ModelRouter> {
     const res = await parseResponse(
       http.put(`models/routers/${encodeURIComponent(id)}`, { json: payload }).json(),
       routerResponseSchema,
     )
     return res.data
+  },
+
+  async generateRouterName(payload: {
+    name: string
+    system_prompt: string
+    language: string
+  }): Promise<string> {
+    const res = await parseResponse(
+      http.post('models/routers/generate-name', { json: payload, timeout: 65000 }).json(),
+      routerAIResponseSchema,
+    )
+    return res.data.name ?? ''
+  },
+
+  async improveRouterPrompt(payload: {
+    name: string
+    system_prompt: string
+    language: string
+  }): Promise<string> {
+    const res = await parseResponse(
+      http.post('models/routers/improve-prompt', { json: payload, timeout: 95000 }).json(),
+      routerAIResponseSchema,
+    )
+    return res.data.prompt ?? ''
   },
 
   async deleteRouter(id: string): Promise<void> {

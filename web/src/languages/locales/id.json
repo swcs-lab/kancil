@@ -593,7 +593,7 @@
       "router_prompt_label": "System Prompt",
       "router_prompt_placeholder": "Jelaskan peran dan instruksi router ini...",
       "router_saved": "Router disimpan",
-      "router_models_heading": "Urutan Prioritas & Fallback Model",
+      "router_models_heading": "Models",
       "router_models_hint": "Model dijalankan dari atas ke bawah; jika gagal atau kuota habis, otomatis lanjut ke model berikutnya.",
       "add_model": "Tambah Model",
       "no_router_models": "Belum ada model di router ini.",
@@ -601,7 +601,7 @@
       "select_provider": "Provider Aktif",
       "select_model": "Model",
       "effort_level": "Level Effort",
-      "orchestrator_title": "Model Orkestrator",
+      "orchestrator_title": "Pengaturan Model",
       "orchestrator_desc": "Orkestrator membaca prompt pengguna dan memilih router paling cocok sebelum mengeksekusi model.",
       "orchestrator_saved": "Orkestrator disimpan",
       "delete_router_title": "Hapus Router",
@@ -615,7 +615,15 @@
       "api_key_missing": "API key belum disimpan",
       "no_accounts": "Belum ada akun untuk provider ini. Klik Tambah Akun untuk membuat.",
       "delete_account_title": "Hapus Akun",
-      "delete_account_message": "Apakah Anda yakin ingin menghapus akun '{name}'?"
+      "delete_account_message": "Apakah Anda yakin ingin menghapus akun '{name}'?",
+      "edit_router": "Edit Router",
+      "router_prompt_hint": "{count} karakter (minimal 10 karakter untuk perbaiki dengan AI)",
+      "fallback_title": "Fallback",
+      "fallback_mode_label": "Aksi Fallback",
+      "fallback_target_router_label": "Router Tujuan",
+      "fallback_error": "Error",
+      "fallback_router": "Ke Route Lain",
+      "fallback_orchestrator": "Dengan Orkestrator"
     }
   }
 }
