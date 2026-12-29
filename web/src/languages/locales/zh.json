@@ -382,7 +382,18 @@
       "generate_commit": "使用 AI 生成提交信息",
       "binary_file": "不支持预览二进制文件。",
       "back_to_tree": "返回文件列表",
-      "changes_count": "更改 ({count})"
+      "changes_count": "更改 ({count})",
+      "subtab_changes": "Changes",
+      "subtab_graph": "Graph",
+      "graph_empty": "暂无提交记录",
+      "files_changed_summary": "{files} 个文件更改，+{add}，-{del}"
+    },
+    "folder_picker": {
+      "title": "选择项目文件夹",
+      "select": "选择文件夹",
+      "up": "上级文件夹",
+      "empty": "没有子文件夹",
+      "add_folder_chat": "选择文件夹新建对话"
     }
   }
 }

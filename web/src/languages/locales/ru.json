@@ -382,7 +382,18 @@
       "generate_commit": "Сгенерировать сообщение с ИИ",
       "binary_file": "Предпросмотр бинарных файлов не поддерживается.",
       "back_to_tree": "Назад к файлам",
-      "changes_count": "Изменения ({count})"
+      "changes_count": "Изменения ({count})",
+      "subtab_changes": "Changes",
+      "subtab_graph": "Graph",
+      "graph_empty": "Коммиты не найдены",
+      "files_changed_summary": "Файлов: {files}, +{add}, -{del}"
+    },
+    "folder_picker": {
+      "title": "Выберите папку проекта",
+      "select": "Выбрать папку",
+      "up": "Родительская папка",
+      "empty": "Подпапки не найдены",
+      "add_folder_chat": "Новый чат с папкой"
     }
   }
 }

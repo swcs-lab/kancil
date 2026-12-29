@@ -382,7 +382,18 @@
       "generate_commit": "AI でコミットメッセージを生成",
       "binary_file": "バイナリファイルのプレビューには対応していません。",
       "back_to_tree": "ファイル一覧に戻る",
-      "changes_count": "変更 ({count})"
+      "changes_count": "変更 ({count})",
+      "subtab_changes": "Changes",
+      "subtab_graph": "Graph",
+      "graph_empty": "コミット履歴がありません",
+      "files_changed_summary": "{files} 件変更、+{add}、-{del}"
+    },
+    "folder_picker": {
+      "title": "プロジェクトフォルダーを選択",
+      "select": "フォルダーを選択",
+      "up": "親フォルダー",
+      "empty": "サブフォルダーがありません",
+      "add_folder_chat": "フォルダーを指定して新規チャット"
     }
   }
 }

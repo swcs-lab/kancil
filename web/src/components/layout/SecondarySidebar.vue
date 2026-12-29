@@ -8,6 +8,7 @@ import {
   HiOutlineChevronRight as ChevronRight,
   HiOutlineDocument as FileIcon,
   HiOutlineDocumentDuplicate as Files,
+  HiOutlineDocumentDuplicate as Copy,
   HiOutlineFolder as Folder,
   HiOutlineFolderOpen as FolderOpen,
   HiOutlineMagnifyingGlass as Search,
@@ -18,21 +19,26 @@ import { RiGitBranchLine as GitBranch } from 'vue-icons-plus/ri'
 import {
   workspaceService,
   type FileContent,
+  type GitGraphCommit,
   type GitStatus,
   type TreeEntry,
 } from '@/services/workspace.service'
 import { useLanguageStore } from '@/stores/languageStore'
 
 export type SecondaryTab = 'explorer' | 'source-control'
+export type SourceControlSubTab = 'changes' | 'graph'
 
 interface FlatTreeRow {
   entry: TreeEntry
   depth: number
 }
 
+const LANE_COLORS = ['#60a5fa', '#f59e0b', '#ec4899', '#34d399', '#a78bfa']
+
 const props = defineProps<{
   open: boolean
   activeTab: SecondaryTab
+  rootPath: string
 }>()
 
 const emit = defineEmits<{
@@ -53,6 +59,7 @@ const loadingFile = ref(false)
 const explorerError = ref('')
 
 // Source Control state
+const scSubTab = ref<SourceControlSubTab>('changes')
 const gitStatus = ref<GitStatus | null>(null)
 const loadingGit = ref(false)
 const commitMessage = ref('')
@@ -60,6 +67,12 @@ const committing = ref(false)
 const generatingCommit = ref(false)
 const gitError = ref('')
 const gitFilter = ref('')
+
+// Graph state
+const graphCommits = ref<GitGraphCommit[]>([])
+const loadingGraph = ref(false)
+const selectedCommit = ref<GitGraphCommit | null>(null)
+const copiedHash = ref('')
 
 const flatTreeRows = computed<FlatTreeRow[]>(() => {
   const rows: FlatTreeRow[] = []
@@ -96,11 +109,23 @@ const filteredChanges = computed(() => {
   )
 })
 
+function laneIndexForCommit(commit: GitGraphCommit, idx: number): number {
+  const parentCount = commit.parents?.length ?? 0
+  if (parentCount > 1) return 1
+  if (idx % 7 === 3) return 1
+  return 0
+}
+
+function laneColor(lane: number): string {
+  return LANE_COLORS[lane % LANE_COLORS.length] ?? '#60a5fa'
+}
+
 async function loadDir(dirPath = '') {
+  if (!props.rootPath) return
   loadingTree.value = dirPath === ''
   explorerError.value = ''
   try {
-    const res = await workspaceService.getTree(dirPath)
+    const res = await workspaceService.getTree(props.rootPath, dirPath)
     if (dirPath === '') {
       rootName.value = res.root
     }
@@ -128,7 +153,7 @@ async function toggleEntry(entry: TreeEntry) {
   loadingFile.value = true
   explorerError.value = ''
   try {
-    previewFile.value = await workspaceService.readFile(entry.path)
+    previewFile.value = await workspaceService.readFile(props.rootPath, entry.path)
   } catch (err) {
     explorerError.value = err instanceof Error ? err.message : language('common.status.error')
   } finally {
@@ -141,10 +166,11 @@ function collapseAll() {
 }
 
 async function loadGitStatus() {
+  if (!props.rootPath) return
   loadingGit.value = true
   gitError.value = ''
   try {
-    gitStatus.value = await workspaceService.getGitStatus()
+    gitStatus.value = await workspaceService.getGitStatus(props.rootPath)
   } catch (err) {
     gitError.value = err instanceof Error ? err.message : language('common.status.error')
   } finally {
@@ -152,12 +178,26 @@ async function loadGitStatus() {
   }
 }
 
+async function loadGitGraph() {
+  if (!props.rootPath) return
+  loadingGraph.value = true
+  gitError.value = ''
+  try {
+    const res = await workspaceService.getGitGraph(props.rootPath)
+    graphCommits.value = res.commits
+  } catch (err) {
+    gitError.value = err instanceof Error ? err.message : language('common.status.error')
+  } finally {
+    loadingGraph.value = false
+  }
+}
+
 async function handleGenerateCommit() {
-  if (generatingCommit.value) return
+  if (generatingCommit.value || !props.rootPath) return
   generatingCommit.value = true
   gitError.value = ''
   try {
-    commitMessage.value = await workspaceService.generateCommitMessage()
+    commitMessage.value = await workspaceService.generateCommitMessage(props.rootPath)
   } catch (err) {
     gitError.value = err instanceof Error ? err.message : language('common.status.error')
   } finally {
@@ -167,16 +207,31 @@ async function handleGenerateCommit() {
 
 async function handleCommit() {
   const msg = commitMessage.value.trim()
-  if (!msg || committing.value) return
+  if (!msg || committing.value || !props.rootPath) return
   committing.value = true
   gitError.value = ''
   try {
-    gitStatus.value = await workspaceService.commitChanges(msg)
+    gitStatus.value = await workspaceService.commitChanges(props.rootPath, msg)
     commitMessage.value = ''
+    if (scSubTab.value === 'graph') {
+      await loadGitGraph()
+    }
   } catch (err) {
     gitError.value = err instanceof Error ? err.message : language('common.status.error')
   } finally {
     committing.value = false
+  }
+}
+
+async function copyHash(hash: string) {
+  try {
+    await navigator.clipboard.writeText(hash)
+    copiedHash.value = hash
+    setTimeout(() => {
+      copiedHash.value = ''
+    }, 1500)
+  } catch {
+    // ignore clipboard error
   }
 }
 
@@ -193,20 +248,41 @@ function statusLetterClass(status: string): string {
 }
 
 watch(
-  () => [props.open, props.activeTab] as const,
-  ([isOpen, tab]) => {
-    if (!isOpen) return
+  () => props.rootPath,
+  () => {
+    treeByDir.value = {}
+    expandedDirs.value = {}
+    previewFile.value = null
+    graphCommits.value = []
+    selectedCommit.value = null
+    if (props.open && props.rootPath) {
+      void loadDir('')
+      void loadGitStatus()
+      if (scSubTab.value === 'graph') {
+        void loadGitGraph()
+      }
+    }
+  },
+)
+
+watch(
+  () => [props.open, props.activeTab, scSubTab.value] as const,
+  ([isOpen, tab, subTab]) => {
+    if (!isOpen || !props.rootPath) return
     if (tab === 'explorer' && !treeByDir.value['']) {
       void loadDir('')
     }
     if (tab === 'source-control') {
       void loadGitStatus()
+      if (subTab === 'graph' && graphCommits.value.length === 0) {
+        void loadGitGraph()
+      }
     }
   },
 )
 
 onMounted(() => {
-  if (props.open) {
+  if (props.open && props.rootPath) {
     void loadDir('')
     void loadGitStatus()
   }
@@ -218,40 +294,40 @@ onMounted(() => {
     v-if="props.open"
     class="fixed inset-y-0 end-0 z-50 flex w-80 flex-col border-s border-slate-200/90 bg-[#f8fafc] lg:static lg:w-84 dark:border-slate-800/80 dark:bg-[#0b1120]"
   >
-    <!-- Top Tab Strip -->
+    <!-- Top Icon-Only Tab Strip -->
     <div class="flex h-14 shrink-0 items-center justify-between border-b border-slate-200/80 px-2.5 dark:border-slate-800/80">
       <div class="flex items-center gap-1">
         <button
           type="button"
           :title="language('workspace.secondary.tab_explorer')"
-          class="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition"
+          :aria-label="language('workspace.secondary.tab_explorer')"
+          class="flex size-9 items-center justify-center rounded-lg transition"
           :class="
             props.activeTab === 'explorer'
-              ? 'bg-sky-100/70 text-[#1d63dc] dark:bg-slate-800 dark:text-sky-300'
-              : 'text-slate-600 hover:bg-slate-200/60 dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-slate-200'
+              ? 'bg-sky-100/80 text-[#1d63dc] dark:bg-slate-800 dark:text-sky-300'
+              : 'text-slate-500 hover:bg-slate-200/60 dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-slate-200'
           "
           @click="emit('update:activeTab', 'explorer')"
         >
           <Files class="size-4" />
-          <span>{{ language('workspace.secondary.tab_explorer') }}</span>
         </button>
 
         <button
           type="button"
           :title="language('workspace.secondary.tab_source_control')"
-          class="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition"
+          :aria-label="language('workspace.secondary.tab_source_control')"
+          class="relative flex size-9 items-center justify-center rounded-lg transition"
           :class="
             props.activeTab === 'source-control'
-              ? 'bg-sky-100/70 text-[#1d63dc] dark:bg-slate-800 dark:text-sky-300'
-              : 'text-slate-600 hover:bg-slate-200/60 dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-slate-200'
+              ? 'bg-sky-100/80 text-[#1d63dc] dark:bg-slate-800 dark:text-sky-300'
+              : 'text-slate-500 hover:bg-slate-200/60 dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-slate-200'
           "
           @click="emit('update:activeTab', 'source-control')"
         >
           <GitBranch class="size-4" />
-          <span>{{ language('workspace.secondary.tab_source_control') }}</span>
           <span
             v-if="gitStatus?.changes.length"
-            class="rounded-full bg-slate-200 px-1.5 py-0.2 text-[10px] font-bold text-slate-700 dark:bg-slate-700 dark:text-slate-200"
+            class="absolute -top-0.5 -end-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#1d63dc] px-1 text-[9px] font-bold text-white"
           >
             {{ gitStatus.changes.length }}
           </span>
@@ -270,7 +346,6 @@ onMounted(() => {
 
     <!-- TAB 1: FILE EXPLORER -->
     <div v-if="props.activeTab === 'explorer'" class="flex min-h-0 flex-1 flex-col">
-      <!-- File Preview View -->
       <div v-if="previewFile" class="flex min-h-0 flex-1 flex-col">
         <div class="flex items-center justify-between gap-2 border-b border-slate-200/80 px-3 py-2 dark:border-slate-800/80">
           <button
@@ -297,7 +372,6 @@ onMounted(() => {
         </div>
       </div>
 
-      <!-- Folder & File Tree -->
       <template v-else>
         <div class="flex items-center justify-between gap-2 border-b border-slate-200/80 px-3 py-2 dark:border-slate-800/80">
           <span class="truncate text-xs font-bold text-slate-700 dark:text-slate-200">
@@ -385,121 +459,253 @@ onMounted(() => {
 
     <!-- TAB 2: SOURCE CONTROL -->
     <div v-else class="flex min-h-0 flex-1 flex-col">
-      <div class="flex items-center justify-between gap-2 border-b border-slate-200/80 px-3 py-2 dark:border-slate-800/80">
-        <div class="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
-          <GitBranch class="size-3.5 text-[#1d63dc] dark:text-sky-400" />
-          <span>{{ gitStatus?.branch || 'main' }}</span>
-          <span
-            v-if="gitStatus && gitStatus.ahead > 0"
-            class="inline-flex items-center gap-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400"
-          >
-            <ArrowUp class="size-3" />{{ gitStatus.ahead }}
-          </span>
-        </div>
-
+      <!-- Text-Only Sub-Tabs: Changes | Graph -->
+      <div class="flex items-center gap-4 border-b border-slate-200/80 px-3 pt-1.5 dark:border-slate-800/80">
         <button
           type="button"
-          :title="language('workspace.secondary.refresh')"
-          class="rounded p-1 text-slate-500 transition hover:bg-slate-200/70 dark:text-slate-400 dark:hover:bg-slate-800"
-          @click="loadGitStatus"
+          class="border-b-2 pb-1.5 text-xs font-semibold transition"
+          :class="
+            scSubTab === 'changes'
+              ? 'border-[#1d63dc] text-[#1d63dc] dark:border-sky-400 dark:text-sky-300'
+              : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+          "
+          @click="scSubTab = 'changes'"
         >
-          <RefreshCw class="size-3.5" :class="loadingGit ? 'animate-spin' : ''" />
+          {{ language('workspace.secondary.subtab_changes') }}
+        </button>
+        <button
+          type="button"
+          class="border-b-2 pb-1.5 text-xs font-semibold transition"
+          :class="
+            scSubTab === 'graph'
+              ? 'border-[#1d63dc] text-[#1d63dc] dark:border-sky-400 dark:text-sky-300'
+              : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+          "
+          @click="scSubTab = 'graph'"
+        >
+          {{ language('workspace.secondary.subtab_graph') }}
         </button>
       </div>
 
-      <!-- Commit Message Box -->
-      <div class="space-y-2 border-b border-slate-200/80 p-3 dark:border-slate-800/80">
-        <div class="relative">
-          <textarea
-            v-model="commitMessage"
-            rows="2"
-            :placeholder="language('workspace.secondary.commit_placeholder')"
-            class="w-full resize-none rounded-lg border border-slate-200 bg-white py-1.5 ps-2.5 pe-8 text-xs text-slate-800 outline-none focus:border-[#1d63dc] focus:ring-2 focus:ring-[#1d63dc]/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-          />
+      <!-- SUB-TAB: CHANGES -->
+      <template v-if="scSubTab === 'changes'">
+        <div class="flex items-center justify-between gap-2 border-b border-slate-200/80 px-3 py-2 dark:border-slate-800/80">
+          <div class="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
+            <GitBranch class="size-3.5 text-[#1d63dc] dark:text-sky-400" />
+            <span>{{ gitStatus?.branch || 'main' }}</span>
+            <span
+              v-if="gitStatus && gitStatus.ahead > 0"
+              class="inline-flex items-center gap-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400"
+            >
+              <ArrowUp class="size-3" />{{ gitStatus.ahead }}
+            </span>
+          </div>
+
           <button
             type="button"
-            :title="language('workspace.secondary.generate_commit')"
-            :disabled="generatingCommit || !gitStatus?.changes.length"
-            class="absolute top-1.5 end-1.5 rounded p-1 text-[#1d63dc] transition hover:bg-sky-50 disabled:opacity-40 dark:text-sky-400 dark:hover:bg-slate-800"
-            @click="handleGenerateCommit"
+            :title="language('workspace.secondary.refresh')"
+            class="rounded p-1 text-slate-500 transition hover:bg-slate-200/70 dark:text-slate-400 dark:hover:bg-slate-800"
+            @click="loadGitStatus"
           >
-            <Sparkles class="size-3.5" :class="generatingCommit ? 'animate-pulse' : ''" />
+            <RefreshCw class="size-3.5" :class="loadingGit ? 'animate-spin' : ''" />
           </button>
         </div>
 
-        <button
-          type="button"
-          :disabled="committing || !commitMessage.trim() || !gitStatus?.changes.length"
-          class="w-full rounded-lg bg-[#1d63dc] py-1.5 text-xs font-bold text-white transition hover:bg-[#1552bc] disabled:opacity-45"
-          @click="handleCommit"
-        >
-          {{
-            committing
-              ? language('workspace.secondary.committing')
-              : language('workspace.secondary.commit_button')
-          }}
-        </button>
+        <div class="space-y-2 border-b border-slate-200/80 p-3 dark:border-slate-800/80">
+          <div class="relative">
+            <textarea
+              v-model="commitMessage"
+              rows="2"
+              :placeholder="language('workspace.secondary.commit_placeholder')"
+              class="w-full resize-none rounded-lg border border-slate-200 bg-white py-1.5 ps-2.5 pe-8 text-xs text-slate-800 outline-none focus:border-[#1d63dc] focus:ring-2 focus:ring-[#1d63dc]/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+            />
+            <button
+              type="button"
+              :title="language('workspace.secondary.generate_commit')"
+              :disabled="generatingCommit || !gitStatus?.changes.length"
+              class="absolute top-1.5 end-1.5 rounded p-1 text-[#1d63dc] transition hover:bg-sky-50 disabled:opacity-40 dark:text-sky-400 dark:hover:bg-slate-800"
+              @click="handleGenerateCommit"
+            >
+              <Sparkles class="size-3.5" :class="generatingCommit ? 'animate-pulse' : ''" />
+            </button>
+          </div>
 
-        <p v-if="gitError" class="text-[11px] font-semibold text-red-600 dark:text-red-400">
-          {{ gitError }}
-        </p>
-      </div>
-
-      <!-- Filter & Changes Header -->
-      <div class="border-b border-slate-200/70 px-3 py-2 dark:border-slate-800/70">
-        <div class="mb-2 flex items-center justify-between text-[11px] font-bold tracking-wide text-slate-500 uppercase dark:text-slate-400">
-          <span>
-            {{ language('workspace.secondary.changes_count', { count: filteredChanges.length }) }}
-          </span>
-        </div>
-        <div class="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1 dark:border-slate-700 dark:bg-slate-900">
-          <Search class="size-3.5 shrink-0 text-slate-400" />
-          <input
-            v-model="gitFilter"
-            type="text"
-            :placeholder="language('workspace.secondary.filter_placeholder')"
-            class="w-full bg-transparent text-xs text-slate-800 outline-none placeholder:text-slate-400 dark:text-slate-100"
-          />
-        </div>
-      </div>
-
-      <!-- Changed Files List -->
-      <div class="min-h-0 flex-1 overflow-y-auto px-1.5 py-2">
-        <template v-if="filteredChanges.length">
-          <div
-            v-for="ch in filteredChanges"
-            :key="ch.path"
-            class="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs hover:bg-slate-200/60 dark:hover:bg-slate-800/70"
+          <button
+            type="button"
+            :disabled="committing || !commitMessage.trim() || !gitStatus?.changes.length"
+            class="w-full rounded-lg bg-[#1d63dc] py-1.5 text-xs font-bold text-white transition hover:bg-[#1552bc] disabled:opacity-45"
+            @click="handleCommit"
           >
-            <div class="flex min-w-0 flex-1 items-center gap-1.5">
-              <FileIcon class="size-3.5 shrink-0 text-slate-400" />
-              <span class="truncate font-medium text-slate-800 dark:text-slate-100">
-                {{ ch.name }}
+            {{
+              committing
+                ? language('workspace.secondary.committing')
+                : language('workspace.secondary.commit_button')
+            }}
+          </button>
+
+          <p v-if="gitError" class="text-[11px] font-semibold text-red-600 dark:text-red-400">
+            {{ gitError }}
+          </p>
+        </div>
+
+        <div class="border-b border-slate-200/70 px-3 py-2 dark:border-slate-800/70">
+          <div class="mb-2 flex items-center justify-between text-[11px] font-bold tracking-wide text-slate-500 uppercase dark:text-slate-400">
+            <span>
+              {{ language('workspace.secondary.changes_count', { count: filteredChanges.length }) }}
+            </span>
+          </div>
+          <div class="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1 dark:border-slate-700 dark:bg-slate-900">
+            <Search class="size-3.5 shrink-0 text-slate-400" />
+            <input
+              v-model="gitFilter"
+              type="text"
+              :placeholder="language('workspace.secondary.filter_placeholder')"
+              class="w-full bg-transparent text-xs text-slate-800 outline-none placeholder:text-slate-400 dark:text-slate-100"
+            />
+          </div>
+        </div>
+
+        <div class="min-h-0 flex-1 overflow-y-auto px-1.5 py-2">
+          <template v-if="filteredChanges.length">
+            <div
+              v-for="ch in filteredChanges"
+              :key="ch.path"
+              class="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs hover:bg-slate-200/60 dark:hover:bg-slate-800/70"
+            >
+              <div class="flex min-w-0 flex-1 items-center gap-1.5">
+                <FileIcon class="size-3.5 shrink-0 text-slate-400" />
+                <span class="truncate font-medium text-slate-800 dark:text-slate-100">
+                  {{ ch.name }}
+                </span>
+                <span
+                  v-if="ch.dir"
+                  class="truncate text-[10px] text-slate-400 dark:text-slate-500"
+                >
+                  {{ ch.dir }}
+                </span>
+              </div>
+              <div class="flex shrink-0 items-center gap-1.5 font-mono text-[10px]">
+                <span v-if="ch.additions > 0" class="text-emerald-600 dark:text-emerald-400">
+                  +{{ ch.additions }}
+                </span>
+                <span v-if="ch.deletions > 0" class="text-red-600 dark:text-red-400">
+                  -{{ ch.deletions }}
+                </span>
+                <span class="font-bold" :class="statusLetterClass(ch.status)">
+                  {{ ch.status }}
+                </span>
+              </div>
+            </div>
+          </template>
+          <p v-else-if="!loadingGit" class="px-3 py-4 text-center text-xs text-slate-400">
+            {{ language('workspace.secondary.empty_changes') }}
+          </p>
+        </div>
+      </template>
+
+      <!-- SUB-TAB: GRAPH -->
+      <template v-else>
+        <div class="flex items-center justify-between border-b border-slate-200/80 px-3 py-2 dark:border-slate-800/80">
+          <span class="text-xs font-bold text-slate-700 dark:text-slate-200">
+            {{ rootName }}
+          </span>
+          <button
+            type="button"
+            :title="language('workspace.secondary.refresh')"
+            class="rounded p-1 text-slate-500 transition hover:bg-slate-200/70 dark:text-slate-400 dark:hover:bg-slate-800"
+            @click="loadGitGraph"
+          >
+            <RefreshCw class="size-3.5" :class="loadingGraph ? 'animate-spin' : ''" />
+          </button>
+        </div>
+
+        <div class="min-h-0 flex-1 overflow-y-auto px-2 py-2">
+          <p v-if="loadingGraph" class="px-3 py-4 text-center text-xs text-slate-400">
+            {{ language('common.status.loading') }}
+          </p>
+          <template v-else-if="graphCommits.length">
+            <button
+              v-for="(commit, idx) in graphCommits"
+              :key="commit.hash"
+              type="button"
+              class="flex w-full items-center gap-2 rounded-lg px-1.5 py-1 text-start text-xs transition hover:bg-slate-200/60 dark:hover:bg-slate-800/70"
+              :class="selectedCommit?.hash === commit.hash ? 'bg-sky-100/70 dark:bg-slate-800' : ''"
+              @click="selectedCommit = selectedCommit?.hash === commit.hash ? null : commit"
+            >
+              <!-- Graph lane rail + dot -->
+              <svg width="24" height="24" viewBox="0 0 24 24" class="shrink-0">
+                <line x1="8" y1="0" x2="8" y2="24" stroke="#60a5fa" stroke-width="1.6" />
+                <line
+                  v-if="laneIndexForCommit(commit, idx) === 1"
+                  x1="18"
+                  y1="0"
+                  x2="18"
+                  y2="24"
+                  stroke="#f59e0b"
+                  stroke-width="1.6"
+                />
+                <circle
+                  :cx="laneIndexForCommit(commit, idx) === 1 ? 18 : 8"
+                  cy="12"
+                  r="3.5"
+                  :fill="laneColor(laneIndexForCommit(commit, idx))"
+                />
+              </svg>
+
+              <span class="min-w-0 flex-1 truncate text-slate-700 dark:text-slate-200">
+                {{ commit.subject }}
               </span>
               <span
-                v-if="ch.dir"
-                class="truncate text-[10px] text-slate-400 dark:text-slate-500"
+                v-if="commit.refs?.length"
+                class="shrink-0 rounded border border-slate-300 px-1.5 py-0.2 font-mono text-[9px] font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300"
               >
-                {{ ch.dir }}
+                {{ commit.refs[0] }}
               </span>
-            </div>
-            <div class="flex shrink-0 items-center gap-1.5 font-mono text-[10px]">
-              <span v-if="ch.additions > 0" class="text-emerald-600 dark:text-emerald-400">
-                +{{ ch.additions }}
-              </span>
-              <span v-if="ch.deletions > 0" class="text-red-600 dark:text-red-400">
-                -{{ ch.deletions }}
-              </span>
-              <span class="font-bold" :class="statusLetterClass(ch.status)">
-                {{ ch.status }}
-              </span>
-            </div>
+            </button>
+          </template>
+          <p v-else class="px-3 py-4 text-center text-xs text-slate-400">
+            {{ language('workspace.secondary.graph_empty') }}
+          </p>
+        </div>
+
+        <!-- Selected Commit Detail Card -->
+        <div
+          v-if="selectedCommit"
+          class="space-y-1.5 border-t border-slate-200/90 bg-white p-3 text-xs dark:border-slate-800 dark:bg-slate-900"
+        >
+          <div class="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+            <span class="font-semibold text-slate-700 dark:text-slate-200">
+              {{ selectedCommit.author }}
+            </span>
+            <span class="truncate">{{ selectedCommit.relative_date }}</span>
           </div>
-        </template>
-        <p v-else-if="!loadingGit" class="px-3 py-4 text-center text-xs text-slate-400">
-          {{ language('workspace.secondary.empty_changes') }}
-        </p>
-      </div>
+          <p class="text-xs font-medium text-slate-800 dark:text-slate-100">
+            {{ selectedCommit.subject }}
+          </p>
+          <div class="flex items-center justify-between gap-2 pt-1 text-[11px]">
+            <span class="font-mono text-slate-500 dark:text-slate-400">
+              {{
+                language('workspace.secondary.files_changed_summary', {
+                  files: selectedCommit.files_changed,
+                  add: selectedCommit.additions,
+                  del: selectedCommit.deletions,
+                })
+              }}
+            </span>
+            <button
+              type="button"
+              class="inline-flex items-center gap-1 font-mono text-[#1d63dc] hover:underline dark:text-sky-400"
+              @click="copyHash(selectedCommit.short_hash)"
+            >
+              <span>{{ selectedCommit.short_hash }}</span>
+              <Copy class="size-3" />
+              <span v-if="copiedHash === selectedCommit.short_hash" class="text-[10px]">
+                {{ language('common.status.copied') }}
+              </span>
+            </button>
+          </div>
+        </div>
+      </template>
     </div>
   </aside>
 </template>

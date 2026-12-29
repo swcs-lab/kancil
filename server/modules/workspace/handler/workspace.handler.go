@@ -8,7 +8,7 @@ import (
 	"kancil/server/modules/workspace/service"
 )
 
-// Handler serves HTTP endpoints for workspace Explorer and Source Control.
+// Handler serves HTTP endpoints for workspace Explorer, Folder Picker, and Source Control.
 type Handler struct {
 	svc *service.Service
 }
@@ -18,15 +18,26 @@ func New(svc *service.Service) *Handler {
 	return &Handler{svc: svc}
 }
 
-// Tree lists directory entries inside the workspace root.
+// Browse lists host subdirectories for selecting a project folder.
+func (h *Handler) Browse(c *fiber.Ctx) error {
+	dirPath := c.Query("path", "")
+	dto, err := h.svc.BrowseDirs(dirPath)
+	if err != nil {
+		return response.Error(c, fiber.StatusBadRequest, err.Error(), "workspace_browse_failed")
+	}
+	return response.Success(c, dto)
+}
+
+// Tree lists directory entries inside the target workspace root.
 func (h *Handler) Tree(c *fiber.Ctx) error {
+	root := c.Query("root", "")
 	relPath := c.Query("path", "")
-	entries, err := h.svc.ListTree(relPath)
+	entries, err := h.svc.ListTree(root, relPath)
 	if err != nil {
 		return response.Error(c, fiber.StatusBadRequest, err.Error(), "workspace_tree_failed")
 	}
 	return response.Success(c, fiber.Map{
-		"root":    h.svc.RootName(),
+		"root":    h.svc.RootName(root),
 		"path":    relPath,
 		"entries": entries,
 	})
@@ -34,39 +45,53 @@ func (h *Handler) Tree(c *fiber.Ctx) error {
 
 // File reads a workspace text file for preview.
 func (h *Handler) File(c *fiber.Ctx) error {
+	root := c.Query("root", "")
 	relPath := c.Query("path", "")
-	fileDTO, err := h.svc.ReadFile(relPath)
+	fileDTO, err := h.svc.ReadFile(root, relPath)
 	if err != nil {
 		return response.Error(c, fiber.StatusBadRequest, err.Error(), "workspace_file_failed")
 	}
 	return response.Success(c, fileDTO)
 }
 
-// GitStatus returns current branch and changed files.
+// GitStatus returns current branch and changed files for the target root.
 func (h *Handler) GitStatus(c *fiber.Ctx) error {
-	st, err := h.svc.GitStatus(c.UserContext())
+	root := c.Query("root", "")
+	st, err := h.svc.GitStatus(c.UserContext(), root)
 	if err != nil {
 		return response.Error(c, fiber.StatusInternalServerError, err.Error(), "workspace_git_failed")
 	}
 	return response.Success(c, st)
 }
 
-// GitCommit stages and commits workspace changes.
+// GitGraph returns recent commit history for the Source Control Graph sub-tab.
+func (h *Handler) GitGraph(c *fiber.Ctx) error {
+	root := c.Query("root", "")
+	graph, err := h.svc.GitGraph(c.UserContext(), root)
+	if err != nil {
+		return response.Error(c, fiber.StatusInternalServerError, err.Error(), "workspace_graph_failed")
+	}
+	return response.Success(c, graph)
+}
+
+// GitCommit stages and commits changes under the target root.
 func (h *Handler) GitCommit(c *fiber.Ctx) error {
 	var req model.GitCommitRequest
 	if err := c.BodyParser(&req); err != nil {
 		return response.Error(c, fiber.StatusBadRequest, "invalid request body", "invalid_body")
 	}
-	st, err := h.svc.CommitChanges(c.UserContext(), req.Message)
+	st, err := h.svc.CommitChanges(c.UserContext(), req.Root, req.Message)
 	if err != nil {
 		return response.Error(c, fiber.StatusUnprocessableEntity, err.Error(), "workspace_commit_failed")
 	}
 	return response.Success(c, st, "Committed")
 }
 
-// GitGenerateMessage drafts a commit message from current workspace changes.
+// GitGenerateMessage drafts a commit message from current changes under the target root.
 func (h *Handler) GitGenerateMessage(c *fiber.Ctx) error {
-	msg, err := h.svc.GenerateCommitMessage(c.UserContext())
+	var req model.GitGenerateMessageRequest
+	_ = c.BodyParser(&req)
+	msg, err := h.svc.GenerateCommitMessage(c.UserContext(), req.Root)
 	if err != nil {
 		return response.Error(c, fiber.StatusUnprocessableEntity, err.Error(), "workspace_generate_commit_failed")
 	}

@@ -405,4 +405,8 @@ export const setupService = {
     )
     return res.data.unlocked
   },
+
+  async updateLanguage(language: string): Promise<void> {
+    await http.post('setup/language', { json: { language } }).json()
+  },
 }

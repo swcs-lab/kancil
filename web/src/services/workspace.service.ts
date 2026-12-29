@@ -10,6 +10,16 @@ export const treeEntrySchema = z.object({
   ignored: z.boolean(),
 })
 
+export const browseDirSchema = z.object({
+  success: z.boolean(),
+  data: z.object({
+    current: z.string(),
+    parent: z.string(),
+    home: z.string(),
+    entries: z.array(treeEntrySchema),
+  }),
+})
+
 export const treeResponseSchema = z.object({
   success: z.boolean(),
   data: z.object({
@@ -51,6 +61,29 @@ export const gitStatusSchema = z.object({
   }),
 })
 
+export const gitGraphCommitSchema = z.object({
+  hash: z.string(),
+  short_hash: z.string(),
+  parents: z.array(z.string()).nullable().optional(),
+  author: z.string(),
+  email: z.string(),
+  date: z.string(),
+  relative_date: z.string(),
+  subject: z.string(),
+  refs: z.array(z.string()).nullable().optional(),
+  files_changed: z.number(),
+  additions: z.number(),
+  deletions: z.number(),
+})
+
+export const gitGraphSchema = z.object({
+  success: z.boolean(),
+  data: z.object({
+    is_repo: z.boolean(),
+    commits: z.array(gitGraphCommitSchema).default([]),
+  }),
+})
+
 export const generateCommitResponseSchema = z.object({
   success: z.boolean(),
   data: z.object({
@@ -59,41 +92,68 @@ export const generateCommitResponseSchema = z.object({
 })
 
 export type TreeEntry = z.infer<typeof treeEntrySchema>
+export type BrowseDir = z.infer<typeof browseDirSchema>['data']
 export type FileContent = z.infer<typeof fileContentSchema>['data']
 export type GitChange = z.infer<typeof gitChangeSchema>
 export type GitStatus = z.infer<typeof gitStatusSchema>['data']
+export type GitGraphCommit = z.infer<typeof gitGraphCommitSchema>
+export type GitGraph = z.infer<typeof gitGraphSchema>['data']
 
 export const workspaceService = {
-  async getTree(path = ''): Promise<{ root: string; path: string; entries: TreeEntry[] }> {
+  async browseDirs(path = ''): Promise<BrowseDir> {
     const query = path ? `?path=${encodeURIComponent(path)}` : ''
-    const res = await parseResponse(http.get(`workspace/tree${query}`).json(), treeResponseSchema)
+    const res = await parseResponse(http.get(`workspace/browse${query}`).json(), browseDirSchema)
     return res.data
   },
 
-  async readFile(path: string): Promise<FileContent> {
+  async getTree(
+    root = '',
+    path = '',
+  ): Promise<{ root: string; path: string; entries: TreeEntry[] }> {
+    const params = new URLSearchParams()
+    if (root) params.set('root', root)
+    if (path) params.set('path', path)
+    const qs = params.toString()
     const res = await parseResponse(
-      http.get(`workspace/file?path=${encodeURIComponent(path)}`).json(),
+      http.get(`workspace/tree${qs ? `?${qs}` : ''}`).json(),
+      treeResponseSchema,
+    )
+    return res.data
+  },
+
+  async readFile(root: string, path: string): Promise<FileContent> {
+    const params = new URLSearchParams({ path })
+    if (root) params.set('root', root)
+    const res = await parseResponse(
+      http.get(`workspace/file?${params.toString()}`).json(),
       fileContentSchema,
     )
     return res.data
   },
 
-  async getGitStatus(): Promise<GitStatus> {
-    const res = await parseResponse(http.get('workspace/git').json(), gitStatusSchema)
+  async getGitStatus(root = ''): Promise<GitStatus> {
+    const query = root ? `?root=${encodeURIComponent(root)}` : ''
+    const res = await parseResponse(http.get(`workspace/git${query}`).json(), gitStatusSchema)
     return res.data
   },
 
-  async commitChanges(message: string): Promise<GitStatus> {
+  async getGitGraph(root = ''): Promise<GitGraph> {
+    const query = root ? `?root=${encodeURIComponent(root)}` : ''
+    const res = await parseResponse(http.get(`workspace/git/graph${query}`).json(), gitGraphSchema)
+    return res.data
+  },
+
+  async commitChanges(root: string, message: string): Promise<GitStatus> {
     const res = await parseResponse(
-      http.post('workspace/git/commit', { json: { message } }).json(),
+      http.post('workspace/git/commit', { json: { root, message } }).json(),
       gitStatusSchema,
     )
     return res.data
   },
 
-  async generateCommitMessage(): Promise<string> {
+  async generateCommitMessage(root = ''): Promise<string> {
     const res = await parseResponse(
-      http.post('workspace/git/generate-message', { timeout: 30000 }).json(),
+      http.post('workspace/git/generate-message', { json: { root }, timeout: 30000 }).json(),
       generateCommitResponseSchema,
     )
     return res.data.message

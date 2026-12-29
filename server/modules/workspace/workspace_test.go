@@ -22,7 +22,7 @@ func TestWorkspaceTreeAndPathTraversalGuard(t *testing.T) {
 
 	svc := service.NewWithRoot(nil, tmp)
 
-	entries, err := svc.ListTree("")
+	entries, err := svc.ListTree("", "")
 	if err != nil {
 		t.Fatalf("ListTree root failed: %v", err)
 	}
@@ -31,13 +31,19 @@ func TestWorkspaceTreeAndPathTraversalGuard(t *testing.T) {
 	}
 
 	// Path traversal attempts clean to root inside sandbox, never escaping tmp
-	fileDTO, err := svc.ReadFile("../../README.md")
+	fileDTO, err := svc.ReadFile("", "../../README.md")
 	if err != nil || fileDTO.Content != "# Kancil" {
 		t.Fatalf("expected sandboxed read of README.md, got dto=%+v err=%v", fileDTO, err)
 	}
+
+	// BrowseDirs lists subdirectories only
+	browsed, err := svc.BrowseDirs(tmp)
+	if err != nil || len(browsed.Entries) != 1 || browsed.Entries[0].Name != "server" {
+		t.Fatalf("unexpected browse result: %+v err=%v", browsed, err)
+	}
 }
 
-func TestParsePorcelainAndNumstat(t *testing.T) {
+func TestParsePorcelainAndGraphLog(t *testing.T) {
 	numstat := service.ParseNumstat("14\t3\tweb/src/App.vue\n2\t0\tmain.go\n")
 	if numstat["web/src/App.vue"] != [2]int{14, 3} {
 		t.Fatalf("unexpected numstat: %+v", numstat)
@@ -53,5 +59,11 @@ func TestParsePorcelainAndNumstat(t *testing.T) {
 	}
 	if dto.Changes[1].Status != "U" || dto.Changes[1].Name != "newfile.txt" {
 		t.Fatalf("unexpected second change: %+v", dto.Changes[1])
+	}
+
+	graphRaw := "__KANCIL_COMMIT__23c01d1000|23c01d1|1111111|jefripunza|j@example.com|Dec 28, 2026 at 2:25 PM|16 hours ago|HEAD -> main|ci: replace AI release notes\n 2 files changed, 157 insertions(+), 253 deletions(-)\n"
+	commits := service.ParseGitGraphLog(graphRaw)
+	if len(commits) != 1 || commits[0].ShortHash != "23c01d1" || commits[0].FilesChanged != 2 || commits[0].Additions != 157 || commits[0].Deletions != 253 {
+		t.Fatalf("unexpected parsed graph commits: %+v", commits)
 	}
 }

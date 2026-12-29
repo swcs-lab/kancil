@@ -169,6 +169,20 @@ func (h *Handler) ImprovePersonaPrompt(c *fiber.Ctx) error {
 	return response.Success(c, res)
 }
 
+// UpdateLanguage persists the user's preferred interface language into SQLite settings.
+func (h *Handler) UpdateLanguage(c *fiber.Ctx) error {
+	var req struct {
+		Language string `json:"language"`
+	}
+	if err := c.BodyParser(&req); err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "invalid request body", "invalid_body")
+	}
+	if err := h.svc.UpdateLanguage(c.UserContext(), req.Language); err != nil {
+		return response.Error(c, fiber.StatusUnprocessableEntity, err.Error(), "update_language_failed")
+	}
+	return response.Success(c, fiber.Map{"language": req.Language})
+}
+
 // Unlock verifies the access password for a password-protected instance.
 func (h *Handler) Unlock(c *fiber.Ctx) error {
 	var req model.UnlockRequest

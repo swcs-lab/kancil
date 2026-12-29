@@ -382,7 +382,18 @@
       "generate_commit": "Buat pesan commit dengan AI",
       "binary_file": "Pratinjau berkas biner tidak didukung.",
       "back_to_tree": "Kembali ke daftar berkas",
-      "changes_count": "Perubahan ({count})"
+      "changes_count": "Perubahan ({count})",
+      "subtab_changes": "Changes",
+      "subtab_graph": "Graph",
+      "graph_empty": "Belum ada riwayat commit",
+      "files_changed_summary": "{files} file berubah, +{add}, -{del}"
+    },
+    "folder_picker": {
+      "title": "Pilih Folder Proyek",
+      "select": "Pilih Folder",
+      "up": "Folder induk",
+      "empty": "Tidak ada subfolder",
+      "add_folder_chat": "Obrolan baru dengan folder"
     }
   }
 }

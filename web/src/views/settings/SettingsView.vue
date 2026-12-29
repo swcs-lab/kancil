@@ -2,6 +2,7 @@
 import ThemeToggleButton from '@/components/common/ThemeToggleButton.vue'
 import WorkspaceLayout from '@/components/layout/WorkspaceLayout.vue'
 import languages from '@/languages'
+import { setupService } from '@/services/setup.service'
 import { useLanguageStore, type LanguageCode } from '@/stores/languageStore'
 import { useSetupStore } from '@/stores/setupStore'
 
@@ -9,8 +10,16 @@ const setupStore = useSetupStore()
 const languageStore = useLanguageStore()
 const { language, setLanguage } = languageStore
 
-function selectLanguage(code: LanguageCode) {
+async function selectLanguage(code: LanguageCode) {
   setLanguage(code)
+  if (setupStore.status) {
+    setupStore.status.default_language = code
+  }
+  try {
+    await setupService.updateLanguage(code)
+  } catch {
+    // non-blocking save
+  }
 }
 </script>
 

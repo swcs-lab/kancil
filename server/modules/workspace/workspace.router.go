@@ -8,15 +8,17 @@ import (
 	"kancil/server/modules/workspace/service"
 )
 
-// Routes registers workspace explorer and source control endpoints under /api/v1/workspace.
+// Routes registers workspace explorer, folder picker, and source control endpoints under /api/v1/workspace.
 func Routes(v1 fiber.Router, db *gorm.DB) {
 	svc := service.New(db)
 	h := handler.New(svc)
 
 	grp := v1.Group("/workspace")
+	grp.Get("/browse", h.Browse)
 	grp.Get("/tree", h.Tree)
 	grp.Get("/file", h.File)
 	grp.Get("/git", h.GitStatus)
+	grp.Get("/git/graph", h.GitGraph)
 	grp.Post("/git/commit", h.GitCommit)
 	grp.Post("/git/generate-message", h.GitGenerateMessage)
 }

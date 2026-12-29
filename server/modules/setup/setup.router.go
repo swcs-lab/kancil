@@ -30,6 +30,7 @@ func Routes(v1 fiber.Router, db *gorm.DB, embedder embedding.Embedder, vectorSto
 	grp.Post("/progress", h.SaveProgress)
 	grp.Post("/persona/generate-name", h.GeneratePersonaName)
 	grp.Post("/persona/improve-prompt", h.ImprovePersonaPrompt)
+	grp.Post("/language", h.UpdateLanguage)
 	grp.Post("/generate-summary", h.GenerateSummary)
 	grp.Post("/complete", h.Complete)
 	grp.Post("/unlock", h.Unlock)

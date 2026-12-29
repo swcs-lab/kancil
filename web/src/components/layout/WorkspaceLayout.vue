@@ -6,7 +6,9 @@ import {
   HiOutlineChatBubbleLeftRight as MessageSquarePlus,
   HiOutlineCog6Tooth as Settings,
   HiOutlineCpuChip as Cpu,
+  HiOutlineFolder as Folder,
   HiOutlineLockClosed as Lock,
+  HiOutlinePlus as Plus,
   HiOutlineWrenchScrewdriver as Wrench,
   HiOutlineXMark as X,
 } from 'vue-icons-plus/hi2'
@@ -17,6 +19,7 @@ import {
   RiSidebarUnfoldLine as PanelLeftOpen,
 } from 'vue-icons-plus/ri'
 import ThemeToggleButton from '@/components/common/ThemeToggleButton.vue'
+import FolderPickerModal from '@/components/layout/FolderPickerModal.vue'
 import SecondarySidebar, { type SecondaryTab } from '@/components/layout/SecondarySidebar.vue'
 import OnboardingStepper from '@/components/onboarding/OnboardingStepper.vue'
 import SplashScreen from '@/components/onboarding/SplashScreen.vue'
@@ -50,6 +53,10 @@ const unlockFields = computed<DynamicFormField[]>(() => [
 const unlocking = ref(false)
 const sidebarOpen = ref(true)
 const mobileDrawerOpen = ref(false)
+const folderPickerOpen = ref(false)
+
+const hasTargetFolder = computed(() => Boolean(chatStore.currentFolder))
+
 const secondaryOpen = ref(
   typeof localStorage !== 'undefined' && localStorage.getItem('kancil-secondary-open') === '1',
 )
@@ -60,7 +67,13 @@ const secondaryTab = ref<SecondaryTab>(
     : 'explorer',
 )
 
+const activeNavClass =
+  'border-s-2 border-[#1d63dc] bg-sky-100/80 text-[#1d63dc] dark:border-sky-400 dark:bg-slate-800/90 dark:text-sky-300'
+const inactiveNavClass =
+  'border-s-2 border-transparent text-slate-600 hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/70 dark:hover:text-slate-100'
+
 function toggleSecondary() {
+  if (!hasTargetFolder.value) return
   secondaryOpen.value = !secondaryOpen.value
   if (typeof localStorage !== 'undefined') {
     localStorage.setItem('kancil-secondary-open', secondaryOpen.value ? '1' : '0')
@@ -96,6 +109,19 @@ async function handleNewChat() {
   }
 }
 
+async function handleFolderSelected(folderPath: string) {
+  folderPickerOpen.value = false
+  mobileDrawerOpen.value = false
+  chatStore.startFolderChat(folderPath)
+  secondaryOpen.value = true
+  if (typeof localStorage !== 'undefined') {
+    localStorage.setItem('kancil-secondary-open', '1')
+  }
+  if (route.path !== '/') {
+    await router.push('/')
+  }
+}
+
 async function handleSelectSession(id: string) {
   chatStore.selectSession(id)
   mobileDrawerOpen.value = false
@@ -109,6 +135,12 @@ async function navigateTo(path: string) {
   if (route.path !== path) {
     await router.push(path)
   }
+}
+
+function folderBasename(p?: string): string {
+  if (!p) return ''
+  const parts = p.replace(/\\/g, '/').split('/').filter(Boolean)
+  return parts[parts.length - 1] || p
 }
 </script>
 
@@ -231,11 +263,7 @@ async function navigateTo(path: string) {
           <button
             type="button"
             class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold transition"
-            :class="
-              route.path === '/' && !chatStore.activeSessionId
-                ? 'bg-sky-100/70 text-[#1d63dc] dark:bg-slate-800 dark:text-sky-300'
-                : 'text-slate-700 hover:bg-slate-200/60 dark:text-slate-300 dark:hover:bg-slate-800/70 dark:hover:text-slate-100'
-            "
+            :class="route.path === '/' && !chatStore.activeSessionId ? activeNavClass : inactiveNavClass"
             @click="handleNewChat"
           >
             <MessageSquarePlus class="size-4" />
@@ -245,11 +273,7 @@ async function navigateTo(path: string) {
           <button
             type="button"
             class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold transition"
-            :class="
-              route.path === '/agents'
-                ? 'bg-sky-100/70 text-[#1d63dc] dark:bg-slate-800 dark:text-sky-300'
-                : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/70 dark:hover:text-slate-100'
-            "
+            :class="route.path === '/agents' ? activeNavClass : inactiveNavClass"
             @click="navigateTo('/agents')"
           >
             <Bot class="size-4" />
@@ -259,11 +283,7 @@ async function navigateTo(path: string) {
           <button
             type="button"
             class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold transition"
-            :class="
-              route.path === '/tools-skills'
-                ? 'bg-sky-100/70 text-[#1d63dc] dark:bg-slate-800 dark:text-sky-300'
-                : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/70 dark:hover:text-slate-100'
-            "
+            :class="route.path === '/tools-skills' ? activeNavClass : inactiveNavClass"
             @click="navigateTo('/tools-skills')"
           >
             <Wrench class="size-4" />
@@ -273,11 +293,7 @@ async function navigateTo(path: string) {
           <button
             type="button"
             class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold transition"
-            :class="
-              route.path === '/providers'
-                ? 'bg-sky-100/70 text-[#1d63dc] dark:bg-slate-800 dark:text-sky-300'
-                : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/70 dark:hover:text-slate-100'
-            "
+            :class="route.path === '/providers' ? activeNavClass : inactiveNavClass"
             @click="navigateTo('/providers')"
           >
             <Cpu class="size-4" />
@@ -286,23 +302,41 @@ async function navigateTo(path: string) {
         </div>
 
         <div class="mt-6">
-          <p class="px-3 pb-2 text-[11px] font-bold tracking-wider text-slate-400 uppercase dark:text-slate-500">
-            {{ language('chat.nav.recent_chats') }}
-          </p>
+          <div class="flex items-center justify-between px-3 pb-2">
+            <p class="text-[11px] font-bold tracking-wider text-slate-400 uppercase dark:text-slate-500">
+              {{ language('chat.nav.recent_chats') }}
+            </p>
+            <button
+              type="button"
+              :title="language('workspace.folder_picker.add_folder_chat')"
+              :aria-label="language('workspace.folder_picker.add_folder_chat')"
+              class="rounded-md p-0.5 text-slate-400 transition hover:bg-slate-200/70 hover:text-[#1d63dc] dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-sky-400"
+              @click="folderPickerOpen = true"
+            >
+              <Plus class="size-3.5" />
+            </button>
+          </div>
           <div v-if="chatStore.sessions.length" class="space-y-0.5">
             <button
               v-for="session in chatStore.sessions"
               :key="session.id"
               type="button"
-              class="flex w-full items-center truncate rounded-xl px-3 py-2 text-left text-xs transition"
+              class="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs transition"
               :class="
                 route.path === '/' && chatStore.activeSessionId === session.id
-                  ? 'bg-sky-100/70 font-bold text-[#1d63dc] dark:bg-slate-800 dark:text-sky-300'
-                  : 'font-medium text-slate-600 hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/70 dark:hover:text-slate-100'
+                  ? activeNavClass
+                  : inactiveNavClass
               "
               @click="handleSelectSession(session.id)"
             >
               <span class="truncate">{{ session.title }}</span>
+              <span
+                v-if="session.targetFolder"
+                class="inline-flex shrink-0 items-center gap-1 rounded bg-slate-200/70 px-1.5 py-0.5 font-mono text-[10px] text-slate-600 dark:bg-slate-800 dark:text-slate-400"
+              >
+                <Folder class="size-2.5" />
+                {{ folderBasename(session.targetFolder) }}
+              </span>
             </button>
           </div>
           <p v-else class="px-3 py-2 text-[11px] text-slate-400 dark:text-slate-500">
@@ -316,11 +350,7 @@ async function navigateTo(path: string) {
         <button
           type="button"
           class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold transition"
-          :class="
-            route.path === '/settings'
-              ? 'bg-sky-100/70 text-[#1d63dc] dark:bg-slate-800 dark:text-sky-300'
-              : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/70 dark:hover:text-slate-100'
-          "
+          :class="route.path === '/settings' ? activeNavClass : inactiveNavClass"
           @click="navigateTo('/settings')"
         >
           <Settings class="size-4" />
@@ -359,11 +389,19 @@ async function navigateTo(path: string) {
           >
             {{ props.topTitle }}
           </span>
+          <span
+            v-if="chatStore.currentFolder"
+            class="hidden items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-0.5 font-mono text-[11px] text-slate-600 sm:inline-flex dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+          >
+            <Folder class="size-3 text-[#1d63dc] dark:text-sky-400" />
+            {{ folderBasename(chatStore.currentFolder) }}
+          </span>
         </div>
 
         <div class="flex items-center gap-2">
           <ThemeToggleButton />
           <button
+            v-if="hasTargetFolder"
             type="button"
             :aria-label="language('workspace.secondary.toggle')"
             :title="language('workspace.secondary.toggle')"
@@ -384,10 +422,17 @@ async function navigateTo(path: string) {
     </div>
 
     <SecondarySidebar
-      :open="secondaryOpen"
+      :open="hasTargetFolder && secondaryOpen"
       :active-tab="secondaryTab"
+      :root-path="chatStore.currentFolder || ''"
       @update:active-tab="setSecondaryTab"
       @close="toggleSecondary"
+    />
+
+    <FolderPickerModal
+      :open="folderPickerOpen"
+      @close="folderPickerOpen = false"
+      @select="handleFolderSelected"
     />
   </div>
 </template>

@@ -511,6 +511,18 @@ func (s *Service) VerifyPassword(ctx context.Context, password string) (bool, er
 	return true, nil
 }
 
+// UpdateLanguage persists the active interface language code in SQLite settings.
+func (s *Service) UpdateLanguage(ctx context.Context, langCode string) error {
+	trimmed := strings.ToLower(strings.TrimSpace(langCode))
+	if trimmed == "" {
+		return errors.New("language is required")
+	}
+	return s.db.WithContext(ctx).Save(&settingsModel.Setting{
+		Key:   settingDefaultLanguage,
+		Value: trimmed,
+	}).Error
+}
+
 func normalizeKind(kind string) string {
 	switch strings.ToLower(strings.TrimSpace(kind)) {
 	case "skill", "workflow", "rule":

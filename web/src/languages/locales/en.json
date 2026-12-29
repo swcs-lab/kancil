@@ -382,7 +382,18 @@
       "generate_commit": "Generate commit message with AI",
       "binary_file": "Binary file preview is not supported.",
       "back_to_tree": "Back to files",
-      "changes_count": "Changes ({count})"
+      "changes_count": "Changes ({count})",
+      "subtab_changes": "Changes",
+      "subtab_graph": "Graph",
+      "graph_empty": "No commits found",
+      "files_changed_summary": "{files} changed, +{add}, -{del}"
+    },
+    "folder_picker": {
+      "title": "Select Project Folder",
+      "select": "Select Folder",
+      "up": "Parent folder",
+      "empty": "No subfolders found",
+      "add_folder_chat": "New chat with folder"
     }
   }
 }

@@ -382,7 +382,18 @@
       "generate_commit": "إنشاء رسالة التزام بالذكاء الاصطناعي",
       "binary_file": "معاينة الملفات الثنائية غير مدعومة.",
       "back_to_tree": "العودة إلى الملفات",
-      "changes_count": "التغييرات ({count})"
+      "changes_count": "التغييرات ({count})",
+      "subtab_changes": "Changes",
+      "subtab_graph": "Graph",
+      "graph_empty": "لا توجد التزامات",
+      "files_changed_summary": "{files} ملفات متغيرة، +{add}، -{del}"
+    },
+    "folder_picker": {
+      "title": "اختر مجلد المشروع",
+      "select": "تحديد المجلد",
+      "up": "المجلد الأعلى",
+      "empty": "لا توجد مجلدات فرعية",
+      "add_folder_chat": "محادثة جديدة مع مجلد"
     }
   }
 }

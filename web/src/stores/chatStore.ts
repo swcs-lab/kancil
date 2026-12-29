@@ -18,6 +18,7 @@ export interface ChatMessage {
 export interface ChatSession {
   id: string
   title: string
+  targetFolder?: string
   messages: ChatMessage[]
 }
 
@@ -80,6 +81,7 @@ function findMatchingResults(query: string): AgentResultItem[] {
 export const useChatStore = defineStore('chat', () => {
   const sessions = ref<ChatSession[]>(INITIAL_SESSIONS)
   const activeSessionId = ref<string | null>(null)
+  const activeTargetFolder = ref<string | null>(null)
   const thinkMode = ref(false)
   const isResponding = ref(false)
 
@@ -87,14 +89,26 @@ export const useChatStore = defineStore('chat', () => {
     () => sessions.value.find((s) => s.id === activeSessionId.value) ?? null,
   )
 
+  const currentFolder = computed(
+    () => activeSession.value?.targetFolder ?? activeTargetFolder.value ?? null,
+  )
+
   const hasActiveMessages = computed(() => (activeSession.value?.messages.length ?? 0) > 0)
 
   function startNewChat() {
     activeSessionId.value = null
+    activeTargetFolder.value = null
+  }
+
+  function startFolderChat(folderPath: string) {
+    activeSessionId.value = null
+    activeTargetFolder.value = folderPath.trim() || null
   }
 
   function selectSession(id: string) {
     activeSessionId.value = id
+    activeTargetFolder.value =
+      sessions.value.find((s) => s.id === id)?.targetFolder ?? null
   }
 
   function randomStepDelay(): number {
@@ -116,6 +130,7 @@ export const useChatStore = defineStore('chat', () => {
       target = {
         id: newId,
         title: shortTitle,
+        targetFolder: activeTargetFolder.value ?? undefined,
         messages: [],
       }
       sessions.value.unshift(target)
@@ -502,11 +517,14 @@ export const useChatStore = defineStore('chat', () => {
   return {
     sessions,
     activeSessionId,
+    activeTargetFolder,
     activeSession,
+    currentFolder,
     hasActiveMessages,
     thinkMode,
     isResponding,
     startNewChat,
+    startFolderChat,
     selectSession,
     sendMessage,
   }

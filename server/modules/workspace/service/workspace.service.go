@@ -59,35 +59,122 @@ func NewWithRoot(db *gorm.DB, rootDir string) *Service {
 	}
 }
 
-// RootName returns the workspace root folder basename.
-func (s *Service) RootName() string {
-	base := filepath.Base(s.rootDir)
+// RootName returns the folder basename for the given root (or default workspace root).
+func (s *Service) RootName(root ...string) string {
+	target := s.rootDir
+	if len(root) > 0 && strings.TrimSpace(root[0]) != "" {
+		if resolved, err := s.resolveRoot(root[0]); err == nil {
+			target = resolved
+		}
+	}
+	base := filepath.Base(target)
 	if base == "" || base == "." || base == "/" {
 		return "workspace"
 	}
 	return base
 }
 
-func (s *Service) resolveSafePath(relPath string) (string, string, error) {
+func (s *Service) resolveRoot(explicitRoot string) (string, error) {
+	trimmed := strings.TrimSpace(explicitRoot)
+	if trimmed == "" {
+		return s.rootDir, nil
+	}
+	if strings.HasPrefix(trimmed, "~") {
+		if home, err := os.UserHomeDir(); err == nil {
+			trimmed = filepath.Join(home, strings.TrimPrefix(trimmed, "~"))
+		}
+	}
+	abs, err := filepath.Abs(trimmed)
+	if err != nil {
+		return "", err
+	}
+	info, err := os.Stat(abs)
+	if err != nil {
+		return "", err
+	}
+	if !info.IsDir() {
+		return "", errors.New("selected path is not a directory")
+	}
+	return abs, nil
+}
+
+func resolveSafePath(root, relPath string) (string, string, error) {
 	cleaned := path.Clean("/" + filepath.ToSlash(strings.TrimSpace(relPath)))
 	trimmed := strings.TrimPrefix(cleaned, "/")
-	target := s.rootDir
+	target := root
 	if trimmed != "" {
-		target = filepath.Join(s.rootDir, filepath.FromSlash(trimmed))
+		target = filepath.Join(root, filepath.FromSlash(trimmed))
 	}
 	absTarget, err := filepath.Abs(target)
 	if err != nil {
 		return "", "", err
 	}
-	if absTarget != s.rootDir && !strings.HasPrefix(absTarget, s.rootDir+string(filepath.Separator)) {
+	if absTarget != root && !strings.HasPrefix(absTarget, root+string(filepath.Separator)) {
 		return "", "", errors.New("path escapes workspace root")
 	}
 	return absTarget, trimmed, nil
 }
 
+// BrowseDirs lists subdirectories on the host machine for the project folder picker modal.
+func (s *Service) BrowseDirs(dirPath string) (model.BrowseDirDTO, error) {
+	home, err := os.UserHomeDir()
+	if err != nil || strings.TrimSpace(home) == "" {
+		home = s.rootDir
+	}
+
+	target := strings.TrimSpace(dirPath)
+	if target == "" {
+		target = s.rootDir
+	}
+	absTarget, err := s.resolveRoot(target)
+	if err != nil {
+		absTarget = home
+	}
+
+	entries, err := os.ReadDir(absTarget)
+	if err != nil {
+		return model.BrowseDirDTO{}, err
+	}
+
+	dirs := make([]model.TreeEntryDTO, 0)
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		name := entry.Name()
+		if strings.HasPrefix(name, ".") || name == "node_modules" {
+			continue
+		}
+		dirs = append(dirs, model.TreeEntryDTO{
+			Name:  name,
+			Path:  filepath.Join(absTarget, name),
+			Dir:   absTarget,
+			IsDir: true,
+		})
+	}
+	sort.Slice(dirs, func(i, j int) bool {
+		return strings.ToLower(dirs[i].Name) < strings.ToLower(dirs[j].Name)
+	})
+
+	parent := filepath.Dir(absTarget)
+	if parent == absTarget {
+		parent = ""
+	}
+	return model.BrowseDirDTO{
+		Current: absTarget,
+		Parent:  parent,
+		Home:    home,
+		Entries: dirs,
+	}, nil
+}
+
 // ListTree lists entries inside a workspace directory (directories first, then files alphabetically).
-func (s *Service) ListTree(relPath string) ([]model.TreeEntryDTO, error) {
-	absDir, cleanRel, err := s.resolveSafePath(relPath)
+func (s *Service) ListTree(root, relPath string) ([]model.TreeEntryDTO, error) {
+	baseRoot, err := s.resolveRoot(root)
+	if err != nil {
+		return nil, err
+	}
+	absDir, cleanRel, err := resolveSafePath(baseRoot, relPath)
 	if err != nil {
 		return nil, err
 	}
@@ -134,8 +221,12 @@ func (s *Service) ListTree(relPath string) ([]model.TreeEntryDTO, error) {
 }
 
 // ReadFile reads a text file inside the workspace (capped at maxPreviewBytes).
-func (s *Service) ReadFile(relPath string) (model.FileContentDTO, error) {
-	absFile, cleanRel, err := s.resolveSafePath(relPath)
+func (s *Service) ReadFile(root, relPath string) (model.FileContentDTO, error) {
+	baseRoot, err := s.resolveRoot(root)
+	if err != nil {
+		return model.FileContentDTO{}, err
+	}
+	absFile, cleanRel, err := resolveSafePath(baseRoot, relPath)
 	if err != nil {
 		return model.FileContentDTO{}, err
 	}
@@ -174,19 +265,23 @@ func (s *Service) ReadFile(relPath string) (model.FileContentDTO, error) {
 	}, nil
 }
 
-// GitStatus returns branch, ahead/behind, and changed file stats for the workspace.
-func (s *Service) GitStatus(ctx context.Context) (model.GitStatusDTO, error) {
-	if _, err := os.Stat(filepath.Join(s.rootDir, ".git")); err != nil {
+// GitStatus returns branch, ahead/behind, and changed file stats for the selected root.
+func (s *Service) GitStatus(ctx context.Context, root string) (model.GitStatusDTO, error) {
+	baseRoot, err := s.resolveRoot(root)
+	if err != nil {
+		return model.GitStatusDTO{IsRepo: false}, nil
+	}
+	if _, err := os.Stat(filepath.Join(baseRoot, ".git")); err != nil {
 		return model.GitStatusDTO{IsRepo: false}, nil
 	}
 
-	statusOut, err := s.runGit(ctx, "status", "--porcelain=v1", "-b")
+	statusOut, err := s.runGit(ctx, baseRoot, "status", "--porcelain=v1", "-b")
 	if err != nil {
 		return model.GitStatusDTO{IsRepo: false}, nil
 	}
 
-	unstagedStats, _ := s.runGit(ctx, "diff", "--numstat")
-	stagedStats, _ := s.runGit(ctx, "diff", "--cached", "--numstat")
+	unstagedStats, _ := s.runGit(ctx, baseRoot, "diff", "--numstat")
+	stagedStats, _ := s.runGit(ctx, baseRoot, "diff", "--cached", "--numstat")
 
 	numstatMap := ParseNumstat(unstagedStats)
 	for k, v := range ParseNumstat(stagedStats) {
@@ -199,24 +294,62 @@ func (s *Service) GitStatus(ctx context.Context) (model.GitStatusDTO, error) {
 	return dto, nil
 }
 
-// CommitChanges stages all workspace changes and commits them with the given message.
-func (s *Service) CommitChanges(ctx context.Context, message string) (model.GitStatusDTO, error) {
+// GitGraph returns recent commit history with parent hashes and diff stats for the Graph sub-tab.
+func (s *Service) GitGraph(ctx context.Context, root string) (model.GitGraphDTO, error) {
+	baseRoot, err := s.resolveRoot(root)
+	if err != nil {
+		return model.GitGraphDTO{IsRepo: false}, nil
+	}
+	if _, err := os.Stat(filepath.Join(baseRoot, ".git")); err != nil {
+		return model.GitGraphDTO{IsRepo: false}, nil
+	}
+
+	raw, err := s.runGit(
+		ctx,
+		baseRoot,
+		"log",
+		"-n", "40",
+		"--date-order",
+		"--shortstat",
+		"--format=__KANCIL_COMMIT__%H|%h|%P|%an|%ae|%ad|%ar|%D|%s",
+		"--date=format:%b %d, %Y at %I:%M %p",
+	)
+	if err != nil {
+		return model.GitGraphDTO{IsRepo: false}, nil
+	}
+
+	return model.GitGraphDTO{
+		IsRepo:  true,
+		Commits: ParseGitGraphLog(raw),
+	}, nil
+}
+
+// CommitChanges stages all changes under root and commits them with the given message.
+func (s *Service) CommitChanges(ctx context.Context, root, message string) (model.GitStatusDTO, error) {
+	baseRoot, err := s.resolveRoot(root)
+	if err != nil {
+		return model.GitStatusDTO{}, err
+	}
 	msg := strings.TrimSpace(message)
 	if msg == "" {
 		return model.GitStatusDTO{}, errors.New("commit message is required")
 	}
-	if _, err := s.runGit(ctx, "add", "-A"); err != nil {
+	if _, err := s.runGit(ctx, baseRoot, "add", "-A"); err != nil {
 		return model.GitStatusDTO{}, fmt.Errorf("git add: %w", err)
 	}
-	if _, err := s.runGit(ctx, "commit", "-m", msg); err != nil {
+	if _, err := s.runGit(ctx, baseRoot, "commit", "-m", msg); err != nil {
 		return model.GitStatusDTO{}, fmt.Errorf("git commit: %w", err)
 	}
-	return s.GitStatus(ctx)
+	return s.GitStatus(ctx, baseRoot)
 }
 
 // GenerateCommitMessage drafts a concise commit message from current git changes using the active LLM.
-func (s *Service) GenerateCommitMessage(ctx context.Context) (string, error) {
-	shortOut, err := s.runGit(ctx, "status", "--short")
+func (s *Service) GenerateCommitMessage(ctx context.Context, root string) (string, error) {
+	baseRoot, err := s.resolveRoot(root)
+	if err != nil {
+		return "", err
+	}
+	shortOut, err := s.runGit(ctx, baseRoot, "status", "--short")
 	if err != nil {
 		return "", err
 	}
@@ -277,16 +410,82 @@ func (s *Service) GenerateCommitMessage(ctx context.Context) (string, error) {
 	return firstLine, nil
 }
 
-func (s *Service) runGit(ctx context.Context, args ...string) (string, error) {
+func (s *Service) runGit(ctx context.Context, dir string, args ...string) (string, error) {
 	cmdCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(cmdCtx, "git", args...)
-	cmd.Dir = s.rootDir
+	cmd.Dir = dir
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return string(out), fmt.Errorf("%w: %s", err, strings.TrimSpace(string(out)))
 	}
 	return string(out), nil
+}
+
+// ParseGitGraphLog parses formatted `git log --shortstat` output into GitGraphCommitDTO slices.
+func ParseGitGraphLog(raw string) []model.GitGraphCommitDTO {
+	commits := []model.GitGraphCommitDTO{}
+	const prefix = "__KANCIL_COMMIT__"
+	for _, rawLine := range strings.Split(strings.ReplaceAll(raw, "\r\n", "\n"), "\n") {
+		line := strings.TrimSpace(rawLine)
+		if line == "" {
+			continue
+		}
+		if strings.HasPrefix(line, prefix) {
+			payload := strings.TrimPrefix(line, prefix)
+			parts := strings.SplitN(payload, "|", 9)
+			if len(parts) < 9 {
+				continue
+			}
+			var parents []string
+			if pStr := strings.TrimSpace(parts[2]); pStr != "" {
+				parents = strings.Fields(pStr)
+			}
+			var refs []string
+			if rStr := strings.TrimSpace(parts[7]); rStr != "" {
+				for _, r := range strings.Split(rStr, ",") {
+					trimmed := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(r), "HEAD -> "))
+					if trimmed != "" {
+						refs = append(refs, trimmed)
+					}
+				}
+			}
+			commits = append(commits, model.GitGraphCommitDTO{
+				Hash:         parts[0],
+				ShortHash:    parts[1],
+				Parents:      parents,
+				Author:       parts[3],
+				Email:        parts[4],
+				Date:         parts[5],
+				RelativeDate: parts[6],
+				Refs:         refs,
+				Subject:      parts[8],
+			})
+			continue
+		}
+
+		// Parse shortstat line (e.g. "2 files changed, 157 insertions(+), 253 deletions(-)")
+		if len(commits) > 0 && strings.Contains(line, "changed") {
+			last := &commits[len(commits)-1]
+			for _, seg := range strings.Split(line, ",") {
+				seg = strings.TrimSpace(seg)
+				fields := strings.Fields(seg)
+				if len(fields) == 0 {
+					continue
+				}
+				n, _ := strconv.Atoi(fields[0])
+				switch {
+				case strings.Contains(seg, "file"):
+					last.FilesChanged = n
+				case strings.Contains(seg, "insertion"):
+					last.Additions = n
+				case strings.Contains(seg, "deletion"):
+					last.Deletions = n
+				}
+			}
+		}
+	}
+	return commits
 }
 
 // ParseNumstat parses `git diff --numstat` output into [additions, deletions] per path.

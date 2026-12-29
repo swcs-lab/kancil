@@ -10,6 +10,14 @@ type TreeEntryDTO struct {
 	Ignored bool   `json:"ignored"`
 }
 
+// BrowseDirDTO represents host directory listing for the project folder picker.
+type BrowseDirDTO struct {
+	Current string         `json:"current"`
+	Parent  string         `json:"parent"`
+	Home    string         `json:"home"`
+	Entries []TreeEntryDTO `json:"entries"`
+}
+
 // FileContentDTO represents a read-only preview of a workspace file.
 type FileContentDTO struct {
 	Path    string `json:"path"`
@@ -39,12 +47,40 @@ type GitStatusDTO struct {
 	Changes []GitChangeDTO `json:"changes"`
 }
 
-// GitCommitRequest carries a commit message from the Source Control panel.
+// GitCommitRequest carries a commit message and optional target root from Source Control.
 type GitCommitRequest struct {
+	Root    string `json:"root"`
 	Message string `json:"message" validate:"required"`
+}
+
+// GitGenerateMessageRequest carries an optional target root for AI commit message generation.
+type GitGenerateMessageRequest struct {
+	Root string `json:"root"`
 }
 
 // GitGenerateMessageResponse returns an AI-drafted commit message.
 type GitGenerateMessageResponse struct {
 	Message string `json:"message"`
+}
+
+// GitGraphCommitDTO represents one commit node in the Source Control Graph view.
+type GitGraphCommitDTO struct {
+	Hash         string   `json:"hash"`
+	ShortHash    string   `json:"short_hash"`
+	Parents      []string `json:"parents"`
+	Author       string   `json:"author"`
+	Email        string   `json:"email"`
+	Date         string   `json:"date"`
+	RelativeDate string   `json:"relative_date"`
+	Subject      string   `json:"subject"`
+	Refs         []string `json:"refs"`
+	FilesChanged int      `json:"files_changed"`
+	Additions    int      `json:"additions"`
+	Deletions    int      `json:"deletions"`
+}
+
+// GitGraphDTO returns commit history for the Source Control Graph sub-tab.
+type GitGraphDTO struct {
+	IsRepo  bool                `json:"is_repo"`
+	Commits []GitGraphCommitDTO `json:"commits"`
 }
