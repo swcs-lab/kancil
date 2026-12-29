@@ -30,7 +30,6 @@ import SkeletonShimmer from '@/components/common/SkeletonShimmer.vue'
 import ThemeToggleButton from '@/components/common/ThemeToggleButton.vue'
 import ToastContainer from '@/components/common/ToastContainer.vue'
 import FolderPickerModal from '@/components/layout/FolderPickerModal.vue'
-import SecondarySidebar, { type SecondaryTab } from '@/components/layout/SecondarySidebar.vue'
 import OnboardingStepper from '@/components/onboarding/OnboardingStepper.vue'
 import SplashScreen from '@/components/onboarding/SplashScreen.vue'
 import DynamicForm from '@/components/pkg/DynamicForm.vue'
@@ -62,8 +61,13 @@ const router = useRouter()
 const chatStore = useChatStore()
 const setupStore = useSetupStore()
 const sidebarStore = useSidebarStore()
-const { sidebarWidth } = storeToRefs(sidebarStore)
-const { setSidebarWidth, resetSidebarWidth } = sidebarStore
+const { sidebarWidth, secondaryOpen } = storeToRefs(sidebarStore)
+const {
+  setSidebarWidth,
+  resetSidebarWidth,
+  setSecondaryOpen,
+  toggleSecondary: toggleSecondaryState,
+} = sidebarStore
 const tabStore = useTabStore()
 const { tabs, activeTabId, activeTab } = storeToRefs(tabStore)
 const {
@@ -73,7 +77,6 @@ const {
   addChatTab,
   ensureChatTabActive,
   openOrFocusChatSessionTab,
-  openFileTab,
   reorderTabs,
   closeTab,
   closeOtherTabs,
@@ -108,16 +111,6 @@ const pendingDeleteSession = ref<{ id: string; title: string } | null>(null)
 const hasTargetFolder = computed(() => Boolean(chatStore.currentFolder))
 const showWorkspaceTabs = computed(
   () => (route.name === 'home' || route.name === 'project') && !props.topTitle,
-)
-
-const secondaryOpen = ref(
-  typeof localStorage !== 'undefined' && localStorage.getItem('kancil-secondary-open') === '1',
-)
-const secondaryTab = ref<SecondaryTab>(
-  typeof localStorage !== 'undefined' &&
-    localStorage.getItem('kancil-secondary-tab') === 'source-control'
-    ? 'source-control'
-    : 'explorer',
 )
 
 const activeNavClass =
@@ -175,17 +168,7 @@ function handleResetSidebarWidth() {
 
 function toggleSecondary() {
   if (!hasTargetFolder.value) return
-  secondaryOpen.value = !secondaryOpen.value
-  if (typeof localStorage !== 'undefined') {
-    localStorage.setItem('kancil-secondary-open', secondaryOpen.value ? '1' : '0')
-  }
-}
-
-function setSecondaryTab(tab: SecondaryTab) {
-  secondaryTab.value = tab
-  if (typeof localStorage !== 'undefined') {
-    localStorage.setItem('kancil-secondary-tab', tab)
-  }
+  toggleSecondaryState()
 }
 
 watch(sidebarOpen, (open) => {
@@ -253,10 +236,7 @@ async function syncRouteWorkspace() {
     } else if (activeTab.value?.kind === 'chat' && !activeTab.value.sessionId) {
       chatStore.activeSessionId = null
     }
-    secondaryOpen.value = true
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem('kancil-secondary-open', '1')
-    }
+    setSecondaryOpen(true)
     return
   }
 
@@ -270,7 +250,7 @@ async function syncRouteWorkspace() {
     } else if (activeTab.value?.kind === 'chat' && !activeTab.value.sessionId) {
       chatStore.activeSessionId = null
     }
-    secondaryOpen.value = false
+    setSecondaryOpen(false)
   }
 }
 
@@ -284,16 +264,6 @@ async function syncRouteWorkspace() {
           setupStore.loadInstalledSkills(),
         ])
         await syncRouteWorkspace()
-      }
-    },
-    { immediate: true },
-  )
-
-  watch(
-    () => route.name,
-    (name) => {
-      if (name !== 'project') {
-        secondaryOpen.value = false
       }
     },
     { immediate: true },
@@ -438,15 +408,33 @@ async function confirmDeleteSession() {
   }
 }
 
+function syncActiveChatToTab() {
+  const cur = activeTab.value
+  if (cur?.kind === 'chat' && cur.sessionId) {
+    void chatStore.selectSession(cur.sessionId)
+  } else {
+    chatStore.activeSessionId = null
+  }
+}
+
 function handleSelectTab(tab: WorkspaceTab) {
   setActiveTab(tab.id)
-  if (tab.kind === 'chat') {
-    if (tab.sessionId) {
-      void chatStore.selectSession(tab.sessionId)
-    } else {
-      chatStore.activeSessionId = null
-    }
-  }
+  syncActiveChatToTab()
+}
+
+function handleCloseTab(tabId: string) {
+  closeTab(tabId)
+  syncActiveChatToTab()
+}
+
+function handleCloseOtherTabs(tabId: string) {
+  closeOtherTabs(tabId)
+  syncActiveChatToTab()
+}
+
+function handleCloseAllTabs() {
+  closeAllTabs()
+  syncActiveChatToTab()
 }
 
 function onTabDragStart(index: number) {
@@ -511,27 +499,20 @@ function openTabContextMenu(e: MouseEvent, tab: WorkspaceTab) {
     {
       id: 'close',
       label: language('workspace.context_menu.close_tab'),
-      action: () => closeTab(tab.id),
+      action: () => handleCloseTab(tab.id),
     },
     {
       id: 'close-others',
       label: language('workspace.context_menu.close_other_tabs'),
       disabled: tabs.value.length <= 1,
-      action: () => closeOtherTabs(tab.id),
+      action: () => handleCloseOtherTabs(tab.id),
     },
     {
       id: 'close-all',
       label: language('workspace.context_menu.close_all_tabs'),
-      action: () => closeAllTabs(),
+      action: () => handleCloseAllTabs(),
     },
   ])
-}
-
-async function handleOpenFile(payload: { path: string; name: string }) {
-  openFileTab(chatStore.currentFolder || '', payload.path, payload.name)
-  if (route.name !== 'home' && route.name !== 'project') {
-    await router.push('/')
-  }
 }
 
 async function navigateTo(path: string) {
@@ -607,7 +588,7 @@ async function navigateTo(path: string) {
   <!-- 4. Main Workspace Shell -->
   <div
     v-else
-    class="flex h-screen overflow-hidden bg-[#f1f5f9] text-slate-800 dark:bg-[#0f172a] dark:text-slate-100"
+    class="flex h-full overflow-hidden bg-[#f1f5f9] text-slate-800 dark:bg-[#0f172a] dark:text-slate-100"
   >
     <!-- Mobile Drawer Overlay -->
     <div
@@ -952,7 +933,7 @@ async function navigateTo(path: string) {
                   type="button"
                   :aria-label="language('common.action.close')"
                   class="rounded p-0.5 text-slate-400 opacity-60 transition hover:bg-slate-300/60 hover:text-slate-800 group-hover:opacity-100 dark:hover:bg-slate-700 dark:hover:text-slate-100"
-                  @click.stop="closeTab(tab.id)"
+                  @click.stop="handleCloseTab(tab.id)"
                 >
                   <X class="size-3" />
                 </button>
@@ -1055,15 +1036,6 @@ async function navigateTo(path: string) {
 
       <slot v-else />
     </div>
-
-    <SecondarySidebar
-      :open="hasTargetFolder && secondaryOpen"
-      :active-tab="secondaryTab"
-      :root-path="chatStore.currentFolder || ''"
-      @update:active-tab="setSecondaryTab"
-      @close="toggleSecondary"
-      @open-file="handleOpenFile"
-    />
 
     <FolderPickerModal
       :open="folderPickerOpen"

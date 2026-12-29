@@ -120,15 +120,31 @@ function focusRevisePrompt() {
   void nextTick(() => composerRef.value?.focus())
 }
 
-function scrollToBottom() {
-  void nextTick(() => {
-    if (chatScrollRef.value) {
-      chatScrollRef.value.scrollTop = chatScrollRef.value.scrollHeight
-    }
+let isProgrammaticScroll = false
+
+async function scrollToBottom(force = false) {
+  if (force) {
+    isAutoScrollEnabled.value = true
+  }
+  await nextTick()
+  const applyScroll = () => {
+    const el = chatScrollRef.value
+    if (!el || (!force && !isAutoScrollEnabled.value)) return
+    isProgrammaticScroll = true
+    el.scrollTop = el.scrollHeight
+    requestAnimationFrame(() => {
+      isProgrammaticScroll = false
+    })
+  }
+  applyScroll()
+  requestAnimationFrame(() => {
+    applyScroll()
+    setTimeout(applyScroll, 60)
   })
 }
 
 async function handleChatScroll() {
+  if (isProgrammaticScroll) return
   const el = chatScrollRef.value
   if (!el) return
   isAutoScrollEnabled.value = el.scrollHeight - el.scrollTop - el.clientHeight <= 24
@@ -142,7 +158,11 @@ async function handleChatScroll() {
     const loaded = await chatStore.loadOlderMessages(chatStore.activeSessionId)
     if (loaded) {
       await nextTick()
+      isProgrammaticScroll = true
       el.scrollTop = el.scrollHeight - prevHeight + el.scrollTop
+      requestAnimationFrame(() => {
+        isProgrammaticScroll = false
+      })
     }
   }
 }
@@ -150,8 +170,17 @@ async function handleChatScroll() {
 watch(
   () => chatStore.activeSessionId,
   () => {
-    isAutoScrollEnabled.value = true
-    scrollToBottom()
+    void scrollToBottom(true)
+  },
+  { immediate: true },
+)
+
+watch(
+  () => chatStore.hasActiveMessages,
+  (has) => {
+    if (has) {
+      void scrollToBottom(true)
+    }
   },
   { immediate: true },
 )
@@ -160,17 +189,16 @@ onMounted(() => {
   if (setupStore.installedSkills.length === 0) {
     void setupStore.loadInstalledSkills()
   }
-  scrollToBottom()
+  if (chatStore.hasActiveMessages) {
+    void scrollToBottom(true)
+  }
 })
 
 watch(
   () => chatStore.activeSession?.messages,
-  async () => {
+  () => {
     if (!isAutoScrollEnabled.value) return
-    await nextTick()
-    if (chatScrollRef.value && isAutoScrollEnabled.value) {
-      chatScrollRef.value.scrollTop = chatScrollRef.value.scrollHeight
-    }
+    void scrollToBottom()
   },
   { deep: true },
 )

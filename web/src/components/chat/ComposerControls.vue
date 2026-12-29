@@ -82,7 +82,7 @@ const RADIUS = 9
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS
 
 const dashOffset = computed(() => {
-  const pct = Math.max(8, chatStore.sessionMetrics.contextPercent)
+  const pct = Math.min(100, Math.max(0, chatStore.sessionMetrics.contextPercent))
   return CIRCUMFERENCE * (1 - pct / 100)
 })
 
@@ -195,8 +195,9 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <!-- 1. Circular Session Telemetry Meter -->
+    <!-- 1. Circular Session Telemetry Meter (hidden until session has messages) -->
     <div
+      v-if="chatStore.hasActiveMessages"
       class="relative"
       @mouseenter="showMeterPopover = true"
       @mouseleave="showMeterPopover = false"

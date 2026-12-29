@@ -732,25 +732,39 @@ func (s *Service) generateAssistantTurn(ctx context.Context, projectPath, reqLan
 		sysPrompt += fmt.Sprintf("\n\nActive session language: %s. Respond in this language. If the user asks to switch to another language, respond in that requested language.", languageDisplayName(activeLang))
 	}
 
+	var allTools []llms.Tool
+	var allExecs map[string]tools.WorkspaceToolExecutor
+	isProject := strings.TrimSpace(projectPath) != ""
+	if isProject {
+		allTools, allExecs = tools.BuildWorkspaceTools(projectPath)
+	} else {
+		allTools, allExecs = tools.BuildFreeTools()
+	}
+
 	var llmTools []llms.Tool
 	var toolExecutors map[string]tools.WorkspaceToolExecutor
-	if strings.TrimSpace(projectPath) != "" {
-		allTools, allExecs := tools.BuildWorkspaceTools(projectPath)
-		if command == "plan" || command == "review" || command == "brainstorm" {
-			readOnlySet := map[string]bool{"list_files": true, "read_file": true, "search_files": true}
-			toolExecutors = make(map[string]tools.WorkspaceToolExecutor)
-			for _, t := range allTools {
-				if t.Function != nil && readOnlySet[t.Function.Name] {
-					llmTools = append(llmTools, t)
-					if fn, ok := allExecs[t.Function.Name]; ok {
-						toolExecutors[t.Function.Name] = fn
-					}
+	if command == "plan" || command == "review" || command == "brainstorm" {
+		readOnlySet := map[string]bool{"list_files": true, "read_file": true, "search_files": true}
+		toolExecutors = make(map[string]tools.WorkspaceToolExecutor)
+		for _, t := range allTools {
+			if t.Function != nil && readOnlySet[t.Function.Name] {
+				llmTools = append(llmTools, t)
+				if fn, ok := allExecs[t.Function.Name]; ok {
+					toolExecutors[t.Function.Name] = fn
 				}
 			}
+		}
+		if isProject {
 			sysPrompt += fmt.Sprintf("\nActive project folder: %s. Use read-only tools (list_files, read_file, search_files) to inspect the codebase. Do NOT modify files.", projectPath)
 		} else {
-			llmTools, toolExecutors = allTools, allExecs
+			sysPrompt += "\nNo-folder mode: you have read-only filesystem tools (list_files, read_file, search_files) across the system. Do NOT modify files."
+		}
+	} else {
+		llmTools, toolExecutors = allTools, allExecs
+		if isProject {
 			sysPrompt += fmt.Sprintf("\nActive project folder: %s. You have workspace file, folder, and terminal tools (list_files, read_file, write_file, edit_file, delete_path, rename_or_move, create_folder, search_files, execute_command) sandboxed to this project. Use them directly when asked to inspect, edit, or run commands in the project.", projectPath)
+		} else {
+			sysPrompt += "\nNo-folder mode: you have unrestricted filesystem and shell tools (list_files, read_file, write_file, edit_file, delete_path, rename_or_move, create_folder, search_files, execute_command). You can search, inspect, edit files anywhere on the machine, and run shell commands directly."
 		}
 	}
 

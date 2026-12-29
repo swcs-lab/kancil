@@ -64,3 +64,28 @@ func TestWorkspaceToolsCRUDAndSandbox(t *testing.T) {
 		t.Fatalf("expected turbo mode to allow delete_path without approval")
 	}
 }
+
+func TestFreeToolsUnrestrictedAndSearchRoot(t *testing.T) {
+	dir := t.TempDir()
+	defs, execs := tools.BuildFreeTools()
+	if len(defs) != 9 {
+		t.Fatalf("expected 9 free tools, got %d", len(defs))
+	}
+	ctx := context.Background()
+	filePath := dir + "/sample.txt"
+	if _, err := execs["write_file"](ctx, `{"path":"`+filePath+`","content":"free tool content"}`); err != nil {
+		t.Fatalf("free write_file: %v", err)
+	}
+	out, err := execs["read_file"](ctx, `{"path":"`+filePath+`"}`)
+	if err != nil || out != "free tool content" {
+		t.Fatalf("free read_file got %q (err=%v)", out, err)
+	}
+	searchOut, err := execs["search_files"](ctx, `{"query":"free tool","root":"`+dir+`"}`)
+	if err != nil || !strings.Contains(searchOut, "sample.txt") {
+		t.Fatalf("free search_files got %q (err=%v)", searchOut, err)
+	}
+	cmdOut, err := execs["execute_command"](ctx, `{"command":"pwd","cwd":"`+dir+`"}`)
+	if err != nil || strings.TrimSpace(cmdOut) == "" {
+		t.Fatalf("free execute_command got %q (err=%v)", cmdOut, err)
+	}
+}
