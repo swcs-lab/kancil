@@ -78,9 +78,10 @@ type UpdateRouterRequest struct {
 
 // RouterAIRequest provides current router fields to generate a name or improve its system prompt.
 type RouterAIRequest struct {
-	Name         string `json:"name"`
-	SystemPrompt string `json:"system_prompt"`
-	Language     string `json:"language"`
+	Name          string   `json:"name"`
+	SystemPrompt  string   `json:"system_prompt"`
+	Language      string   `json:"language"`
+	ExistingNames []string `json:"existing_names"`
 }
 
 // RouterAIResponse returns an AI-generated router name or improved system prompt.

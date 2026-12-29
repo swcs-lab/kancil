@@ -186,6 +186,7 @@ export const modelsService = {
     name: string
     system_prompt: string
     language: string
+    existing_names?: string[]
   }): Promise<string> {
     const res = await parseResponse(
       http.post('models/routers/generate-name', { json: payload, timeout: 65000 }).json(),

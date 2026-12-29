@@ -57,7 +57,7 @@ const loading = ref(false)
 
 // Providers (Multi-account) state
 const configuredProviders = ref<ProviderConfig[]>([])
-const selectedProviderType = ref<string>(PROVIDERS[0]?.id ?? 'openai')
+const selectedProviderType = ref<string>('')
 const accountModalOpen = ref(false)
 const savingAccount = ref(false)
 const testingModalAccount = ref(false)
@@ -83,7 +83,7 @@ const accountForm = reactive<{
 })
 
 const selectedProviderMeta = computed(
-  () => PROVIDERS.find((p) => p.id === selectedProviderType.value) ?? PROVIDERS[0]!,
+  () => PROVIDERS.find((p) => p.id === selectedProviderType.value) ?? null,
 )
 
 const accountsForSelectedProvider = computed(() =>
@@ -117,7 +117,7 @@ const accountFormFields = computed<DynamicFormField[]>(() => [
     label: language('workspace.models.base_url_label'),
     type: 'url',
     placeholder: 'http://localhost:11434/v1',
-    hiddenFn: () => accountForm.id > 0 || !selectedProviderMeta.value.needsBaseUrl,
+    hiddenFn: () => accountForm.id > 0 || !selectedProviderMeta.value?.needsBaseUrl,
     col: 12,
   },
 ])
@@ -154,7 +154,7 @@ function openEditAccountModal(acc: ProviderConfig) {
 
 async function testModalAccountConnection() {
   if (testingModalAccount.value) return
-  if (!accountForm.api_key.trim() && !selectedProviderMeta.value.needsBaseUrl) return
+  if (!accountForm.api_key.trim() && !selectedProviderMeta.value?.needsBaseUrl) return
   testingModalAccount.value = true
   modalTestStatus.value = 'idle'
   modalTestMessage.value = ''
@@ -361,6 +361,7 @@ async function handleGenerateRouterName() {
       name: routerModalForm.name.trim(),
       system_prompt: routerModalForm.system_prompt.trim(),
       language: languageStore.languageCode,
+      existing_names: routers.value.map((r) => r.name),
     })
     if (name) {
       routerModalForm.name = name
@@ -637,11 +638,7 @@ async function confirmDeleteRouter() {
   await modelsService.deleteRouter(target.id)
   routers.value = routers.value.filter((r) => r.id !== target.id)
   if (selectedRouterId.value === target.id) {
-    if (routers.value[0]) {
-      selectRouter(routers.value[0])
-    } else {
-      selectedRouterId.value = ''
-    }
+    selectedRouterId.value = ''
   }
 }
 
@@ -866,9 +863,6 @@ async function ensureRoutersLoaded() {
   try {
     const rts = await modelsService.listRouters()
     routers.value = rts
-    if (rts[0] && !selectedRouterId.value) {
-      selectRouter(rts[0])
-    }
     routersLoaded.value = true
   } catch {
     // ignore transient fetch error
@@ -896,8 +890,10 @@ async function ensureOrchestratorLoaded() {
 
 async function loadTabData(tab: ModelsSubTab) {
   if (tab === 'providers') {
+    selectedProviderType.value = ''
     await ensureProvidersLoaded()
   } else if (tab === 'routers') {
+    selectedRouterId.value = ''
     await Promise.all([ensureProvidersLoaded(), ensureRoutersLoaded()])
   } else if (tab === 'setting') {
     await ensureProvidersLoaded()
@@ -1007,7 +1003,7 @@ watch(
         </div>
 
         <main class="flex-1 overflow-y-auto p-6">
-          <div class="mx-auto max-w-2xl space-y-5">
+          <div v-if="selectedProviderMeta" class="mx-auto max-w-2xl space-y-5">
             <div class="flex items-center justify-between gap-3">
               <div class="flex items-center gap-3">
                 <img
@@ -1118,6 +1114,13 @@ watch(
                 {{ language('workspace.models.no_accounts') }}
               </p>
             </div>
+          </div>
+
+          <div
+            v-else
+            class="flex h-full items-center justify-center p-8 text-center text-xs text-slate-400"
+          >
+            {{ language('workspace.models.select_provider_prompt') }}
           </div>
         </main>
       </div>
@@ -1370,7 +1373,7 @@ watch(
               type="button"
               :disabled="
                 testingModalAccount ||
-                (!accountForm.api_key.trim() && !selectedProviderMeta.needsBaseUrl)
+                (!accountForm.api_key.trim() && !selectedProviderMeta?.needsBaseUrl)
               "
               class="relative inline-flex items-center gap-1.5 overflow-hidden rounded-xl border px-3 py-1.5 text-xs font-semibold transition disabled:opacity-45"
               :class="

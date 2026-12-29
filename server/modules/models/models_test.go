@@ -345,3 +345,28 @@ func TestImprovePromptWithModelBehavior(t *testing.T) {
 		t.Fatalf("expected rewritten prompt <= 480 runes, got %d", utf8.RuneCountInString(got))
 	}
 }
+
+func TestGenerateRouterNameUniqueness(t *testing.T) {
+	ctx := context.Background()
+	collidingLLM := &mockRouterPromptLLM{reply: "Coding"}
+	got, err := service.GenerateRouterNameWithModel(
+		ctx,
+		collidingLLM,
+		model.RouterAIRequest{
+			Name:          "",
+			SystemPrompt:  "Help with code review",
+			Language:      "en",
+			ExistingNames: []string{"Coding", "General"},
+		},
+		[]string{"Coding 2"},
+	)
+	if err != nil {
+		t.Fatalf("unexpected error generating unique router name: %v", err)
+	}
+	if strings.EqualFold(got, "Coding") || strings.EqualFold(got, "Coding 2") || strings.EqualFold(got, "General") {
+		t.Fatalf("expected unique router name avoiding existing list, got %q", got)
+	}
+	if got != "Coding 3" {
+		t.Fatalf("expected fallback disambiguation 'Coding 3', got %q", got)
+	}
+}

@@ -16,8 +16,62 @@ export const memoryItemSchema = z.object({
   kind: z.string(),
   tags: z.string().optional().default(''),
   context: z.string().optional().default(''),
+  scope: z.string().optional().default(''),
+  entities: z.string().optional().default(''),
+  source_fact_ids: z.string().optional().default(''),
+  mentioned_at: z.string().nullable().optional(),
+  occurred_at: z.string().nullable().optional(),
   vector_synced: z.boolean().optional().default(false),
   created_at: z.string().optional().default(''),
+})
+
+export const memoryGraphNodeSchema = z.object({
+  id: z.number(),
+  bank_id: z.number(),
+  content: z.string(),
+  kind: z.string(),
+  tags: z.array(z.string()).nullable().optional().transform((v) => v ?? []),
+  context: z.string().optional().default(''),
+  scope: z.string().optional().default(''),
+  entities: z.array(z.string()).nullable().optional().transform((v) => v ?? []),
+  source_fact_ids: z.array(z.number()).nullable().optional().transform((v) => v ?? []),
+  source_fact_count: z.number().optional().default(0),
+  vector_synced: z.boolean().optional().default(false),
+  mentioned_at: z.string(),
+  occurred_at: z.string(),
+  created_at: z.string(),
+})
+
+export const memoryGraphLinkSchema = z.object({
+  source: z.number(),
+  target: z.number(),
+  type: z.enum(['semantic', 'temporal', 'entity', 'causal']),
+  weight: z.number(),
+  label: z.string().optional().default(''),
+})
+
+export const memoryKindCountsSchema = z.object({
+  world: z.number(),
+  experience: z.number(),
+  observation: z.number(),
+  mental_models: z.number(),
+})
+
+export const memoryGraphResponseSchema = z.object({
+  success: z.boolean(),
+  data: z.object({
+    bank_id: z.number(),
+    kind: z.string(),
+    total_count: z.number(),
+    counts: memoryKindCountsSchema,
+    scopes: z.array(z.string()).nullable().optional().transform((v) => v ?? []),
+    date_range: z.object({
+      min: z.string().optional().default(''),
+      max: z.string().optional().default(''),
+    }),
+    nodes: z.array(memoryGraphNodeSchema).nullable().optional().transform((v) => v ?? []),
+    links: z.array(memoryGraphLinkSchema).nullable().optional().transform((v) => v ?? []),
+  }),
 })
 
 export const mentalModelSchema = z.object({
@@ -59,6 +113,10 @@ const directivesListSchema = z.object({
 
 export type MemoryBank = z.infer<typeof memoryBankSchema>
 export type MemoryItem = z.infer<typeof memoryItemSchema>
+export type MemoryGraphNode = z.infer<typeof memoryGraphNodeSchema>
+export type MemoryGraphLink = z.infer<typeof memoryGraphLinkSchema>
+export type MemoryKindCounts = z.infer<typeof memoryKindCountsSchema>
+export type MemoryGraphData = z.infer<typeof memoryGraphResponseSchema>['data']
 export type MemoryMentalModel = z.infer<typeof mentalModelSchema>
 export type MemoryDirective = z.infer<typeof directiveSchema>
 
@@ -84,12 +142,37 @@ export const memoryService = {
     return res.data
   },
 
+  async getGraph(params: {
+    bank_id: number
+    kind?: string
+    q?: string
+    tag?: string
+    scope?: string
+    limit?: number
+  }): Promise<MemoryGraphData> {
+    const qs = new URLSearchParams()
+    qs.set('bank_id', String(params.bank_id))
+    if (params.kind) qs.set('kind', params.kind)
+    if (params.q) qs.set('q', params.q)
+    if (params.tag) qs.set('tag', params.tag)
+    if (params.scope) qs.set('scope', params.scope)
+    if (params.limit) qs.set('limit', String(params.limit))
+    const res = await parseResponse(
+      http.get(`memories/graph?${qs.toString()}`).json(),
+      memoryGraphResponseSchema,
+    )
+    return res.data
+  },
+
   async retain(payload: {
     bank_id: number
     content: string
     kind: string
     tags?: string
     context?: string
+    scope?: string
+    entities?: string
+    source_fact_ids?: string
   }) {
     await http.post('memories/retain', { json: payload }).json()
   },

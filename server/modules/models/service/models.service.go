@@ -530,12 +530,15 @@ func (s *Service) resolveAIProviderForHelper(ctx context.Context) (setupModel.AI
 	return prov, mName, nil
 }
 
-// GenerateRouterName generates a concise router category name from the router prompt or context.
+// GenerateRouterName generates a concise, unique router category name from the router prompt or context.
 func (s *Service) GenerateRouterName(ctx context.Context, req model.RouterAIRequest) (string, error) {
 	prov, modelName, err := s.resolveAIProviderForHelper(ctx)
 	if err != nil {
 		return "", err
 	}
+	var dbNames []string
+	_ = s.db.WithContext(ctx).Model(&model.ModelRouter{}).Pluck("name", &dbNames).Error
+
 	llmCtx, cancel := context.WithTimeout(ctx, 45*time.Second)
 	defer cancel()
 	llm, err := agent.NewLLM(llmCtx, agent.ProviderConfig{
@@ -547,29 +550,97 @@ func (s *Service) GenerateRouterName(ctx context.Context, req model.RouterAIRequ
 	if err != nil {
 		return "", err
 	}
+	return GenerateRouterNameWithModel(llmCtx, llm, req, dbNames)
+}
+
+// GenerateRouterNameWithModel generates a concise router category name and ensures it does not collide with
+// req.ExistingNames or dbExisting.
+func GenerateRouterNameWithModel(
+	ctx context.Context,
+	llm llms.Model,
+	req model.RouterAIRequest,
+	dbExisting []string,
+) (string, error) {
 	langName := agent.ResolveLanguageName(req.Language)
+	forbiddenMap := make(map[string]string)
+	var forbiddenList []string
+	for _, raw := range append(append([]string{}, req.ExistingNames...), dbExisting...) {
+		trimmed := strings.TrimSpace(raw)
+		if trimmed == "" {
+			continue
+		}
+		key := strings.ToLower(trimmed)
+		if _, exists := forbiddenMap[key]; !exists {
+			forbiddenMap[key] = trimmed
+			forbiddenList = append(forbiddenList, trimmed)
+		}
+	}
+
+	avoidClause := ""
+	if len(forbiddenList) > 0 {
+		avoidClause = fmt.Sprintf(
+			"\nAlready existing router names (STRICTLY forbidden — do NOT reuse or slightly vary any of these): %s",
+			strings.Join(forbiddenList, ", "),
+		)
+	}
+
 	prompt := fmt.Sprintf(
-		"Generate a short, clear 1-3 word router category name (for example: Coding, Deep Research, Learning, DevOps, Writing) in %s based on this routing context:\nName hint: %s\nDescription: %s\nReply ONLY with the router name, without quotes or explanation.",
+		"Generate a short, clear 1-3 word router category name (for example: Coding, Deep Research, Learning, DevOps, Writing) in %s based on this routing context:\nName hint: %s\nDescription: %s%s\nReply ONLY with a unique router name not in the existing list, without quotes or explanation.",
 		langName,
 		strings.TrimSpace(req.Name),
 		strings.TrimSpace(req.SystemPrompt),
+		avoidClause,
 	)
+
 	resp, err := agent.GeneratePromptWithRetry(
-		llmCtx,
+		ctx,
 		llm,
 		prompt,
-		agent.FastCallOptions(512, llms.WithTemperature(0.6)),
-		[]llms.CallOption{llms.WithMaxTokens(1024), llms.WithTemperature(0.6)},
+		agent.FastCallOptions(1024, llms.WithTemperature(0.6)),
+		[]llms.CallOption{llms.WithMaxTokens(2048), llms.WithTemperature(0.6)},
 	)
 	if err != nil {
 		return "", err
 	}
-	firstLine := strings.Split(resp, "\n")[0]
-	clean := strings.Trim(strings.TrimSpace(firstLine), "\"'`*.")
+	clean := cleanGeneratedRouterName(resp)
 	if clean == "" {
 		return "", errors.New("model returned an empty router name")
 	}
+
+	if _, taken := forbiddenMap[strings.ToLower(clean)]; taken {
+		retryPrompt := prompt + fmt.Sprintf(
+			"\nIMPORTANT: %q is already taken. Invent a completely different, fresh 1-3 word router name.",
+			clean,
+		)
+		retryResp, retryErr := agent.GeneratePromptWithRetry(
+			ctx,
+			llm,
+			retryPrompt,
+			agent.FastCallOptions(1024, llms.WithTemperature(0.85)),
+			[]llms.CallOption{llms.WithMaxTokens(2048), llms.WithTemperature(0.85)},
+		)
+		if retryErr == nil {
+			if candidate := cleanGeneratedRouterName(retryResp); candidate != "" {
+				clean = candidate
+			}
+		}
+		if _, stillTaken := forbiddenMap[strings.ToLower(clean)]; stillTaken {
+			base := clean
+			for n := 2; n < 1000; n++ {
+				alt := fmt.Sprintf("%s %d", base, n)
+				if _, ok := forbiddenMap[strings.ToLower(alt)]; !ok {
+					clean = alt
+					break
+				}
+			}
+		}
+	}
 	return clean, nil
+}
+
+func cleanGeneratedRouterName(resp string) string {
+	firstLine := strings.Split(strings.TrimSpace(resp), "\n")[0]
+	return strings.Trim(strings.TrimSpace(firstLine), "\"'`*.")
 }
 
 // ImproveRouterPrompt generates or refines a router system prompt using Router Name and any draft prompt.

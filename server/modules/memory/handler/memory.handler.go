@@ -64,6 +64,22 @@ func (h *Handler) ListMemories(c *fiber.Ctx) error {
 	return response.Success(c, items)
 }
 
+// GetGraph returns filtered memory nodes, computed semantic/temporal/entity/causal links, and bank counts.
+func (h *Handler) GetGraph(c *fiber.Ctx) error {
+	graph, err := h.svc.GetMemoryGraph(c.UserContext(), model.MemoryGraphQuery{
+		BankID: uint(c.QueryInt("bank_id", 0)),
+		Kind:   c.Query("kind", ""),
+		Query:  c.Query("q", ""),
+		Tag:    c.Query("tag", ""),
+		Scope:  c.Query("scope", ""),
+		Limit:  c.QueryInt("limit", 1000),
+	})
+	if err != nil {
+		return response.Error(c, fiber.StatusInternalServerError, err.Error(), "memory_graph_failed")
+	}
+	return response.Success(c, graph)
+}
+
 // Retain saves a new memory item.
 func (h *Handler) Retain(c *fiber.Ctx) error {
 	var req model.RetainMemoryRequest

@@ -83,6 +83,11 @@ Table memories {
   kind varchar(32) [not null, default: 'world'] // world | experience | opinion | observation
   tags varchar(512)
   context text
+  scope varchar(128) [not null, default: '']
+  entities varchar(512) [not null, default: '']
+  source_fact_ids text [not null, default: '']
+  mentioned_at datetime
+  occurred_at datetime
   vector_synced boolean [not null, default: false]
   created_at datetime
   updated_at datetime

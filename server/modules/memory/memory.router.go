@@ -21,6 +21,7 @@ func Routes(v1 fiber.Router, db *gorm.DB, embedder embedding.Embedder, vectorSto
 	grp.Delete("/banks/:id", h.DeleteBank)
 
 	grp.Get("/", h.ListMemories)
+	grp.Get("/graph", h.GetGraph)
 	grp.Post("/retain", h.Retain)
 	grp.Post("/recall", h.Recall)
 	grp.Delete("/:id", h.DeleteMemory)
