@@ -31,6 +31,7 @@ import { useTabStore } from '@/stores/tabStore'
 import { useThemeStore } from '@/stores/themeStore'
 import { useToastStore } from '@/stores/toastStore'
 import { createMultiLanguageCompletionSource } from '@/utils/editorCompletions'
+import { createEditorHoverExtension } from '@/utils/editorHover'
 import { runEditorDiagnostics } from '@/utils/editorDiagnostics'
 import { getMaterialFileIconUrl } from '@/utils/materialIcons'
 
@@ -555,6 +556,10 @@ async function mountEditor() {
         ]),
         EditorState.languageData.of(() => [{ autocomplete: completionSource }]),
         autocompletion({ activateOnTyping: true }),
+        createEditorHoverExtension(() => ({
+          rootPath: props.rootPath,
+          filePath: props.filePath,
+        })),
         lintGutter(),
         linter(
           (editorView) =>

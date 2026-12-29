@@ -207,3 +207,21 @@ type CompletionItemDTO struct {
 	Kind   string `json:"kind"`
 	Detail string `json:"detail,omitempty"`
 }
+
+// HoverCodeRequest requests signature and documentation at the hovered cursor position.
+type HoverCodeRequest struct {
+	Root     string `json:"root"`
+	FilePath string `json:"file_path" validate:"required"`
+	Content  string `json:"content"`
+	Line     int    `json:"line" validate:"min=1"`
+	Column   int    `json:"column" validate:"min=1"`
+}
+
+// HoverInfoDTO carries symbol signature and documentation shown in the hover tooltip.
+type HoverInfoDTO struct {
+	Symbol        string `json:"symbol"`
+	Signature     string `json:"signature"`
+	Documentation string `json:"documentation"`
+	Kind          string `json:"kind"`
+	Source        string `json:"source"`
+}

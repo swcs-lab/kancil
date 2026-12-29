@@ -168,3 +168,52 @@ func TestCompleteGoCode(t *testing.T) {
 		t.Fatalf("expected TS console.log completion, got %+v", tsItems)
 	}
 }
+
+func TestHoverMultiLanguage(t *testing.T) {
+	tmp := t.TempDir()
+	svc := service.NewWithRoot(nil, tmp)
+	ctx := context.Background()
+
+	// Sibling file with documented Go helper
+	if err := os.WriteFile(filepath.Join(tmp, "greet.go"), []byte("package main\n\n// greet builds a friendly greeting.\nfunc greet(name string) string { return \"Hello, \" + name }\n"), 0o640); err != nil {
+		t.Fatal(err)
+	}
+
+	mainSrc := "package main\nimport \"fmt\"\nfunc main() {\n\tfmt.Println(greet(\"World\"))\n}\n"
+
+	// Hovering Println in fmt.Println(...)
+	printlnHover := svc.HoverCode(ctx, model.HoverCodeRequest{
+		Root:     tmp,
+		FilePath: "main.go",
+		Content:  mainSrc,
+		Line:     4,
+		Column:   8,
+	})
+	if printlnHover.Symbol != "Println" || printlnHover.Signature == "" || printlnHover.Documentation == "" {
+		t.Fatalf("expected rich Println hover signature and Go stdlib doc, got %+v", printlnHover)
+	}
+
+	// Hovering sibling greet(...)
+	greetHover := svc.HoverCode(ctx, model.HoverCodeRequest{
+		Root:     tmp,
+		FilePath: "main.go",
+		Content:  mainSrc,
+		Line:     4,
+		Column:   15,
+	})
+	if greetHover.Symbol != "greet" || greetHover.Signature == "" || greetHover.Documentation == "" {
+		t.Fatalf("expected sibling greet hover signature and doc comment, got %+v", greetHover)
+	}
+
+	// Hovering TS console.log
+	tsHover := svc.HoverCode(ctx, model.HoverCodeRequest{
+		Root:     tmp,
+		FilePath: "app.ts",
+		Content:  "console.log('hi')",
+		Line:     1,
+		Column:   10,
+	})
+	if tsHover.Symbol != "log" || tsHover.Signature == "" {
+		t.Fatalf("expected TS console.log hover info, got %+v", tsHover)
+	}
+}

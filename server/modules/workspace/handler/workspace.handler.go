@@ -268,3 +268,13 @@ func (h *Handler) CompleteCode(c *fiber.Ctx) error {
 	items := h.svc.CompleteCode(c.UserContext(), req)
 	return response.Success(c, items)
 }
+
+// HoverCode returns symbol signature and documentation at the hovered cursor position.
+func (h *Handler) HoverCode(c *fiber.Ctx) error {
+	var req model.HoverCodeRequest
+	if err := c.BodyParser(&req); err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "invalid request body", "invalid_body")
+	}
+	info := h.svc.HoverCode(c.UserContext(), req)
+	return response.Success(c, info)
+}

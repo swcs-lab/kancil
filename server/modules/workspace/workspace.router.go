@@ -22,6 +22,7 @@ func Routes(v1 fiber.Router, db *gorm.DB) {
 	grp.Put("/file", h.SaveFile)
 	grp.Post("/diagnostics", h.DiagnoseCode)
 	grp.Post("/completions", h.CompleteCode)
+	grp.Post("/hover", h.HoverCode)
 	grp.Post("/create", h.CreateEntry)
 	grp.Post("/rename", h.RenameEntry)
 	grp.Delete("/entry", h.DeleteEntry)

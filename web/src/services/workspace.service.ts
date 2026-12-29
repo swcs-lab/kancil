@@ -145,6 +145,21 @@ export const codeCompletionsResponseSchema = z.object({
 
 export type CodeCompletionItem = z.infer<typeof completionItemSchema>
 
+export const hoverInfoSchema = z.object({
+  symbol: z.string(),
+  signature: z.string(),
+  documentation: z.string().optional().default(''),
+  kind: z.string().optional().default(''),
+  source: z.string().optional().default(''),
+})
+
+export const hoverResponseSchema = z.object({
+  success: z.boolean(),
+  data: hoverInfoSchema,
+})
+
+export type CodeHoverInfo = z.infer<typeof hoverInfoSchema>
+
 export const persistedTabSchema = z.object({
   id: z.string(),
   project_id: z.string().nullable().optional().default(null),
@@ -383,6 +398,20 @@ export const workspaceService = {
     const res = await parseResponse(
       http.post('workspace/completions', { json: payload, timeout: 4000 }).json(),
       codeCompletionsResponseSchema,
+    )
+    return res.data
+  },
+
+  async hoverCode(payload: {
+    root: string
+    file_path: string
+    content: string
+    line: number
+    column: number
+  }): Promise<CodeHoverInfo> {
+    const res = await parseResponse(
+      http.post('workspace/hover', { json: payload, timeout: 4000 }).json(),
+      hoverResponseSchema,
     )
     return res.data
   },

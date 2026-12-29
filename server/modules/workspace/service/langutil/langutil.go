@@ -78,7 +78,7 @@ func ParseGoBufferAndSiblings(
 					continue
 				}
 				sibPath := filepath.Join(dir, ent.Name())
-				sibFile, sibErr := parser.ParseFile(fset, sibPath, nil, 0)
+				sibFile, sibErr := parser.ParseFile(fset, sibPath, nil, mode&parser.ParseComments)
 				if sibErr != nil || sibFile == nil || sibFile.Name == nil {
 					continue
 				}

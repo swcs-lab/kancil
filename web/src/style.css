@@ -225,3 +225,64 @@
   background-color: #1d63dc;
   color: #ffffff;
 }
+
+.cm-kancil-hover-card {
+  max-width: 440px;
+  max-height: 280px;
+  overflow-y: auto;
+  border-radius: 0.65rem;
+  border: 1px solid #cbd5e1;
+  background-color: #ffffff;
+  color: #1e293b;
+  box-shadow: 0 12px 28px -6px rgb(15 23 42 / 0.18);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.dark .cm-kancil-hover-card {
+  border-color: #334155;
+  background-color: #0f172a;
+  color: #e2e8f0;
+}
+
+.cm-kancil-hover-sig {
+  padding: 8px 11px;
+  border-bottom: 1px solid #e2e8f0;
+  background-color: #f8fafc;
+}
+
+.dark .cm-kancil-hover-sig {
+  border-bottom-color: #1e293b;
+  background-color: #0b1120;
+}
+
+.cm-kancil-hover-code {
+  display: block;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11.5px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.cm-kancil-hover-meta {
+  margin-top: 3px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.dark .cm-kancil-hover-meta {
+  color: #94a3b8;
+}
+
+.cm-kancil-hover-doc {
+  padding: 8px 11px;
+  font-size: 11.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  color: #334155;
+}
+
+.dark .cm-kancil-hover-doc {
+  color: #cbd5e1;
+}
