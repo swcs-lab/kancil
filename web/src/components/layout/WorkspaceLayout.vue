@@ -76,6 +76,7 @@ const {
   setActiveTab,
   addChatTab,
   ensureChatTabActive,
+  openOrReuseNewChatTab,
   openOrFocusChatSessionTab,
   reorderTabs,
   closeTab,
@@ -107,6 +108,8 @@ const isResizing = ref(false)
 const draggedTabIndex = ref<number | null>(null)
 const pendingRemoveProject = ref<ProjectEntry | null>(null)
 const pendingDeleteSession = ref<{ id: string; title: string } | null>(null)
+const tabsLoading = ref(route.name === 'home' || route.name === 'project')
+const preserveEmptyNewChat = ref(false)
 
 const hasTargetFolder = computed(() => Boolean(chatStore.currentFolder))
 const showWorkspaceTabs = computed(
@@ -209,48 +212,61 @@ watch(sidebarOpen, (open) => {
 })
 
 async function syncRouteWorkspace() {
-  if (route.name === 'project') {
-    const pid = String(route.params.projectId || '').trim()
-    if (!pid) return
-    let proj = chatStore.getProjectById(pid)
-    if (!proj) {
-      try {
-        const fetched = await workspaceService.getProject(pid)
-        proj = { id: fetched.id, path: fetched.path, name: fetched.name }
-        if (!chatStore.projects.some((p) => p.id === proj!.id)) {
-          chatStore.projects.push(proj)
-        }
-      } catch {
-        await router.replace('/')
-        return
-      }
-    }
-    chatStore.activeTargetFolder = proj.path
-    switchScope(proj.path)
-    await loadTabsForScope(proj.path)
-    await chatStore.loadSessions(proj.path)
-    if (tabs.value.length === 0) {
-      ensureChatTabActive('')
-    } else if (activeTab.value?.kind === 'chat' && activeTab.value.sessionId) {
-      await chatStore.selectSession(activeTab.value.sessionId)
-    } else if (activeTab.value?.kind === 'chat' && !activeTab.value.sessionId) {
-      chatStore.activeSessionId = null
-    }
-    setSecondaryOpen(true)
+  if (route.name !== 'project' && route.name !== 'home') {
+    tabsLoading.value = false
     return
   }
-
-  if (route.name === 'home') {
-    chatStore.activeTargetFolder = null
-    switchScope(null)
-    await loadTabsForScope(null)
-    await chatStore.loadSessions('')
-    if (activeTab.value?.kind === 'chat' && activeTab.value.sessionId) {
-      await chatStore.selectSession(activeTab.value.sessionId)
-    } else if (activeTab.value?.kind === 'chat' && !activeTab.value.sessionId) {
-      chatStore.activeSessionId = null
+  tabsLoading.value = true
+  try {
+    if (route.name === 'project') {
+      const pid = String(route.params.projectId || '').trim()
+      if (!pid) return
+      let proj = chatStore.getProjectById(pid)
+      if (!proj) {
+        try {
+          const fetched = await workspaceService.getProject(pid)
+          proj = { id: fetched.id, path: fetched.path, name: fetched.name }
+          if (!chatStore.projects.some((p) => p.id === proj!.id)) {
+            chatStore.projects.push(proj)
+          }
+        } catch {
+          await router.replace('/')
+          return
+        }
+      }
+      chatStore.activeProjectId = proj.id
+      switchScope(proj.id)
+      await loadTabsForScope(proj.id, proj.path)
+      await chatStore.loadSessions(proj.id)
+      if (tabs.value.length === 0) {
+        ensureChatTabActive('')
+      } else if (activeTab.value?.kind === 'chat' && activeTab.value.sessionId) {
+        await chatStore.selectSession(activeTab.value.sessionId)
+      } else if (activeTab.value?.kind === 'chat' && !activeTab.value.sessionId) {
+        chatStore.activeSessionId = null
+      }
+      setSecondaryOpen(true)
+      return
     }
-    setSecondaryOpen(false)
+
+    if (route.name === 'home') {
+      chatStore.activeProjectId = null
+      switchScope(null)
+      await loadTabsForScope(null)
+      await chatStore.loadSessions(null, !preserveEmptyNewChat.value)
+      if (preserveEmptyNewChat.value) {
+        preserveEmptyNewChat.value = false
+        openOrReuseNewChatTab()
+        chatStore.startNewChat()
+      } else if (activeTab.value?.kind === 'chat' && activeTab.value.sessionId) {
+        await chatStore.selectSession(activeTab.value.sessionId)
+      } else if (activeTab.value?.kind === 'chat' && !activeTab.value.sessionId) {
+        chatStore.activeSessionId = null
+      }
+      setSecondaryOpen(false)
+    }
+  } finally {
+    tabsLoading.value = false
   }
 }
 
@@ -258,12 +274,12 @@ async function syncRouteWorkspace() {
     () => setupStore.initialized && !setupStore.needsUnlock,
     async (ready) => {
       if (ready) {
-        await Promise.all([
-          chatStore.loadProjects(),
-          chatStore.loadSessions(''),
-          setupStore.loadInstalledSkills(),
-        ])
+        await chatStore.loadProjects()
         await syncRouteWorkspace()
+        if (route.name !== 'home') {
+          await chatStore.loadSessions(null, false)
+        }
+        void setupStore.loadInstalledSkills()
       }
     },
     { immediate: true },
@@ -297,16 +313,18 @@ async function handleUnlock() {
 }
 
 async function handleNewChat() {
+  preserveEmptyNewChat.value = true
   chatStore.startNewChat()
-  switchScope(null)
   await loadTabsForScope(null)
-  await chatStore.loadSessions('')
-  ensureChatTabActive('')
-  chatStore.activeSessionId = null
+  await chatStore.loadSessions(null, false)
+  openOrReuseNewChatTab()
+  chatStore.startNewChat()
   mobileDrawerOpen.value = false
   if (route.path !== '/') {
     await router.push('/')
+    return
   }
+  preserveEmptyNewChat.value = false
 }
 
 async function handleAddChatTab() {
@@ -370,14 +388,15 @@ async function toggleProjectAccordion(proj: ProjectEntry) {
     return
   }
   expandedProjectIds.value.add(proj.id)
-  await chatStore.loadSessions(proj.path)
+  await chatStore.loadSessions(proj.id, false)
 }
 
 async function handleOpenProjectSession(proj: ProjectEntry, sessionId: string, title: string) {
+  chatStore.activeProjectId = proj.id
   if (route.path !== `/project/${proj.id}`) {
     await router.push(`/project/${proj.id}`)
   }
-  openOrFocusChatSessionTab(sessionId, title)
+  openOrFocusChatSessionTab(sessionId, title, proj.id)
   await chatStore.selectSession(sessionId)
   mobileDrawerOpen.value = false
 }
@@ -389,7 +408,7 @@ function confirmRemoveProject() {
 }
 
 async function handleOpenNoProjectSession(sessionId: string, title: string) {
-  openOrFocusChatSessionTab(sessionId, title)
+  openOrFocusChatSessionTab(sessionId, title, null)
   await chatStore.selectSession(sessionId)
   mobileDrawerOpen.value = false
   if (route.path !== '/') {
@@ -756,7 +775,7 @@ async function navigateTo(path: string) {
                 class="ms-5 space-y-0.5 border-s border-slate-200/80 ps-2 dark:border-slate-800"
               >
                 <button
-                  v-for="sess in chatStore.sessionsForProject(proj.path)"
+                  v-for="sess in chatStore.sessionsForProject(proj.id)"
                   :key="sess.id"
                   type="button"
                   class="flex w-full items-center gap-1.5 rounded-lg px-2 py-1.5 text-left text-[11px] transition"
@@ -771,7 +790,7 @@ async function navigateTo(path: string) {
                   <span class="truncate">{{ sess.title }}</span>
                 </button>
                 <p
-                  v-if="!chatStore.sessionsForProject(proj.path).length"
+                  v-if="!chatStore.sessionsForProject(proj.id).length"
                   class="px-2 py-1 text-[10px] text-slate-400 dark:text-slate-500"
                 >
                   {{ language('chat.nav.no_sessions') }}
@@ -889,9 +908,13 @@ async function navigateTo(path: string) {
             <PanelLeftOpen class="size-4" />
           </button>
 
-          <!-- Workspace Tabs Strip (on /) -->
+          <!-- Workspace Tabs Strip (on / and /project/:id) -->
           <template v-if="showWorkspaceTabs">
-            <div class="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto">
+            <div v-if="tabsLoading" class="flex min-w-0 flex-1 items-center gap-2 px-1">
+              <SkeletonShimmer class-name="h-5 w-24 rounded-lg" />
+              <SkeletonShimmer class-name="h-5 w-28 rounded-lg" />
+            </div>
+            <div v-else class="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto">
               <div
                 v-for="(tab, idx) in tabs"
                 :key="tab.id"
@@ -984,7 +1007,7 @@ async function navigateTo(path: string) {
 
       <!-- Empty Tab State -->
       <div
-        v-if="showWorkspaceTabs && tabs.length === 0"
+        v-if="showWorkspaceTabs && !tabsLoading && tabs.length === 0"
         class="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center"
       >
         <p class="text-sm font-bold text-slate-700 dark:text-slate-200">
@@ -1014,22 +1037,22 @@ async function navigateTo(path: string) {
       </div>
 
       <!-- Active Non-Chat Workspace Tab Viewer -->
-      <template v-else-if="showWorkspaceTabs && activeTab && activeTab.kind !== 'chat'">
+      <template v-else-if="showWorkspaceTabs && !tabsLoading && activeTab && activeTab.kind !== 'chat'">
         <ImageViewerTab
           v-if="activeTab.kind === 'image'"
-          :root-path="activeTab.rootPath || ''"
+          :root-path="activeTab.rootPath || chatStore.currentFolder || ''"
           :file-path="activeTab.filePath || ''"
         />
         <MarkdownMermaidTab
           v-else-if="activeTab.kind === 'markdown'"
           :tab-id="activeTab.id"
-          :root-path="activeTab.rootPath || ''"
+          :root-path="activeTab.rootPath || chatStore.currentFolder || ''"
           :file-path="activeTab.filePath || ''"
         />
         <CodeEditorTab
           v-else
           :tab-id="activeTab.id"
-          :root-path="activeTab.rootPath || ''"
+          :root-path="activeTab.rootPath || chatStore.currentFolder || ''"
           :file-path="activeTab.filePath || ''"
         />
       </template>

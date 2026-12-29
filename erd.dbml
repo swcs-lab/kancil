@@ -112,7 +112,7 @@ Table memory_directives {
 Table chat_sessions {
   id varchar(64) [pk]
   title varchar(255) [not null]
-  project_path varchar(512) [not null, default: '']
+  project_id varchar(64) [ref: > projects.id]
   language varchar(32) [not null, default: '']
   created_at datetime
   updated_at datetime
@@ -130,7 +130,7 @@ Table chat_messages {
 Table chat_artifacts {
   id varchar(64) [pk] // UUIDv7
   session_id varchar(64) [not null, ref: > chat_sessions.id]
-  project_path varchar(512) [not null, default: '']
+  project_id varchar(64) [ref: > projects.id]
   kind varchar(32) [not null] // plan | review
   title varchar(255) [not null]
   content text [not null]
@@ -141,7 +141,7 @@ Table chat_artifacts {
 
 Table workspace_tabs {
   id varchar(64) [pk]
-  project_path varchar(512) [not null, default: '']
+  project_id varchar(64) [ref: > projects.id]
   kind varchar(32) [not null] // chat | code | image | markdown
   title varchar(255) [not null]
   file_path varchar(512) [not null, default: '']

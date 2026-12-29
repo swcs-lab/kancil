@@ -167,10 +167,10 @@ func (h *Handler) GitGenerateMessage(c *fiber.Ctx) error {
 	return response.Success(c, model.GitGenerateMessageResponse{Message: msg})
 }
 
-// ListTabs returns persisted header tabs for a project_path scope.
+// ListTabs returns persisted header tabs for a project_id scope.
 func (h *Handler) ListTabs(c *fiber.Ctx) error {
-	projectPath := c.Query("project_path", "")
-	tabs, err := h.svc.ListTabs(c.UserContext(), projectPath)
+	projectID := c.Query("project_id", "")
+	tabs, err := h.svc.ListTabs(c.UserContext(), projectID)
 	if err != nil {
 		return response.Error(c, fiber.StatusInternalServerError, err.Error(), "workspace_tabs_failed")
 	}

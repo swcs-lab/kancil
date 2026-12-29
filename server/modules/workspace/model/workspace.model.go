@@ -23,18 +23,18 @@ type RegisterProjectRequest struct {
 }
 
 // WorkspaceTab persists open header tabs (file tabs and registered chat tabs) and their drag-and-drop sort order in master.db.
-// project_path == "" indicates a "no folder" / "no project" tab.
+// project_id == nil indicates a "no folder" / "no project" tab.
 type WorkspaceTab struct {
-	ID          string    `gorm:"primaryKey;size:64" json:"id"`
-	ProjectPath string    `gorm:"size:512;not null;default:'';index" json:"project_path"`
-	Kind        string    `gorm:"size:32;not null" json:"kind"` // chat | code | image | markdown
-	Title       string    `gorm:"size:255;not null" json:"title"`
-	FilePath    string    `gorm:"size:512;not null;default:''" json:"file_path"`
-	SessionID   string    `gorm:"size:64;not null;default:''" json:"session_id"`
-	SortOrder   int       `gorm:"not null;default:0" json:"sort_order"`
-	IsActive    bool      `gorm:"not null;default:false" json:"is_active"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	ID        string    `gorm:"primaryKey;size:64" json:"id"`
+	ProjectID *string   `gorm:"size:64;index" json:"project_id"`
+	Kind      string    `gorm:"size:32;not null" json:"kind"` // chat | code | image | markdown
+	Title     string    `gorm:"size:255;not null" json:"title"`
+	FilePath  string    `gorm:"size:512;not null;default:''" json:"file_path"`
+	SessionID string    `gorm:"size:64;not null;default:''" json:"session_id"`
+	SortOrder int       `gorm:"not null;default:0" json:"sort_order"`
+	IsActive  bool      `gorm:"not null;default:false" json:"is_active"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // TableName sets the SQLite table name.
@@ -44,19 +44,19 @@ func (WorkspaceTab) TableName() string {
 
 // UpsertTabRequest creates or updates a workspace header tab.
 type UpsertTabRequest struct {
-	ID          string `json:"id" validate:"required"`
-	ProjectPath string `json:"project_path"`
-	Kind        string `json:"kind" validate:"required"`
-	Title       string `json:"title" validate:"required"`
-	FilePath    string `json:"file_path"`
-	SessionID   string `json:"session_id"`
-	SortOrder   int    `json:"sort_order"`
-	IsActive    bool   `json:"is_active"`
+	ID        string  `json:"id" validate:"required"`
+	ProjectID *string `json:"project_id"`
+	Kind      string  `json:"kind" validate:"required"`
+	Title     string  `json:"title" validate:"required"`
+	FilePath  string  `json:"file_path"`
+	SessionID string  `json:"session_id"`
+	SortOrder int     `json:"sort_order"`
+	IsActive  bool    `json:"is_active"`
 }
 
-// ReorderTabsRequest updates sort_order and active tab for a project_path scope.
+// ReorderTabsRequest updates sort_order and active tab for a project_id scope.
 type ReorderTabsRequest struct {
-	ProjectPath string             `json:"project_path"`
+	ProjectID   *string            `json:"project_id"`
 	TabIDs      []string           `json:"tab_ids"`
 	ActiveTabID string             `json:"active_tab_id"`
 	Tabs        []UpsertTabRequest `json:"tabs"`

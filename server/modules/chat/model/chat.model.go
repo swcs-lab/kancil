@@ -3,14 +3,14 @@ package model
 import "time"
 
 // ChatSession persists registered chat sessions in master.db.
-// project_path == "" indicates a free "no folder" / "no project" session.
+// project_id == nil indicates a free "no folder" / "no project" session.
 type ChatSession struct {
-	ID          string    `gorm:"primaryKey;size:64" json:"id"`
-	Title       string    `gorm:"size:255;not null" json:"title"`
-	ProjectPath string    `gorm:"size:512;not null;default:'';index" json:"project_path"`
-	Language    string    `gorm:"size:32;not null;default:''" json:"language"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	ID        string    `gorm:"primaryKey;size:64" json:"id"`
+	Title     string    `gorm:"size:255;not null" json:"title"`
+	ProjectID *string   `gorm:"size:64;index" json:"project_id"`
+	Language  string    `gorm:"size:32;not null;default:''" json:"language"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // TableName sets the SQLite table name.
@@ -59,17 +59,17 @@ func (ChatMessage) TableName() string {
 
 // CreateSessionRequest registers a new chat session on its first prompt.
 type CreateSessionRequest struct {
-	ID          string `json:"id"`
-	Title       string `json:"title"`
-	ProjectPath string `json:"project_path"`
+	ID        string  `json:"id"`
+	Title     string  `json:"title"`
+	ProjectID *string `json:"project_id"`
 }
 
 // ChatArtifact persists generated Implementation Plans and Code Reviews in master.db.
 type ChatArtifact struct {
-	ID          string    `gorm:"primaryKey;size:64" json:"id"`
-	SessionID   string    `gorm:"size:64;not null;index" json:"session_id"`
-	ProjectPath string    `gorm:"size:512;not null;default:'';index" json:"project_path"`
-	Kind        string    `gorm:"size:32;not null" json:"kind"` // plan | review
+	ID        string    `gorm:"primaryKey;size:64" json:"id"`
+	SessionID string    `gorm:"size:64;not null;index" json:"session_id"`
+	ProjectID *string   `gorm:"size:64;index" json:"project_id"`
+	Kind      string    `gorm:"size:32;not null" json:"kind"` // plan | review
 	Title       string    `gorm:"size:255;not null" json:"title"`
 	Content     string    `gorm:"type:text;not null" json:"content"`
 	Status      string    `gorm:"size:32;not null;default:'pending'" json:"status"` // pending | approved | executed

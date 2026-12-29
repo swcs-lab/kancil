@@ -4,7 +4,7 @@ import { http, parseResponse } from '@/services/http'
 export const backendSessionSchema = z.object({
   id: z.string(),
   title: z.string(),
-  project_path: z.string().optional().default(''),
+  project_id: z.string().nullable().optional().default(null),
   created_at: z.string().optional().default(''),
   updated_at: z.string().optional().default(''),
 })
@@ -81,7 +81,7 @@ const generateTitleResponseSchema = z.object({
 export const chatArtifactSchema = z.object({
   id: z.string(),
   session_id: z.string(),
-  project_path: z.string().optional().default(''),
+  project_id: z.string().nullable().optional().default(null),
   kind: z.enum(['plan', 'review']),
   title: z.string(),
   content: z.string(),
@@ -126,8 +126,8 @@ export function parseTraceJSON(raw?: string): ChatTracePayload | null {
 }
 
 export const chatService = {
-  async listSessions(projectPath = ''): Promise<BackendChatSession[]> {
-    const qs = projectPath ? `?project_path=${encodeURIComponent(projectPath)}` : ''
+  async listSessions(projectId: string | null = null): Promise<BackendChatSession[]> {
+    const qs = projectId ? `?project_id=${encodeURIComponent(projectId)}` : ''
     const res = await parseResponse(http.get(`chats${qs}`).json(), sessionsListSchema)
     return res.data
   },
@@ -135,7 +135,7 @@ export const chatService = {
   async createSession(payload: {
     id?: string
     title?: string
-    project_path?: string
+    project_id?: string | null
   }): Promise<BackendChatSession> {
     const res = await parseResponse(
       http.post('chats', { json: payload }).json(),
@@ -293,9 +293,9 @@ export const chatService = {
       .json()
   },
 
-  async listArtifacts(projectPath = '', kind = ''): Promise<ChatArtifact[]> {
+  async listArtifacts(projectId: string | null = null, kind = ''): Promise<ChatArtifact[]> {
     const params = new URLSearchParams()
-    if (projectPath) params.set('project_path', projectPath)
+    if (projectId) params.set('project_id', projectId)
     if (kind) params.set('kind', kind)
     const qs = params.toString()
     const res = await parseResponse(

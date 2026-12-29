@@ -102,14 +102,46 @@ func (s *Service) ResolveToolApproval(approvalID string, approved bool) bool {
 	return s.approvals.resolve(strings.TrimSpace(approvalID), approved)
 }
 
-// ListSessions returns registered sessions for a given project_path ("" for no-project sessions).
-func (s *Service) ListSessions(ctx context.Context, projectPath string) ([]model.ChatSession, error) {
-	clean := strings.TrimSpace(projectPath)
+func normalizeProjectIDPtr(p *string) *string {
+	if p == nil {
+		return nil
+	}
+	trimmed := strings.TrimSpace(*p)
+	if trimmed == "" {
+		return nil
+	}
+	return &trimmed
+}
+
+func (s *Service) resolveProjectPath(ctx context.Context, projectID *string) string {
+	if s.db == nil || projectID == nil {
+		return ""
+	}
+	pid := strings.TrimSpace(*projectID)
+	if pid == "" {
+		return ""
+	}
+	var path string
+	_ = s.db.WithContext(ctx).
+		Table("projects").
+		Select("path").
+		Where("id = ?", pid).
+		Limit(1).
+		Scan(&path).Error
+	return strings.TrimSpace(path)
+}
+
+// ListSessions returns registered sessions for a given project_id ("" for no-project sessions).
+func (s *Service) ListSessions(ctx context.Context, projectID string) ([]model.ChatSession, error) {
+	clean := strings.TrimSpace(projectID)
 	var rows []model.ChatSession
-	if err := s.db.WithContext(ctx).
-		Where("project_path = ?", clean).
-		Order("updated_at desc, created_at desc").
-		Find(&rows).Error; err != nil {
+	q := s.db.WithContext(ctx)
+	if clean == "" {
+		q = q.Where("project_id IS NULL")
+	} else {
+		q = q.Where("project_id = ?", clean)
+	}
+	if err := q.Order("updated_at desc, created_at desc").Find(&rows).Error; err != nil {
 		return nil, err
 	}
 	return rows, nil
@@ -130,9 +162,9 @@ func (s *Service) CreateSession(ctx context.Context, req model.CreateSessionRequ
 		title = "New Chat"
 	}
 	session := model.ChatSession{
-		ID:          id,
-		Title:       title,
-		ProjectPath: strings.TrimSpace(req.ProjectPath),
+		ID:        id,
+		Title:     title,
+		ProjectID: normalizeProjectIDPtr(req.ProjectID),
 	}
 	if err := s.db.WithContext(ctx).Create(&session).Error; err != nil {
 		return model.ChatSession{}, err
@@ -209,7 +241,8 @@ func (s *Service) SendMessageStream(ctx context.Context, sessionID string, req m
 
 	history, _ := s.ListMessages(ctx, sid)
 	historyWithRecall := s.buildHistoryWithVectorRecall(ctx, sid, content, history)
-	replyText, tracePayload := s.generateAssistantTurn(ctx, session.ProjectPath, sessionLang, req.ExecutionMode, cmd, skillContext, historyWithRecall, onEvent)
+	projectPath := s.resolveProjectPath(ctx, session.ProjectID)
+	replyText, tracePayload := s.generateAssistantTurn(ctx, projectPath, sessionLang, req.ExecutionMode, cmd, skillContext, historyWithRecall, onEvent)
 
 	traceBytes, _ := json.Marshal(tracePayload)
 	assistantMsg := model.ChatMessage{
@@ -223,7 +256,7 @@ func (s *Service) SendMessageStream(ctx context.Context, sessionID string, req m
 	}
 
 	if cmd == "plan" || cmd == "review" {
-		art := s.saveArtifact(ctx, sid, session.ProjectPath, cmd, replyText)
+		art := s.saveArtifact(ctx, sid, session.ProjectID, cmd, replyText)
 		if art != nil && onEvent != nil {
 			if rawArt, err := json.Marshal(art); err == nil {
 				onEvent("artifact_created", art.ID, string(rawArt))
@@ -358,19 +391,19 @@ func extractArtifactTitle(content, kind string) string {
 	return "Implementation Plan"
 }
 
-func (s *Service) saveArtifact(ctx context.Context, sessionID, projectPath, kind, content string) *model.ChatArtifact {
+func (s *Service) saveArtifact(ctx context.Context, sessionID string, projectID *string, kind, content string) *model.ChatArtifact {
 	id := uuid.NewString()
 	if u, err := uuid.NewV7(); err == nil {
 		id = u.String()
 	}
 	art := model.ChatArtifact{
-		ID:          id,
-		SessionID:   sessionID,
-		ProjectPath: strings.TrimSpace(projectPath),
-		Kind:        kind,
-		Title:       extractArtifactTitle(content, kind),
-		Content:     content,
-		Status:      "pending",
+		ID:        id,
+		SessionID: sessionID,
+		ProjectID: normalizeProjectIDPtr(projectID),
+		Kind:      kind,
+		Title:     extractArtifactTitle(content, kind),
+		Content:   content,
+		Status:    "pending",
 	}
 	if err := s.db.WithContext(ctx).Create(&art).Error; err != nil {
 		return nil
@@ -378,9 +411,15 @@ func (s *Service) saveArtifact(ctx context.Context, sessionID, projectPath, kind
 	return &art
 }
 
-// ListArtifacts returns persisted Plan and Review artifacts for a project_path and optional kind.
-func (s *Service) ListArtifacts(ctx context.Context, projectPath, kind string) ([]model.ChatArtifact, error) {
-	q := s.db.WithContext(ctx).Where("project_path = ?", strings.TrimSpace(projectPath))
+// ListArtifacts returns persisted Plan and Review artifacts for a project_id and optional kind.
+func (s *Service) ListArtifacts(ctx context.Context, projectID, kind string) ([]model.ChatArtifact, error) {
+	clean := strings.TrimSpace(projectID)
+	q := s.db.WithContext(ctx)
+	if clean == "" {
+		q = q.Where("project_id IS NULL")
+	} else {
+		q = q.Where("project_id = ?", clean)
+	}
 	if k := strings.TrimSpace(kind); k != "" {
 		q = q.Where("kind = ?", k)
 	}

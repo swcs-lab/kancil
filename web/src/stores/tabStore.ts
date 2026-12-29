@@ -45,13 +45,13 @@ export function detectTabKind(filePath: string): WorkspaceTabKind {
   return 'code'
 }
 
-function scopeKeyFor(projectPath?: string | null): string {
-  const clean = (projectPath || '').trim()
+function scopeKeyFor(projectId?: string | null): string {
+  const clean = (projectId || '').trim()
   return clean || NO_PROJECT_SCOPE
 }
 
-function projectPathFromScope(key: string): string {
-  return key === NO_PROJECT_SCOPE ? '' : key
+function projectIdFromScope(key: string): string | null {
+  return key === NO_PROJECT_SCOPE ? null : key
 }
 
 export const useTabStore = defineStore('workspaceTabs', () => {
@@ -92,17 +92,17 @@ export const useTabStore = defineStore('workspaceTabs', () => {
 
   function persistReorder(scopeKey: string) {
     const list = tabsByScope.value[scopeKey] ?? []
-    const proj = projectPathFromScope(scopeKey)
+    const projId = projectIdFromScope(scopeKey)
     const persistable = list.filter((t) => t.kind !== 'chat' || Boolean(t.sessionId))
     if (!persistable.length) return
     void workspaceService
       .reorderTabs({
-        project_path: proj,
+        project_id: projId,
         tab_ids: persistable.map((t) => t.id),
         active_tab_id: activeTabIdByScope.value[scopeKey] ?? '',
         tabs: persistable.map((t) => ({
           id: t.id,
-          project_path: proj,
+          project_id: projId,
           kind: t.kind,
           title: t.title || 'New Chat',
           file_path: t.filePath || '',
@@ -117,7 +117,7 @@ export const useTabStore = defineStore('workspaceTabs', () => {
     void workspaceService
       .upsertTab({
         id: tab.id,
-        project_path: projectPathFromScope(scopeKey),
+        project_id: projectIdFromScope(scopeKey),
         kind: tab.kind,
         title: tab.title || 'New Chat',
         file_path: tab.filePath || '',
@@ -128,11 +128,11 @@ export const useTabStore = defineStore('workspaceTabs', () => {
       .catch(() => {})
   }
 
-  async function loadTabsForScope(projectPath?: string | null) {
-    const key = scopeKeyFor(projectPath)
-    const proj = projectPathFromScope(key)
+  async function loadTabsForScope(projectId?: string | null, rootPath?: string) {
+    const key = scopeKeyFor(projectId)
+    const projId = projectIdFromScope(key)
     try {
-      const saved = await workspaceService.listTabs(proj)
+      const saved = await workspaceService.listTabs(projId)
       if (!saved.length) return
 
       const list = ensureScope(key)
@@ -149,7 +149,7 @@ export const useTabStore = defineStore('workspaceTabs', () => {
           kind: s.kind,
           title: s.title,
           filePath: s.file_path || undefined,
-          rootPath: proj || undefined,
+          rootPath: rootPath || undefined,
           sessionId: s.session_id || undefined,
           dirty: false,
         }
@@ -175,17 +175,17 @@ export const useTabStore = defineStore('workspaceTabs', () => {
     }
   }
 
-  function switchScope(projectPath?: string | null) {
-    const key = scopeKeyFor(projectPath)
+  function switchScope(projectId?: string | null) {
+    const key = scopeKeyFor(projectId)
     ensureScope(key)
     activeScope.value = key
   }
 
   function syncRegisteredChatTabs(
-    projectPath: string | null | undefined,
+    projectId: string | null | undefined,
     sessions: Array<{ id: string; title: string }>,
   ) {
-    const key = scopeKeyFor(projectPath)
+    const key = scopeKeyFor(projectId)
     const list = ensureScope(key)
 
     if (sessions.length > 0) {
@@ -301,13 +301,29 @@ export const useTabStore = defineStore('workspaceTabs', () => {
     }
   }
 
-  function openOrFocusChatSessionTab(sessionId: string, title: string) {
+  function openOrReuseNewChatTab(): WorkspaceTab {
     switchScope(null)
     const list = ensureScope(NO_PROJECT_SCOPE)
+    const existingEmpty = list.find((t) => t.kind === 'chat' && !t.sessionId)
+    if (existingEmpty) {
+      activeTabIdByScope.value[NO_PROJECT_SCOPE] = existingEmpty.id
+      return existingEmpty
+    }
+    return addChatTab('')
+  }
+
+  function openOrFocusChatSessionTab(
+    sessionId: string,
+    title: string,
+    projectId: string | null = null,
+  ) {
+    const key = scopeKeyFor(projectId)
+    switchScope(projectId)
+    const list = ensureScope(key)
     const existing = list.find((t) => t.kind === 'chat' && t.sessionId === sessionId)
     if (existing) {
-      activeTabIdByScope.value[NO_PROJECT_SCOPE] = existing.id
-      persistReorder(NO_PROJECT_SCOPE)
+      activeTabIdByScope.value[key] = existing.id
+      persistReorder(key)
       return
     }
     const id = `chat-reg-${sessionId}`
@@ -318,8 +334,8 @@ export const useTabStore = defineStore('workspaceTabs', () => {
       sessionId,
     }
     list.push(tab)
-    activeTabIdByScope.value[NO_PROJECT_SCOPE] = id
-    persistSingleTab(NO_PROJECT_SCOPE, tab, list.length - 1, true)
+    activeTabIdByScope.value[key] = id
+    persistSingleTab(key, tab, list.length - 1, true)
   }
 
   function removeSessionTab(sessionId: string) {
@@ -339,9 +355,14 @@ export const useTabStore = defineStore('workspaceTabs', () => {
     }
   }
 
-  function openFileTab(rootPath: string, filePath: string, fileName?: string): WorkspaceTab {
-    const key = scopeKeyFor(rootPath)
-    switchScope(rootPath)
+  function openFileTab(
+    projectId: string | null,
+    rootPath: string,
+    filePath: string,
+    fileName?: string,
+  ): WorkspaceTab {
+    const key = scopeKeyFor(projectId)
+    switchScope(projectId)
     const list = ensureScope(key)
     const existing = list.find(
       (t) => t.kind !== 'chat' && t.filePath === filePath && (t.rootPath || '') === (rootPath || ''),
@@ -444,6 +465,7 @@ export const useTabStore = defineStore('workspaceTabs', () => {
     setActiveTab,
     addChatTab,
     ensureChatTabActive,
+    openOrReuseNewChatTab,
     setTabSessionAndTitle,
     setTabTitleGenerating,
     openOrFocusChatSessionTab,

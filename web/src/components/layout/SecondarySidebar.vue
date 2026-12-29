@@ -576,7 +576,7 @@ watch(
     if (props.open && props.rootPath) {
       void loadDir('')
       void loadGitStatus()
-      void chatStore.loadArtifacts(props.rootPath)
+      void chatStore.loadArtifacts(chatStore.activeProjectId)
       if (scSubTab.value === 'graph') {
         void loadGitGraph()
       }
@@ -592,7 +592,7 @@ watch(
       void loadDir('')
     }
     if (tab === 'artifact') {
-      void chatStore.loadArtifacts(props.rootPath)
+      void chatStore.loadArtifacts(chatStore.activeProjectId)
     }
     if (tab === 'source-control') {
       void loadGitStatus()

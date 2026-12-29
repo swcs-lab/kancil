@@ -110,7 +110,7 @@ export const saveFileSchema = z.object({
 
 export const persistedTabSchema = z.object({
   id: z.string(),
-  project_path: z.string().optional().default(''),
+  project_id: z.string().nullable().optional().default(null),
   kind: z.enum(['chat', 'code', 'image', 'markdown']),
   title: z.string(),
   file_path: z.string().optional().default(''),
@@ -264,15 +264,15 @@ export const workspaceService = {
     return res.data.message
   },
 
-  async listTabs(projectPath = ''): Promise<PersistedTab[]> {
-    const qs = projectPath ? `?project_path=${encodeURIComponent(projectPath)}` : ''
+  async listTabs(projectId: string | null = null): Promise<PersistedTab[]> {
+    const qs = projectId ? `?project_id=${encodeURIComponent(projectId)}` : ''
     const res = await parseResponse(http.get(`workspace/tabs${qs}`).json(), persistedTabsListSchema)
     return res.data
   },
 
   async upsertTab(payload: {
     id: string
-    project_path: string
+    project_id: string | null
     kind: 'chat' | 'code' | 'image' | 'markdown'
     title: string
     file_path?: string
@@ -284,12 +284,12 @@ export const workspaceService = {
   },
 
   async reorderTabs(payload: {
-    project_path: string
+    project_id: string | null
     tab_ids: string[]
     active_tab_id: string
     tabs?: Array<{
       id: string
-      project_path: string
+      project_id: string | null
       kind: 'chat' | 'code' | 'image' | 'markdown'
       title: string
       file_path?: string

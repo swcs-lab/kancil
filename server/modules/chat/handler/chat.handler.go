@@ -24,10 +24,10 @@ func New(svc *service.Service) *Handler {
 	return &Handler{svc: svc}
 }
 
-// ListSessions returns registered chat sessions for a project_path ("" for no-project).
+// ListSessions returns registered chat sessions for a project_id ("" for no-project).
 func (h *Handler) ListSessions(c *fiber.Ctx) error {
-	projectPath := c.Query("project_path", "")
-	items, err := h.svc.ListSessions(c.UserContext(), projectPath)
+	projectID := c.Query("project_id", "")
+	items, err := h.svc.ListSessions(c.UserContext(), projectID)
 	if err != nil {
 		return response.Error(c, fiber.StatusInternalServerError, err.Error(), "chat_list_failed")
 	}
@@ -165,11 +165,11 @@ func (h *Handler) ResolveToolApproval(c *fiber.Ctx) error {
 	return response.Success(c, fiber.Map{"resolved": resolved})
 }
 
-// ListArtifacts returns persisted Plan and Review artifacts for a project_path and optional kind.
+// ListArtifacts returns persisted Plan and Review artifacts for a project_id and optional kind.
 func (h *Handler) ListArtifacts(c *fiber.Ctx) error {
-	projectPath := c.Query("project_path", "")
+	projectID := c.Query("project_id", "")
 	kind := c.Query("kind", "")
-	items, err := h.svc.ListArtifacts(c.UserContext(), projectPath, kind)
+	items, err := h.svc.ListArtifacts(c.UserContext(), projectID, kind)
 	if err != nil {
 		return response.Error(c, fiber.StatusInternalServerError, err.Error(), "chat_artifacts_failed")
 	}

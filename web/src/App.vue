@@ -46,7 +46,12 @@ watch(
 )
 
 function handleOpenFile(payload: { path: string; name: string }) {
-  openFileTab(chatStore.currentFolder || '', payload.path, payload.name)
+  openFileTab(
+    chatStore.activeProjectId,
+    chatStore.currentFolder || '',
+    payload.path,
+    payload.name,
+  )
 }
 
 function handleGlobalContextMenu(e: MouseEvent) {

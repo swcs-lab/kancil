@@ -40,7 +40,7 @@ export interface ChatMessage {
 export interface ChatSession {
   id: string
   title: string
-  targetFolder?: string
+  projectId: string | null
   messages: ChatMessage[]
   hasMore?: boolean
   loadingMore?: boolean
@@ -106,7 +106,7 @@ export const useChatStore = defineStore('chat', () => {
   const sessions = ref<ChatSession[]>(INITIAL_SESSIONS)
   const projects = ref<ProjectEntry[]>([])
   const activeSessionId = ref<string | null>(null)
-  const activeTargetFolder = ref<string | null>(null)
+  const activeProjectId = ref<string | null>(null)
   const isResponding = ref(false)
   const isLoadingHistory = ref(false)
   const executionMode = ref<ExecutionMode>(loadExecutionMode())
@@ -127,9 +127,9 @@ export const useChatStore = defineStore('chat', () => {
     attachedSnippets.value = []
   }
 
-  async function loadArtifacts(projectPath = '') {
+  async function loadArtifacts(projectId: string | null = null) {
     try {
-      artifacts.value = await chatService.listArtifacts(projectPath)
+      artifacts.value = await chatService.listArtifacts(projectId)
     } catch {
       // ignore non-blocking error
     }
@@ -172,11 +172,11 @@ export const useChatStore = defineStore('chat', () => {
   )
 
   const noProjectSessions = computed(() =>
-    sessions.value.filter((s) => !s.targetFolder),
+    sessions.value.filter((s) => !s.projectId),
   )
 
-  function sessionsForProject(projectPath: string): ChatSession[] {
-    return sessions.value.filter((s) => s.targetFolder === projectPath)
+  function sessionsForProject(projectId: string): ChatSession[] {
+    return sessions.value.filter((s) => s.projectId === projectId)
   }
 
   const sessionMetrics = computed(() => {
@@ -221,15 +221,16 @@ export const useChatStore = defineStore('chat', () => {
     }
   })
 
-  const currentFolder = computed(
-    () => activeSession.value?.targetFolder ?? activeTargetFolder.value ?? null,
-  )
+  const currentFolder = computed(() => {
+    const pid = activeSession.value?.projectId ?? activeProjectId.value
+    return pid ? (getProjectById(pid)?.path ?? null) : null
+  })
 
   const hasActiveMessages = computed(() => (activeSession.value?.messages.length ?? 0) > 0)
 
   function startNewChat() {
     activeSessionId.value = null
-    activeTargetFolder.value = null
+    activeProjectId.value = null
   }
 
   async function loadProjects() {
@@ -278,8 +279,8 @@ export const useChatStore = defineStore('chat', () => {
   async function removeProject(folderPath: string) {
     const target = projects.value.find((p) => p.path === folderPath)
     projects.value = projects.value.filter((p) => p.path !== folderPath)
-    if (activeTargetFolder.value === folderPath) {
-      activeTargetFolder.value = null
+    if (target?.id && activeProjectId.value === target.id) {
+      activeProjectId.value = null
     }
     if (target?.id) {
       try {
@@ -299,41 +300,43 @@ export const useChatStore = defineStore('chat', () => {
     if (!clean) return null
     const entry = await addProject(clean)
     activeSessionId.value = null
-    activeTargetFolder.value = clean
+    activeProjectId.value = entry?.id ?? null
     return entry
   }
 
   async function startFolderChat(folderPath: string): Promise<ProjectEntry | null> {
     const clean = folderPath.trim()
     activeSessionId.value = null
-    activeTargetFolder.value = clean || null
     if (clean) {
-      return await addProject(clean)
+      const entry = await addProject(clean)
+      activeProjectId.value = entry?.id ?? null
+      return entry
     }
+    activeProjectId.value = null
     return null
   }
 
-  async function loadSessions(projectPath = '') {
-    const clean = projectPath.trim()
+  async function loadSessions(projectId: string | null = null, autoSelectFirst = true) {
+    const cleanId = projectId ? projectId.trim() || null : null
     try {
-      const list = await chatService.listSessions(clean)
+      const list = await chatService.listSessions(cleanId)
       const tabStore = useTabStore()
       for (const s of list) {
         const existing = sessions.value.find((item) => item.id === s.id)
         if (existing) {
           existing.title = s.title
-          existing.targetFolder = s.project_path || undefined
+          existing.projectId = s.project_id ?? null
         } else {
           sessions.value.push({
             id: s.id,
             title: s.title,
-            targetFolder: s.project_path || undefined,
+            projectId: s.project_id ?? null,
             messages: [],
           })
         }
       }
-      tabStore.syncRegisteredChatTabs(clean || null, list)
-      if (!activeSessionId.value && list[0]) {
+      tabStore.syncRegisteredChatTabs(cleanId, list)
+      if (autoSelectFirst && !activeSessionId.value && list[0]) {
         await selectSession(list[0].id)
       }
     } catch {
@@ -387,7 +390,7 @@ export const useChatStore = defineStore('chat', () => {
   async function selectSession(id: string) {
     activeSessionId.value = id
     const found = sessions.value.find((s) => s.id === id)
-    activeTargetFolder.value = found?.targetFolder ?? null
+    activeProjectId.value = found?.projectId ?? null
     if (found && found.messages.length === 0) {
       isLoadingHistory.value = true
       try {
@@ -458,7 +461,7 @@ export const useChatStore = defineStore('chat', () => {
     const tabStore = useTabStore()
     const { language, languageCode } = useLanguageStore()
     const currentTabId = tabStore.activeTabId
-    const projectPath = activeTargetFolder.value || ''
+    const projectId = activeProjectId.value
 
     let target = activeSession.value
     let isFirstPrompt = false
@@ -466,13 +469,13 @@ export const useChatStore = defineStore('chat', () => {
     if (!target) {
       isFirstPrompt = true
       const created = await chatService.createSession({
-        project_path: projectPath,
+        project_id: projectId,
         title: 'New Chat',
       })
       target = {
         id: created.id,
         title: created.title,
-        targetFolder: created.project_path || undefined,
+        projectId: created.project_id ?? null,
         messages: [],
       }
       sessions.value.unshift(target)
@@ -747,7 +750,7 @@ export const useChatStore = defineStore('chat', () => {
     sessionsForProject,
     sessionMetrics,
     activeSessionId,
-    activeTargetFolder,
+    activeProjectId,
     activeSession,
     currentFolder,
     hasActiveMessages,

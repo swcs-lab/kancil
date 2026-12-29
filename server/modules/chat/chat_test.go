@@ -18,18 +18,19 @@ func TestChatSessionScopingAndTitleFallback(t *testing.T) {
 	svc := service.New(db)
 
 	noProj, err := svc.CreateSession(ctx, model.CreateSessionRequest{
-		ID:          "chat-free-1",
-		Title:       "Free Chat",
-		ProjectPath: "",
+		ID:        "chat-free-1",
+		Title:     "Free Chat",
+		ProjectID: nil,
 	})
 	if err != nil {
 		t.Fatalf("create no-project session: %v", err)
 	}
 
+	projID := "01940000-0000-7000-8000-000000000001"
 	_, err = svc.CreateSession(ctx, model.CreateSessionRequest{
-		ID:          "chat-proj-1",
-		Title:       "Project Chat",
-		ProjectPath: "/tmp/demo",
+		ID:        "chat-proj-1",
+		Title:     "Project Chat",
+		ProjectID: &projID,
 	})
 	if err != nil {
 		t.Fatalf("create project session: %v", err)
