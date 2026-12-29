@@ -23,7 +23,22 @@ type ChatMessage struct {
 	SessionID string    `gorm:"size:64;not null;index" json:"session_id"`
 	Role      string    `gorm:"size:32;not null" json:"role"` // user | assistant | system
 	Content   string    `gorm:"type:text;not null" json:"content"`
+	TraceJSON string    `gorm:"type:text" json:"trace_json,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
+}
+
+// ChatTracePayload stores structured thinking/reasoning steps and token telemetry for an assistant turn.
+type ChatTracePayload struct {
+	ThinkingSteps    []string `json:"thinking_steps,omitempty"`
+	ReasoningChars   int      `json:"reasoning_chars"`
+	ThinkingChars    int      `json:"thinking_chars"`
+	ToolCallsCount   int      `json:"tool_calls_count"`
+	PromptTokens     int      `json:"prompt_tokens"`
+	CompletionTokens int      `json:"completion_tokens"`
+	CachedTokens     int      `json:"cached_tokens"`
+	DurationMs       int64    `json:"duration_ms"`
+	Provider         string   `json:"provider,omitempty"`
+	Model            string   `json:"model,omitempty"`
 }
 
 // TableName sets the SQLite table name.

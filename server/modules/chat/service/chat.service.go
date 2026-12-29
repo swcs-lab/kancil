@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -15,6 +16,9 @@ import (
 	settingsModel "kancil/server/modules/settings/model"
 	setupModel "kancil/server/modules/setup/model"
 )
+
+// StreamEventFunc receives live streaming events during an assistant turn.
+type StreamEventFunc func(kind, title, content string)
 
 // Service manages chat sessions, messages, and LLM-powered title generation in master.db.
 type Service struct {
@@ -74,6 +78,11 @@ func (s *Service) ListMessages(ctx context.Context, sessionID string) ([]model.C
 
 // SendMessage persists the user message, calls the active LLM provider, and persists the assistant reply.
 func (s *Service) SendMessage(ctx context.Context, sessionID string, req model.SendMessageRequest) (model.SendMessageResponse, error) {
+	return s.SendMessageStream(ctx, sessionID, req, nil)
+}
+
+// SendMessageStream persists the user message, streams reasoning/thinking/text deltas, and saves trace_json.
+func (s *Service) SendMessageStream(ctx context.Context, sessionID string, req model.SendMessageRequest, onEvent StreamEventFunc) (model.SendMessageResponse, error) {
 	sid := strings.TrimSpace(sessionID)
 	content := strings.TrimSpace(req.Content)
 	if sid == "" || content == "" {
@@ -95,12 +104,14 @@ func (s *Service) SendMessage(ctx context.Context, sessionID string, req model.S
 	}
 
 	history, _ := s.ListMessages(ctx, sid)
-	replyText := s.generateAssistantReply(ctx, session.ProjectPath, history)
+	replyText, tracePayload := s.generateAssistantTurn(ctx, session.ProjectPath, history, onEvent)
 
+	traceBytes, _ := json.Marshal(tracePayload)
 	assistantMsg := model.ChatMessage{
 		SessionID: sid,
 		Role:      "assistant",
 		Content:   replyText,
+		TraceJSON: string(traceBytes),
 	}
 	if err := s.db.WithContext(ctx).Create(&assistantMsg).Error; err != nil {
 		return model.SendMessageResponse{}, err
@@ -179,13 +190,21 @@ func (s *Service) DeleteSession(ctx context.Context, sessionID string) error {
 	})
 }
 
-func (s *Service) generateAssistantReply(ctx context.Context, projectPath string, history []model.ChatMessage) string {
-	var provider setupModel.AIProvider
-	if err := s.db.WithContext(ctx).Where("is_active = ?", true).First(&provider).Error; err != nil {
-		return "No active AI provider configured yet. Please configure one in Providers."
+func (s *Service) generateAssistantTurn(ctx context.Context, projectPath string, history []model.ChatMessage, onEvent StreamEventFunc) (string, model.ChatTracePayload) {
+	started := time.Now()
+	trace := model.ChatTracePayload{
+		ThinkingSteps: []string{},
 	}
 
-	llmCtx, cancel := context.WithTimeout(ctx, 60*time.Second)
+	var provider setupModel.AIProvider
+	if err := s.db.WithContext(ctx).Where("is_active = ?", true).First(&provider).Error; err != nil {
+		trace.DurationMs = time.Since(started).Milliseconds()
+		return "No active AI provider configured yet. Please configure one in Providers.", trace
+	}
+	trace.Provider = provider.ProviderType
+	trace.Model = provider.ModelName
+
+	llmCtx, cancel := context.WithTimeout(ctx, 90*time.Second)
 	defer cancel()
 
 	llm, err := agent.NewLLM(llmCtx, agent.ProviderConfig{
@@ -195,7 +214,8 @@ func (s *Service) generateAssistantReply(ctx context.Context, projectPath string
 		ModelName:    provider.ModelName,
 	})
 	if err != nil {
-		return fmt.Sprintf("Failed to initialize AI provider: %v", err)
+		trace.DurationMs = time.Since(started).Milliseconds()
+		return fmt.Sprintf("Failed to initialize AI provider: %v", err), trace
 	}
 
 	var sysSetting settingsModel.Setting
@@ -218,14 +238,197 @@ func (s *Service) generateAssistantReply(ctx context.Context, projectPath string
 		msgs = append(msgs, llms.TextParts(role, m.Content))
 	}
 
-	resp, err := llm.GenerateContent(llmCtx, msgs)
+	var reasoningBuf strings.Builder
+	var thinkingBuf strings.Builder
+	var inThinkTag bool
+	var tagCarry string
+
+	callOpts := []llms.CallOption{
+		llms.WithStreamingReasoningFunc(func(_ context.Context, reasoningChunk, _ []byte) error {
+			if len(reasoningChunk) > 0 {
+				chunkStr := string(reasoningChunk)
+				reasoningBuf.WriteString(chunkStr)
+				if onEvent != nil {
+					onEvent("reasoning_delta", "Reasoning", chunkStr)
+				}
+			}
+			return nil
+		}),
+		llms.WithStreamingFunc(func(_ context.Context, chunk []byte) error {
+			if len(chunk) == 0 || isToolCallStreamChunk(chunk) {
+				return nil
+			}
+			str := tagCarry + string(chunk)
+			tagCarry = ""
+			for str != "" {
+				if inThinkTag {
+					if idx := strings.Index(str, "</think>"); idx >= 0 {
+						if idx > 0 {
+							part := str[:idx]
+							thinkingBuf.WriteString(part)
+							if onEvent != nil {
+								onEvent("thinking_delta", "Thinking", part)
+							}
+						}
+						inThinkTag = false
+						str = str[idx+len("</think>"):]
+						continue
+					}
+					if strings.HasSuffix(str, "<") || strings.HasSuffix(str, "</") || strings.HasSuffix(str, "</think") {
+						if cut := strings.LastIndex(str, "<"); cut > 0 {
+							part := str[:cut]
+							thinkingBuf.WriteString(part)
+							if onEvent != nil {
+								onEvent("thinking_delta", "Thinking", part)
+							}
+							tagCarry = str[cut:]
+						} else {
+							tagCarry = str
+						}
+						break
+					}
+					thinkingBuf.WriteString(str)
+					if onEvent != nil {
+						onEvent("thinking_delta", "Thinking", str)
+					}
+					break
+				}
+				if idx := strings.Index(str, "<think>"); idx >= 0 {
+					if idx > 0 && onEvent != nil {
+						onEvent("text_delta", "", str[:idx])
+					}
+					inThinkTag = true
+					str = str[idx+len("<think>"):]
+					continue
+				}
+				if strings.HasSuffix(str, "<") || strings.HasSuffix(str, "<think") {
+					if cut := strings.LastIndex(str, "<"); cut > 0 {
+						if onEvent != nil {
+							onEvent("text_delta", "", str[:cut])
+						}
+						tagCarry = str[cut:]
+					} else {
+						tagCarry = str
+					}
+					break
+				}
+				if onEvent != nil {
+					onEvent("text_delta", "", str)
+				}
+				break
+			}
+			return nil
+		}),
+	}
+
+	resp, err := llm.GenerateContent(llmCtx, msgs, callOpts...)
+	trace.DurationMs = time.Since(started).Milliseconds()
 	if err != nil || len(resp.Choices) == 0 {
 		if err != nil {
-			return fmt.Sprintf("Provider error: %v", err)
+			return fmt.Sprintf("Provider error: %v", err), trace
 		}
-		return "Empty response from provider."
+		return "Empty response from provider.", trace
 	}
-	return strings.TrimSpace(resp.Choices[0].Content)
+
+	choice := resp.Choices[0]
+	if rText := strings.TrimSpace(reasoningBuf.String()); rText != "" {
+		trace.ReasoningChars = len(rText)
+		trace.ThinkingSteps = append(trace.ThinkingSteps, rText)
+	}
+
+	cleanContent, extractedThink := extractThinkBlocks(choice.Content)
+	for _, th := range extractedThink {
+		trace.ThinkingChars += len(th)
+		trace.ThinkingSteps = append(trace.ThinkingSteps, th)
+	}
+	if trace.ThinkingChars == 0 && thinkingBuf.Len() > 0 {
+		trimmed := strings.TrimSpace(thinkingBuf.String())
+		if trimmed != "" {
+			trace.ThinkingChars = len(trimmed)
+			trace.ThinkingSteps = append(trace.ThinkingSteps, trimmed)
+		}
+	}
+
+	trace.ToolCallsCount = len(choice.ToolCalls)
+	extractUsageIntoTrace(choice.GenerationInfo, &trace)
+	if trace.PromptTokens == 0 {
+		var totalChars int
+		for _, m := range history {
+			totalChars += len(m.Content)
+		}
+		trace.PromptTokens = (len(sysPrompt) + totalChars) / 4
+	}
+	if trace.CompletionTokens == 0 {
+		trace.CompletionTokens = len(cleanContent) / 4
+	}
+
+	return strings.TrimSpace(cleanContent), trace
+}
+
+func isToolCallStreamChunk(chunk []byte) bool {
+	trimmed := strings.TrimSpace(string(chunk))
+	if !strings.HasPrefix(trimmed, "[") || !strings.HasSuffix(trimmed, "]") {
+		return false
+	}
+	var arr []map[string]any
+	if err := json.Unmarshal([]byte(trimmed), &arr); err != nil || len(arr) == 0 {
+		return false
+	}
+	_, hasType := arr[0]["type"]
+	_, hasFunc := arr[0]["function"]
+	return hasType && hasFunc
+}
+
+func extractThinkBlocks(raw string) (string, []string) {
+	var steps []string
+	out := raw
+	for {
+		start := strings.Index(out, "<think>")
+		if start == -1 {
+			break
+		}
+		end := strings.Index(out[start:], "</think>")
+		if end == -1 {
+			break
+		}
+		inner := strings.TrimSpace(out[start+len("<think>") : start+end])
+		if inner != "" {
+			steps = append(steps, inner)
+		}
+		out = out[:start] + out[start+end+len("</think>"):]
+	}
+	return strings.TrimSpace(out), steps
+}
+
+func extractUsageIntoTrace(info map[string]any, trace *model.ChatTracePayload) {
+	if len(info) == 0 {
+		return
+	}
+	trace.PromptTokens = firstPositiveInt(info, "PromptTokens", "prompt_tokens", "InputTokens", "input_tokens")
+	trace.CompletionTokens = firstPositiveInt(info, "CompletionTokens", "completion_tokens", "OutputTokens", "output_tokens")
+	trace.CachedTokens = firstPositiveInt(info, "CachedTokens", "cached_tokens", "CacheReadInputTokens", "cache_read_input_tokens")
+}
+
+func firstPositiveInt(m map[string]any, keys ...string) int {
+	for _, k := range keys {
+		if raw, ok := m[k]; ok {
+			switch v := raw.(type) {
+			case int:
+				if v > 0 {
+					return v
+				}
+			case int64:
+				if v > 0 {
+					return int(v)
+				}
+			case float64:
+				if v > 0 {
+					return int(v)
+				}
+			}
+		}
+	}
+	return 0
 }
 
 func fallbackTitleFromPrompt(prompt string) string {

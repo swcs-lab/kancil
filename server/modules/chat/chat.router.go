@@ -18,6 +18,7 @@ func Routes(v1 fiber.Router, db *gorm.DB) {
 	grp.Post("/", h.CreateSession)
 	grp.Get("/:id/messages", h.ListMessages)
 	grp.Post("/:id/messages", h.SendMessage)
+	grp.Post("/:id/messages/stream", h.SendMessageStream)
 	grp.Post("/:id/generate-title", h.GenerateTitle)
 	grp.Delete("/:id", h.DeleteSession)
 }

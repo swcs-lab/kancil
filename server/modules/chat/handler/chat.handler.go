@@ -1,6 +1,12 @@
 package handler
 
 import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+
 	"github.com/gofiber/fiber/v2"
 
 	"kancil/server/core/response"
@@ -61,6 +67,56 @@ func (h *Handler) SendMessage(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusUnprocessableEntity, err.Error(), "chat_send_failed")
 	}
 	return response.Success(c, res)
+}
+
+// SendMessageStream streams live thinking, reasoning, and text deltas via SSE.
+func (h *Handler) SendMessageStream(c *fiber.Ctx) error {
+	sessionID := strings.TrimSpace(c.Params("id"))
+	var req model.SendMessageRequest
+	if err := c.BodyParser(&req); err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "invalid request body", "invalid_body")
+	}
+	if strings.TrimSpace(req.Content) == "" {
+		return response.Error(c, fiber.StatusBadRequest, "content is required", "invalid_body")
+	}
+
+	c.Set(fiber.HeaderContentType, "text/event-stream")
+	c.Set(fiber.HeaderCacheControl, "no-cache")
+	c.Set(fiber.HeaderConnection, "keep-alive")
+
+	c.Context().SetBodyStreamWriter(func(w *bufio.Writer) {
+		res, err := h.svc.SendMessageStream(context.Background(), sessionID, req, func(kind, title, content string) {
+			switch kind {
+			case "thinking_delta", "reasoning_delta", "text_delta":
+				writeSSE(w, "delta", map[string]string{
+					"item_type": kind,
+					"title":     title,
+					"content":   content,
+				})
+			default:
+				writeSSE(w, "trace", map[string]string{
+					"item_type": kind,
+					"title":     title,
+					"content":   content,
+				})
+			}
+		})
+		if err != nil {
+			writeSSE(w, "error", map[string]string{"error": err.Error()})
+			return
+		}
+		writeSSE(w, "done", res)
+	})
+	return nil
+}
+
+func writeSSE(w *bufio.Writer, event string, data any) {
+	raw, err := json.Marshal(data)
+	if err != nil {
+		return
+	}
+	_, _ = fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event, string(raw))
+	_ = w.Flush()
 }
 
 // GenerateTitle generates a concise title from the first prompt and updates the session.

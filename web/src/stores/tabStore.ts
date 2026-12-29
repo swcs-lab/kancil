@@ -195,6 +195,36 @@ export const useTabStore = defineStore('workspaceTabs', () => {
     }
   }
 
+  function openOrFocusChatSessionTab(sessionId: string, title: string) {
+    switchScope(null)
+    const list = ensureScope(NO_PROJECT_SCOPE)
+    const existing = list.find((t) => t.kind === 'chat' && t.sessionId === sessionId)
+    if (existing) {
+      activeTabIdByScope.value[NO_PROJECT_SCOPE] = existing.id
+      return
+    }
+    const id = `chat-reg-${sessionId}`
+    list.push({
+      id,
+      kind: 'chat',
+      title,
+      sessionId,
+    })
+    activeTabIdByScope.value[NO_PROJECT_SCOPE] = id
+  }
+
+  function removeSessionTab(sessionId: string) {
+    for (const [scope, list] of Object.entries(tabsByScope.value)) {
+      const idx = list.findIndex((t) => t.kind === 'chat' && t.sessionId === sessionId)
+      if (idx !== -1) {
+        list.splice(idx, 1)
+        if (activeTabIdByScope.value[scope] === `chat-reg-${sessionId}`) {
+          activeTabIdByScope.value[scope] = list[0]?.id ?? ''
+        }
+      }
+    }
+  }
+
   function openFileTab(rootPath: string, filePath: string, fileName?: string): WorkspaceTab {
     const key = scopeKeyFor(rootPath)
     switchScope(rootPath)
@@ -272,6 +302,8 @@ export const useTabStore = defineStore('workspaceTabs', () => {
     ensureChatTabActive,
     setTabSessionAndTitle,
     setTabTitleGenerating,
+    openOrFocusChatSessionTab,
+    removeSessionTab,
     openFileTab,
     setTabDirty,
     reorderTabs,

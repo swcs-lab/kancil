@@ -302,7 +302,9 @@
       "tools": "ツール・MCP",
       "projects": "プロジェクト",
       "no_projects": "プロジェクトがまだありません",
-      "memories": "メモリ"
+      "memories": "メモリ",
+      "no_folder": "フォルダなし",
+      "no_folder_empty": "フリーチャット履歴はありません"
     },
     "welcome": {
       "title": "今日は何を進めますか？"
@@ -341,6 +343,18 @@
     },
     "results": {
       "loading": "エージェント結果を読み込み中"
+    },
+    "meter": {
+      "title": "セッション計測",
+      "context_window": "コンテキストウィンドウ",
+      "thinking_size": "Thinking サイズ",
+      "reasoning_size": "Reasoning サイズ",
+      "tool_calls": "ツール呼び出し",
+      "cache_hit": "キャッシュヒット",
+      "models": "使用モデル"
+    },
+    "mic": {
+      "label": "音声入力"
     }
   },
   "workspace": {

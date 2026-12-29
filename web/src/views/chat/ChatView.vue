@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from 'vue'
 import {
-  HiOutlineArrowUp as ArrowUp,
   HiOutlineCircleStack as Database,
   HiOutlineCommandLine as Terminal,
   HiOutlineDocumentDuplicate as Copy,
   HiOutlineGlobeAlt as Globe,
   HiOutlinePlus as Plus,
 } from 'vue-icons-plus/hi2'
-import { RiBrainLine as Brain, RiRobot2Line as Bot } from 'vue-icons-plus/ri'
+import { RiRobot2Line as Bot } from 'vue-icons-plus/ri'
 import AgentTraceBlock from '@/components/chat/AgentTraceBlock.vue'
 import ChatResultListBlock from '@/components/chat/ChatResultListBlock.vue'
+import ComposerControls from '@/components/chat/ComposerControls.vue'
 import WorkspaceLayout from '@/components/layout/WorkspaceLayout.vue'
 import { useChatStore } from '@/stores/chatStore'
 import { useLanguageStore } from '@/stores/languageStore'
@@ -40,6 +40,10 @@ watch(
   },
   { deep: true },
 )
+
+function appendTranscript(text: string) {
+  promptInput.value = promptInput.value ? `${promptInput.value.trimEnd()} ${text}` : text
+}
 
 function submitPrompt(customPrompt?: string) {
   const text = (customPrompt ?? promptInput.value).trim()
@@ -108,28 +112,10 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
             class="h-9 min-w-0 flex-1 bg-transparent text-sm text-slate-800 outline-none placeholder:text-slate-400 dark:text-slate-100 dark:placeholder:text-slate-400"
           />
 
-          <button
-            type="button"
-            class="hidden items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition sm:inline-flex"
-            :class="
-              chatStore.thinkMode
-                ? 'bg-sky-100 text-[#1d63dc] dark:bg-sky-500/20 dark:text-sky-300'
-                : 'text-slate-500 hover:bg-slate-200/60 hover:text-slate-800 dark:text-slate-300 dark:hover:bg-slate-700/70 dark:hover:text-slate-100'
-            "
-            @click="chatStore.thinkMode = !chatStore.thinkMode"
-          >
-            <Brain class="size-3.5" />
-            <span>{{ language('chat.composer.deep_think') }}</span>
-          </button>
-
-          <button
-            type="submit"
-            :aria-label="language('chat.aria.send')"
-            :disabled="!promptInput.trim()"
-            class="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#1d63dc] text-white transition hover:bg-[#1552bc] disabled:opacity-45"
-          >
-            <ArrowUp class="size-4" />
-          </button>
+          <ComposerControls
+            :can-send="Boolean(promptInput.trim())"
+            @transcript="appendTranscript"
+          />
         </form>
       </div>
     </main>
@@ -262,28 +248,10 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
             class="h-9 min-w-0 flex-1 bg-transparent text-sm text-slate-800 outline-none placeholder:text-slate-400 dark:text-slate-100 dark:placeholder:text-slate-400"
           />
 
-          <button
-            type="button"
-            class="hidden items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition sm:inline-flex"
-            :class="
-              chatStore.thinkMode
-                ? 'bg-sky-100 text-[#1d63dc] dark:bg-sky-500/20 dark:text-sky-300'
-                : 'text-slate-500 hover:bg-slate-200/60 dark:text-slate-300 dark:hover:bg-slate-700/70 dark:hover:text-slate-100'
-            "
-            @click="chatStore.thinkMode = !chatStore.thinkMode"
-          >
-            <Brain class="size-3.5" />
-            <span>{{ language('chat.composer.deep_think') }}</span>
-          </button>
-
-          <button
-            type="submit"
-            :aria-label="language('chat.aria.send')"
-            :disabled="!promptInput.trim()"
-            class="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#1d63dc] text-white transition hover:bg-[#1552bc] disabled:opacity-45"
-          >
-            <ArrowUp class="size-4" />
-          </button>
+          <ComposerControls
+            :can-send="Boolean(promptInput.trim())"
+            @transcript="appendTranscript"
+          />
         </form>
         <p class="mt-2 text-center text-[11px] text-slate-400 dark:text-slate-500">
           {{ language('chat.composer.disclaimer') }}

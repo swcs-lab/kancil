@@ -122,5 +122,6 @@ Table chat_messages {
   session_id varchar(64) [not null, ref: > chat_sessions.id]
   role varchar(32) [not null] // user | assistant | system
   content text [not null]
+  trace_json text
   created_at datetime
 }

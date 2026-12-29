@@ -302,7 +302,9 @@
       "tools": "Инструменты и MCP",
       "projects": "Проекты",
       "no_projects": "Проекты ещё не добавлены",
-      "memories": "Память"
+      "memories": "Память",
+      "no_folder": "Без папки",
+      "no_folder_empty": "Пока нет свободных сессий"
     },
     "welcome": {
       "title": "Над чем поработаем сегодня?"
@@ -341,6 +343,18 @@
     },
     "results": {
       "loading": "Загрузка результатов агента"
+    },
+    "meter": {
+      "title": "Телеметрия сессии",
+      "context_window": "Контекстное окно",
+      "thinking_size": "Размер Thinking",
+      "reasoning_size": "Размер Reasoning",
+      "tool_calls": "Вызовы инструментов",
+      "cache_hit": "Попадания в кэш",
+      "models": "Модели"
+    },
+    "mic": {
+      "label": "Голосовой ввод"
     }
   },
   "workspace": {

@@ -302,7 +302,9 @@
       "tools": "Tools",
       "projects": "Projects",
       "no_projects": "No projects added yet",
-      "memories": "Memories"
+      "memories": "Memories",
+      "no_folder": "No Folder",
+      "no_folder_empty": "No free chat sessions yet"
     },
     "welcome": {
       "title": "What would you like to work on?"
@@ -341,6 +343,18 @@
     },
     "results": {
       "loading": "Loading agent results"
+    },
+    "meter": {
+      "title": "Session Telemetry",
+      "context_window": "Context Window",
+      "thinking_size": "Thinking Size",
+      "reasoning_size": "Reasoning Size",
+      "tool_calls": "Tool Calls",
+      "cache_hit": "Cache Hit",
+      "models": "Models"
+    },
+    "mic": {
+      "label": "Voice input"
     }
   },
   "workspace": {

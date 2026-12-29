@@ -68,6 +68,7 @@ const {
   setActiveTab,
   addChatTab,
   ensureChatTabActive,
+  openOrFocusChatSessionTab,
   openFileTab,
   reorderTabs,
   closeTab,
@@ -94,6 +95,7 @@ const pickingFolder = ref(false)
 const isResizing = ref(false)
 const draggedTabIndex = ref<number | null>(null)
 const pendingRemoveProject = ref<ProjectEntry | null>(null)
+const pendingDeleteSession = ref<{ id: string; title: string } | null>(null)
 
 const hasTargetFolder = computed(() => Boolean(chatStore.currentFolder))
 const showWorkspaceTabs = computed(() => route.path === '/' && !props.topTitle)
@@ -316,6 +318,26 @@ function confirmRemoveProject() {
   pendingRemoveProject.value = null
 }
 
+async function handleOpenNoProjectSession(sessionId: string, title: string) {
+  openOrFocusChatSessionTab(sessionId, title)
+  await chatStore.selectSession(sessionId)
+  mobileDrawerOpen.value = false
+  if (route.path !== '/') {
+    await router.push('/')
+  }
+}
+
+async function confirmDeleteSession() {
+  if (!pendingDeleteSession.value) return
+  const target = pendingDeleteSession.value
+  pendingDeleteSession.value = null
+  try {
+    await chatStore.deleteSession(target.id)
+  } catch {
+    // ignore non-blocking error
+  }
+}
+
 function handleSelectTab(tab: WorkspaceTab) {
   setActiveTab(tab.id)
   if (tab.kind === 'chat') {
@@ -522,8 +544,10 @@ async function navigateTo(path: string) {
           </button>
         </div>
 
+        <hr class="my-4 border-slate-200/80 dark:border-slate-800/80" />
+
         <!-- Projects Section -->
-        <div class="mt-6">
+        <div>
           <div class="flex items-center justify-between px-3 pb-2">
             <p class="text-[11px] font-bold tracking-wider text-slate-400 uppercase dark:text-slate-500">
               {{ language('chat.nav.projects') }}
@@ -573,6 +597,46 @@ async function navigateTo(path: string) {
             {{ language('chat.nav.no_projects') }}
           </p>
         </div>
+
+        <!-- NO FOLDER (Free Chat Sessions) Section -->
+        <div class="mt-5">
+          <p class="px-3 pb-2 text-[11px] font-bold tracking-wider text-slate-400 uppercase dark:text-slate-500">
+            {{ language('chat.nav.no_folder') }}
+          </p>
+          <div v-if="chatStore.noProjectSessions.length" class="space-y-0.5">
+            <div
+              v-for="sess in chatStore.noProjectSessions"
+              :key="sess.id"
+              class="group flex items-center justify-between gap-1 rounded-xl px-3 py-2 text-xs transition"
+              :class="
+                route.path === '/' && !chatStore.currentFolder && chatStore.activeSessionId === sess.id
+                  ? activeNavClass
+                  : inactiveNavClass
+              "
+            >
+              <button
+                type="button"
+                class="flex min-w-0 flex-1 items-center gap-2 text-left"
+                :title="sess.title"
+                @click="handleOpenNoProjectSession(sess.id, sess.title)"
+              >
+                <MessageSquarePlus class="size-3.5 shrink-0 text-slate-400 dark:text-slate-500" />
+                <span class="truncate font-medium">{{ sess.title }}</span>
+              </button>
+              <button
+                type="button"
+                :aria-label="language('common.action.delete')"
+                class="shrink-0 rounded p-0.5 text-slate-400 opacity-0 transition group-hover:opacity-100 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                @click.stop="pendingDeleteSession = { id: sess.id, title: sess.title }"
+              >
+                <Trash2 class="size-3" />
+              </button>
+            </div>
+          </div>
+          <p v-else class="px-3 py-2 text-[11px] text-slate-400 dark:text-slate-500">
+            {{ language('chat.nav.no_folder_empty') }}
+          </p>
+        </div>
       </div>
 
       <!-- Bottom-left Settings Menu -->
@@ -605,7 +669,7 @@ async function navigateTo(path: string) {
           :class="isResizing ? 'bg-[#1d63dc] dark:bg-sky-400' : 'bg-transparent group-hover:bg-[#1d63dc]/60 dark:group-hover:bg-sky-400/60'"
         />
         <div
-          class="absolute top-16 flex h-6 w-2.5 -translate-y-1/2 flex-col items-center justify-center gap-0.5 rounded-full border border-slate-300 bg-white opacity-0 shadow-xs transition-opacity group-hover:opacity-100 dark:border-slate-700 dark:bg-slate-800"
+          class="absolute top-1/2 flex h-6 w-2.5 -translate-y-1/2 flex-col items-center justify-center gap-0.5 rounded-full border border-slate-300 bg-white opacity-0 shadow-xs transition-opacity group-hover:opacity-100 dark:border-slate-700 dark:bg-slate-800"
           :class="isResizing ? 'border-[#1d63dc] opacity-100 dark:border-sky-400' : ''"
         >
           <span class="h-0.5 w-1 rounded-full bg-slate-400" />
@@ -816,6 +880,18 @@ async function navigateTo(path: string) {
       "
       @confirm="confirmRemoveProject"
       @cancel="pendingRemoveProject = null"
+    />
+
+    <ConfirmDialog
+      :open="Boolean(pendingDeleteSession)"
+      :title="language('common.confirm.delete_title')"
+      :message="
+        language('common.confirm.delete_message', {
+          name: pendingDeleteSession?.title || '',
+        })
+      "
+      @confirm="confirmDeleteSession"
+      @cancel="pendingDeleteSession = null"
     />
 
     <ToastContainer />

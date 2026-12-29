@@ -1,6 +1,10 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { chatService } from '@/services/chat.service'
+import {
+  chatService,
+  parseTraceJSON,
+  type ChatTracePayload,
+} from '@/services/chat.service'
 import { useLanguageStore } from '@/stores/languageStore'
 import { useTabStore } from '@/stores/tabStore'
 import type { AgentTraceData } from '@/components/chat/AgentTraceBlock.vue'
@@ -14,6 +18,7 @@ export interface ChatMessage {
   highlights?: string[]
   results?: AgentResultItem[]
   trace?: AgentTraceData
+  traceMeta?: ChatTracePayload
   blocks?: AssistantBlock[]
   createdAt: string
 }
@@ -62,12 +67,57 @@ export const useChatStore = defineStore('chat', () => {
   const projects = ref<ProjectEntry[]>(loadStoredProjects())
   const activeSessionId = ref<string | null>(null)
   const activeTargetFolder = ref<string | null>(null)
-  const thinkMode = ref(false)
   const isResponding = ref(false)
 
   const activeSession = computed(
     () => sessions.value.find((s) => s.id === activeSessionId.value) ?? null,
   )
+
+  const noProjectSessions = computed(() =>
+    sessions.value.filter((s) => !s.targetFolder),
+  )
+
+  const sessionMetrics = computed(() => {
+    const msgs = activeSession.value?.messages ?? []
+    let promptTokens = 0
+    let completionTokens = 0
+    let thinkingChars = 0
+    let reasoningChars = 0
+    let toolCallsCount = 0
+    let cachedTokens = 0
+    const models = new Set<string>()
+
+    for (const m of msgs) {
+      if (m.traceMeta) {
+        promptTokens += m.traceMeta.prompt_tokens || 0
+        completionTokens += m.traceMeta.completion_tokens || 0
+        thinkingChars += m.traceMeta.thinking_chars || 0
+        reasoningChars += m.traceMeta.reasoning_chars || 0
+        toolCallsCount += m.traceMeta.tool_calls_count || 0
+        cachedTokens += m.traceMeta.cached_tokens || 0
+        if (m.traceMeta.model) {
+          models.add(m.traceMeta.model)
+        }
+      } else {
+        promptTokens += Math.ceil((m.text?.length || 0) / 4)
+      }
+    }
+
+    const totalTokens = promptTokens + completionTokens
+    const contextMax = 128000
+    const contextPercent = Math.min(100, Math.round((totalTokens / contextMax) * 100))
+
+    return {
+      totalTokens,
+      contextMax,
+      contextPercent,
+      thinkingChars,
+      reasoningChars,
+      toolCallsCount,
+      cachedTokens,
+      models: Array.from(models),
+    }
+  })
 
   const currentFolder = computed(
     () => activeSession.value?.targetFolder ?? activeTargetFolder.value ?? null,
@@ -153,16 +203,41 @@ export const useChatStore = defineStore('chat', () => {
     if (found && found.messages.length === 0) {
       try {
         const msgs = await chatService.listMessages(id)
-        found.messages = msgs.map((m) => ({
-          id: String(m.id),
-          role: m.role === 'assistant' ? 'assistant' : 'user',
-          text: m.content,
-          createdAt: m.created_at || '',
-        }))
+        found.messages = msgs.map((m) => {
+          const parsedMeta = parseTraceJSON(m.trace_json)
+          let trace: AgentTraceData | undefined
+          if (parsedMeta && (parsedMeta.thinking_steps.length > 0 || parsedMeta.duration_ms > 0)) {
+            const sec = (parsedMeta.duration_ms / 1000).toFixed(1)
+            trace = {
+              thinkingStatus: 'completed',
+              reasoningSummary: `${sec}s`,
+              reasoningSteps: parsedMeta.thinking_steps,
+              toolCalls: [],
+            }
+          }
+          return {
+            id: String(m.id),
+            role: m.role === 'assistant' ? 'assistant' : 'user',
+            text: m.content,
+            trace,
+            traceMeta: parsedMeta ?? undefined,
+            createdAt: m.created_at || '',
+          }
+        })
       } catch {
         // ignore non-blocking load error
       }
     }
+  }
+
+  async function deleteSession(id: string) {
+    await chatService.deleteSession(id)
+    sessions.value = sessions.value.filter((s) => s.id !== id)
+    if (activeSessionId.value === id) {
+      activeSessionId.value = null
+    }
+    const tabStore = useTabStore()
+    tabStore.removeSessionTab(id)
   }
 
   async function sendMessage(rawText: string) {
@@ -213,6 +288,19 @@ export const useChatStore = defineStore('chat', () => {
         reasoningSummary: '',
         reasoningSteps: [],
         toolCalls: [],
+        timeline: [],
+      },
+      traceMeta: {
+        thinking_steps: [],
+        reasoning_chars: 0,
+        thinking_chars: 0,
+        tool_calls_count: 0,
+        prompt_tokens: 0,
+        completion_tokens: 0,
+        cached_tokens: 0,
+        duration_ms: 0,
+        provider: '',
+        model: '',
       },
       createdAt: 'Just now',
     }
@@ -237,29 +325,79 @@ export const useChatStore = defineStore('chat', () => {
         : Promise.resolve()
 
     const replyPromise = chatService
-      .sendMessage(target.id, text)
-      .then((res) => {
-        const current = getMsg()
-        if (current) {
-          current.trace = {
-            thinkingStatus: 'completed',
-            reasoningSummary: '',
-            reasoningSteps: [],
-            toolCalls: [],
+      .streamMessage(target.id, text, {
+        onDelta: (ev) => {
+          const current = getMsg()
+          if (!current) return
+          if (ev.item_type === 'reasoning_delta' || ev.item_type === 'thinking_delta') {
+            if (!current.trace) {
+              current.trace = {
+                thinkingStatus: 'thinking',
+                reasoningSummary: '',
+                reasoningSteps: [],
+                toolCalls: [],
+                timeline: [],
+              }
+            }
+            const steps = current.trace.reasoningSteps
+            if (steps.length === 0) {
+              steps.push(ev.content)
+            } else {
+              steps[steps.length - 1] = `${steps[steps.length - 1]}${ev.content}`
+            }
+            current.trace.timeline = [
+              {
+                id: `tl-${msgId}-reason`,
+                type: 'reasoning',
+                title: ev.title || 'Thinking',
+                bullets: [...steps],
+              },
+            ]
+            if (current.traceMeta) {
+              if (ev.item_type === 'reasoning_delta') {
+                current.traceMeta.reasoning_chars += ev.content.length
+              } else {
+                current.traceMeta.thinking_chars += ev.content.length
+              }
+            }
+          } else if (ev.item_type === 'text_delta') {
+            current.text += ev.content
           }
-          current.heading = target.title || 'Kancil AI'
+        },
+        onDone: (res) => {
+          const current = getMsg()
+          if (!current) return
+          const meta = parseTraceJSON(res.assistant_message.trace_json)
           current.text = res.assistant_message.content
-        }
+          if (meta) {
+            current.traceMeta = meta
+            const sec = (meta.duration_ms / 1000).toFixed(1)
+            if (meta.thinking_steps.length > 0) {
+              current.trace = {
+                thinkingStatus: 'completed',
+                reasoningSummary: `${sec}s`,
+                reasoningSteps: meta.thinking_steps,
+                toolCalls: [],
+              }
+            } else {
+              current.trace = undefined
+            }
+          } else {
+            current.trace = undefined
+          }
+        },
+        onError: (errMsg) => {
+          const current = getMsg()
+          if (current) {
+            current.trace = undefined
+            current.text = errMsg
+          }
+        },
       })
       .catch((err) => {
         const current = getMsg()
         if (current) {
-          current.trace = {
-            thinkingStatus: 'completed',
-            reasoningSummary: '',
-            reasoningSteps: [],
-            toolCalls: [],
-          }
+          current.trace = undefined
           current.text = err instanceof Error ? err.message : 'Request failed'
         }
       })
@@ -271,17 +409,19 @@ export const useChatStore = defineStore('chat', () => {
   return {
     sessions,
     projects,
+    noProjectSessions,
+    sessionMetrics,
     activeSessionId,
     activeTargetFolder,
     activeSession,
     currentFolder,
     hasActiveMessages,
-    thinkMode,
     isResponding,
     addProject,
     removeProject,
     selectProject,
     loadSessions,
+    deleteSession,
     startNewChat,
     startFolderChat,
     selectSession,

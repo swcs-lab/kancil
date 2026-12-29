@@ -302,7 +302,9 @@
       "tools": "工具与 MCP",
       "projects": "项目",
       "no_projects": "暂未添加项目",
-      "memories": "记忆"
+      "memories": "记忆",
+      "no_folder": "无文件夹",
+      "no_folder_empty": "暂无自由对话会话"
     },
     "welcome": {
       "title": "今天想处理什么任务？"
@@ -341,6 +343,18 @@
     },
     "results": {
       "loading": "正在加载智能体结果"
+    },
+    "meter": {
+      "title": "会话遥测",
+      "context_window": "上下文窗口",
+      "thinking_size": "Thinking 大小",
+      "reasoning_size": "Reasoning 大小",
+      "tool_calls": "工具调用次数",
+      "cache_hit": "缓存命中",
+      "models": "使用模型"
+    },
+    "mic": {
+      "label": "语音输入"
     }
   },
   "workspace": {

@@ -302,7 +302,9 @@
       "tools": "Alat & MCP",
       "projects": "Proyek",
       "no_projects": "Belum ada proyek",
-      "memories": "Memori"
+      "memories": "Memori",
+      "no_folder": "No Folder",
+      "no_folder_empty": "Belum ada sesi obrolan bebas"
     },
     "welcome": {
       "title": "Apa yang ingin dikerjakan hari ini?"
@@ -341,6 +343,18 @@
     },
     "results": {
       "loading": "Memuat hasil agen"
+    },
+    "meter": {
+      "title": "Telemetri Sesi",
+      "context_window": "Context Window",
+      "thinking_size": "Ukuran Thinking",
+      "reasoning_size": "Ukuran Reasoning",
+      "tool_calls": "Pemanggilan Alat",
+      "cache_hit": "Cache Hit",
+      "models": "Model"
+    },
+    "mic": {
+      "label": "Input suara"
     }
   },
   "workspace": {

@@ -302,7 +302,9 @@
       "tools": "الأدوات و MCP",
       "projects": "المشاريع",
       "no_projects": "لا توجد مشاريع مضافة بعد",
-      "memories": "الذكريات"
+      "memories": "الذكريات",
+      "no_folder": "بدون مجلد",
+      "no_folder_empty": "لا توجد جلسات محادثة حرة بعد"
     },
     "welcome": {
       "title": "بماذا تود أن نبدأ اليوم؟"
@@ -341,6 +343,18 @@
     },
     "results": {
       "loading": "جارٍ تحميل نتائج الوكيل"
+    },
+    "meter": {
+      "title": "قياسات الجلسة",
+      "context_window": "نافذة السياق",
+      "thinking_size": "حجم التفكير",
+      "reasoning_size": "حجم الاستدلال",
+      "tool_calls": "استدعاءات الأدوات",
+      "cache_hit": "إصابة التخزين المؤقت",
+      "models": "النماذج"
+    },
+    "mic": {
+      "label": "إدخال صوتي"
     }
   },
   "workspace": {
