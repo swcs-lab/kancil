@@ -194,6 +194,29 @@ export const workspaceService = {
     )
   },
 
+  async createEntry(root: string, path: string, isDir: boolean): Promise<void> {
+    await parseResponse(
+      http.post('workspace/create', { json: { root, path, is_dir: isDir } }).json(),
+      saveFileSchema,
+    )
+  },
+
+  async renameEntry(root: string, source: string, destination: string): Promise<void> {
+    await parseResponse(
+      http.post('workspace/rename', { json: { root, source, destination } }).json(),
+      saveFileSchema,
+    )
+  },
+
+  async deleteEntry(root: string, path: string): Promise<void> {
+    const params = new URLSearchParams({ path })
+    if (root) params.set('root', root)
+    await parseResponse(
+      http.delete(`workspace/entry?${params.toString()}`).json(),
+      saveFileSchema,
+    )
+  },
+
   async getGitStatus(root = ''): Promise<GitStatus> {
     const query = root ? `?root=${encodeURIComponent(root)}` : ''
     const res = await parseResponse(http.get(`workspace/git${query}`).json(), gitStatusSchema)

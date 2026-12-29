@@ -505,6 +505,9 @@
     },
     "context_menu": {
       "open": "Open",
+      "new_file": "New File",
+      "new_folder": "New Folder",
+      "rename_move": "Rename / Move",
       "close_tab": "Close Tab",
       "close_other_tabs": "Close Other Tabs",
       "close_all_tabs": "Close All Tabs",
@@ -512,6 +515,15 @@
       "copy": "Copy",
       "paste": "Paste",
       "select_all": "Select All"
+    },
+    "explorer_modal": {
+      "new_file_title": "Create New File",
+      "new_folder_title": "Create New Folder",
+      "rename_title": "Rename / Move Item",
+      "path_hint": "Enter a relative path inside the project folder.",
+      "path_placeholder": "e.g. src/utils/helper.ts",
+      "delete_title": "Delete Item",
+      "delete_message": "Are you sure you want to delete \"{name}\"? This action cannot be undone."
     }
   }
 }

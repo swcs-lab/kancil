@@ -12,6 +12,7 @@ import (
 	"gorm.io/gorm"
 
 	"kancil/server/core/agent"
+	"kancil/server/core/tools"
 	"kancil/server/modules/chat/model"
 	settingsModel "kancil/server/modules/settings/model"
 	setupModel "kancil/server/modules/setup/model"
@@ -104,7 +105,7 @@ func (s *Service) SendMessageStream(ctx context.Context, sessionID string, req m
 	}
 
 	history, _ := s.ListMessages(ctx, sid)
-	replyText, tracePayload := s.generateAssistantTurn(ctx, session.ProjectPath, history, onEvent)
+	replyText, tracePayload := s.generateAssistantTurn(ctx, session.ProjectPath, req.Language, history, onEvent)
 
 	traceBytes, _ := json.Marshal(tracePayload)
 	assistantMsg := model.ChatMessage{
@@ -190,10 +191,11 @@ func (s *Service) DeleteSession(ctx context.Context, sessionID string) error {
 	})
 }
 
-func (s *Service) generateAssistantTurn(ctx context.Context, projectPath string, history []model.ChatMessage, onEvent StreamEventFunc) (string, model.ChatTracePayload) {
+func (s *Service) generateAssistantTurn(ctx context.Context, projectPath, reqLang string, history []model.ChatMessage, onEvent StreamEventFunc) (string, model.ChatTracePayload) {
 	started := time.Now()
 	trace := model.ChatTracePayload{
 		ThinkingSteps: []string{},
+		ToolCalls:     []model.ChatToolRecord{},
 	}
 
 	var provider setupModel.AIProvider
@@ -204,7 +206,7 @@ func (s *Service) generateAssistantTurn(ctx context.Context, projectPath string,
 	trace.Provider = provider.ProviderType
 	trace.Model = provider.ModelName
 
-	llmCtx, cancel := context.WithTimeout(ctx, 90*time.Second)
+	llmCtx, cancel := context.WithTimeout(ctx, 120*time.Second)
 	defer cancel()
 
 	llm, err := agent.NewLLM(llmCtx, agent.ProviderConfig{
@@ -223,8 +225,23 @@ func (s *Service) generateAssistantTurn(ctx context.Context, projectPath string,
 	if err := s.db.WithContext(ctx).First(&sysSetting, "key = ?", "persona_prompt").Error; err == nil && strings.TrimSpace(sysSetting.Value) != "" {
 		sysPrompt = strings.TrimSpace(sysSetting.Value)
 	}
-	if projectPath != "" {
-		sysPrompt += fmt.Sprintf("\nActive project folder: %s", projectPath)
+
+	activeLang := strings.TrimSpace(reqLang)
+	if activeLang == "" {
+		var langSetting settingsModel.Setting
+		if err := s.db.WithContext(ctx).First(&langSetting, "key = ?", "default_language").Error; err == nil {
+			activeLang = strings.TrimSpace(langSetting.Value)
+		}
+	}
+	if activeLang != "" {
+		sysPrompt += fmt.Sprintf("\n\nDefault response language: %s. Always respond in this language unless the user explicitly asks to switch languages during the conversation.", languageDisplayName(activeLang))
+	}
+
+	var llmTools []llms.Tool
+	var toolExecutors map[string]tools.WorkspaceToolExecutor
+	if strings.TrimSpace(projectPath) != "" {
+		sysPrompt += fmt.Sprintf("\nActive project folder: %s. You have workspace file & folder tools (list_files, read_file, write_file, edit_file, delete_path, rename_or_move, create_folder, search_files) sandboxed to this project. Use them directly when asked about project files.", projectPath)
+		llmTools, toolExecutors = tools.BuildWorkspaceTools(projectPath)
 	}
 
 	msgs := []llms.MessageContent{
@@ -240,46 +257,84 @@ func (s *Service) generateAssistantTurn(ctx context.Context, projectPath string,
 
 	var reasoningBuf strings.Builder
 	var thinkingBuf strings.Builder
-	var inThinkTag bool
-	var tagCarry string
+	var finalContent strings.Builder
 
-	callOpts := []llms.CallOption{
-		llms.WithStreamingReasoningFunc(func(_ context.Context, reasoningChunk, _ []byte) error {
-			if len(reasoningChunk) > 0 {
-				chunkStr := string(reasoningChunk)
-				reasoningBuf.WriteString(chunkStr)
-				if onEvent != nil {
-					onEvent("reasoning_delta", "Reasoning", chunkStr)
+	const maxToolRounds = 8
+	for round := range maxToolRounds {
+		var inThinkTag bool
+		var tagCarry string
+		var roundText strings.Builder
+
+		callOpts := []llms.CallOption{}
+		if len(llmTools) > 0 {
+			callOpts = append(callOpts, llms.WithTools(llmTools))
+		}
+		callOpts = append(callOpts,
+			llms.WithStreamingReasoningFunc(func(_ context.Context, reasoningChunk, _ []byte) error {
+				if len(reasoningChunk) > 0 {
+					chunkStr := string(reasoningChunk)
+					reasoningBuf.WriteString(chunkStr)
+					if onEvent != nil {
+						onEvent("reasoning_delta", "Reasoning", chunkStr)
+					}
 				}
-			}
-			return nil
-		}),
-		llms.WithStreamingFunc(func(_ context.Context, chunk []byte) error {
-			if len(chunk) == 0 || isToolCallStreamChunk(chunk) {
 				return nil
-			}
-			str := tagCarry + string(chunk)
-			tagCarry = ""
-			for str != "" {
-				if inThinkTag {
-					if idx := strings.Index(str, "</think>"); idx >= 0 {
+			}),
+			llms.WithStreamingFunc(func(_ context.Context, chunk []byte) error {
+				if len(chunk) == 0 || isToolCallStreamChunk(chunk) {
+					return nil
+				}
+				str := tagCarry + string(chunk)
+				tagCarry = ""
+				for str != "" {
+					if inThinkTag {
+						if idx := strings.Index(str, "</think>"); idx >= 0 {
+							if idx > 0 {
+								part := str[:idx]
+								thinkingBuf.WriteString(part)
+								if onEvent != nil {
+									onEvent("thinking_delta", "Thinking", part)
+								}
+							}
+							inThinkTag = false
+							str = str[idx+len("</think>"):]
+							continue
+						}
+						if strings.HasSuffix(str, "<") || strings.HasSuffix(str, "</") || strings.HasSuffix(str, "</think") {
+							if cut := strings.LastIndex(str, "<"); cut > 0 {
+								part := str[:cut]
+								thinkingBuf.WriteString(part)
+								if onEvent != nil {
+									onEvent("thinking_delta", "Thinking", part)
+								}
+								tagCarry = str[cut:]
+							} else {
+								tagCarry = str
+							}
+							break
+						}
+						thinkingBuf.WriteString(str)
+						if onEvent != nil {
+							onEvent("thinking_delta", "Thinking", str)
+						}
+						break
+					}
+					if idx := strings.Index(str, "<think>"); idx >= 0 {
 						if idx > 0 {
-							part := str[:idx]
-							thinkingBuf.WriteString(part)
+							roundText.WriteString(str[:idx])
 							if onEvent != nil {
-								onEvent("thinking_delta", "Thinking", part)
+								onEvent("text_delta", "", str[:idx])
 							}
 						}
-						inThinkTag = false
-						str = str[idx+len("</think>"):]
+						inThinkTag = true
+						str = str[idx+len("<think>"):]
 						continue
 					}
-					if strings.HasSuffix(str, "<") || strings.HasSuffix(str, "</") || strings.HasSuffix(str, "</think") {
+					if strings.HasSuffix(str, "<") || strings.HasSuffix(str, "<think") {
 						if cut := strings.LastIndex(str, "<"); cut > 0 {
-							part := str[:cut]
-							thinkingBuf.WriteString(part)
+							roundText.WriteString(str[:cut])
 							if onEvent != nil {
-								onEvent("thinking_delta", "Thinking", part)
+								onEvent("text_delta", "", str[:cut])
 							}
 							tagCarry = str[cut:]
 						} else {
@@ -287,59 +342,96 @@ func (s *Service) generateAssistantTurn(ctx context.Context, projectPath string,
 						}
 						break
 					}
-					thinkingBuf.WriteString(str)
+					roundText.WriteString(str)
 					if onEvent != nil {
-						onEvent("thinking_delta", "Thinking", str)
+						onEvent("text_delta", "", str)
 					}
 					break
 				}
-				if idx := strings.Index(str, "<think>"); idx >= 0 {
-					if idx > 0 && onEvent != nil {
-						onEvent("text_delta", "", str[:idx])
-					}
-					inThinkTag = true
-					str = str[idx+len("<think>"):]
-					continue
-				}
-				if strings.HasSuffix(str, "<") || strings.HasSuffix(str, "<think") {
-					if cut := strings.LastIndex(str, "<"); cut > 0 {
-						if onEvent != nil {
-							onEvent("text_delta", "", str[:cut])
-						}
-						tagCarry = str[cut:]
-					} else {
-						tagCarry = str
-					}
-					break
-				}
-				if onEvent != nil {
-					onEvent("text_delta", "", str)
-				}
-				break
+				return nil
+			}),
+		)
+
+		resp, genErr := llm.GenerateContent(llmCtx, msgs, callOpts...)
+		if genErr != nil || len(resp.Choices) == 0 {
+			trace.DurationMs = time.Since(started).Milliseconds()
+			if genErr != nil {
+				return fmt.Sprintf("Provider error: %v", genErr), trace
 			}
-			return nil
-		}),
-	}
-
-	resp, err := llm.GenerateContent(llmCtx, msgs, callOpts...)
-	trace.DurationMs = time.Since(started).Milliseconds()
-	if err != nil || len(resp.Choices) == 0 {
-		if err != nil {
-			return fmt.Sprintf("Provider error: %v", err), trace
+			return "Empty response from provider.", trace
 		}
-		return "Empty response from provider.", trace
+
+		choice := resp.Choices[0]
+		extractUsageIntoTrace(choice.GenerationInfo, &trace)
+
+		cleanContent, extractedThink := extractThinkBlocks(choice.Content)
+		for _, th := range extractedThink {
+			trace.ThinkingChars += len(th)
+			trace.ThinkingSteps = append(trace.ThinkingSteps, th)
+		}
+
+		if len(choice.ToolCalls) == 0 || round == maxToolRounds-1 {
+			finalContent.WriteString(cleanContent)
+			break
+		}
+
+		aiMsg := llms.MessageContent{Role: llms.ChatMessageTypeAI}
+		for _, tc := range choice.ToolCalls {
+			aiMsg.Parts = append(aiMsg.Parts, tc)
+		}
+		msgs = append(msgs, aiMsg)
+
+		for _, tc := range choice.ToolCalls {
+			toolName := ""
+			toolArgs := ""
+			if tc.FunctionCall != nil {
+				toolName = tc.FunctionCall.Name
+				toolArgs = tc.FunctionCall.Arguments
+			}
+			if onEvent != nil {
+				onEvent("tool_call", toolName, toolArgs)
+			}
+			var out string
+			status := "completed"
+			if execFn, ok := toolExecutors[toolName]; ok {
+				res, execErr := execFn(llmCtx, toolArgs)
+				if execErr != nil {
+					status = "error"
+					out = fmt.Sprintf("Error: %v", execErr)
+				} else {
+					out = res
+				}
+			} else {
+				status = "error"
+				out = fmt.Sprintf("Unknown tool: %s", toolName)
+			}
+			if onEvent != nil {
+				onEvent("tool_result", toolName, out)
+			}
+			trace.ToolCalls = append(trace.ToolCalls, model.ChatToolRecord{
+				ID:     tc.ID,
+				Name:   toolName,
+				Input:  toolArgs,
+				Output: out,
+				Status: status,
+			})
+			msgs = append(msgs, llms.MessageContent{
+				Role: llms.ChatMessageTypeTool,
+				Parts: []llms.ContentPart{
+					llms.ToolCallResponse{
+						ToolCallID: tc.ID,
+						Name:       toolName,
+						Content:    out,
+					},
+				},
+			})
+		}
 	}
 
-	choice := resp.Choices[0]
+	trace.DurationMs = time.Since(started).Milliseconds()
 	if rText := strings.TrimSpace(reasoningBuf.String()); rText != "" {
 		trace.ReasoningChars = len(rText)
 		trace.ThinkingSteps = append(trace.ThinkingSteps, rText)
-	}
-
-	cleanContent, extractedThink := extractThinkBlocks(choice.Content)
-	for _, th := range extractedThink {
-		trace.ThinkingChars += len(th)
-		trace.ThinkingSteps = append(trace.ThinkingSteps, th)
 	}
 	if trace.ThinkingChars == 0 && thinkingBuf.Len() > 0 {
 		trimmed := strings.TrimSpace(thinkingBuf.String())
@@ -349,8 +441,8 @@ func (s *Service) generateAssistantTurn(ctx context.Context, projectPath string,
 		}
 	}
 
-	trace.ToolCallsCount = len(choice.ToolCalls)
-	extractUsageIntoTrace(choice.GenerationInfo, &trace)
+	trace.ToolCallsCount = len(trace.ToolCalls)
+	replyStr := strings.TrimSpace(finalContent.String())
 	if trace.PromptTokens == 0 {
 		var totalChars int
 		for _, m := range history {
@@ -359,10 +451,27 @@ func (s *Service) generateAssistantTurn(ctx context.Context, projectPath string,
 		trace.PromptTokens = (len(sysPrompt) + totalChars) / 4
 	}
 	if trace.CompletionTokens == 0 {
-		trace.CompletionTokens = len(cleanContent) / 4
+		trace.CompletionTokens = len(replyStr) / 4
 	}
 
-	return strings.TrimSpace(cleanContent), trace
+	return replyStr, trace
+}
+
+func languageDisplayName(code string) string {
+	switch strings.ToLower(strings.TrimSpace(code)) {
+	case "id":
+		return "Indonesian (id)"
+	case "ar":
+		return "Arabic (ar)"
+	case "ja":
+		return "Japanese (ja)"
+	case "ru":
+		return "Russian (ru)"
+	case "zh":
+		return "Chinese (zh)"
+	default:
+		return "English (en)"
+	}
 }
 
 func isToolCallStreamChunk(chunk []byte) bool {

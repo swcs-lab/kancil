@@ -7,7 +7,7 @@ import {
 } from '@/services/chat.service'
 import { useLanguageStore } from '@/stores/languageStore'
 import { useTabStore } from '@/stores/tabStore'
-import type { AgentTraceData } from '@/components/chat/AgentTraceBlock.vue'
+import type { AgentToolCall, AgentTraceData } from '@/components/chat/AgentTraceBlock.vue'
 import type { AgentResultItem, AssistantBlock } from '@/components/chat/ChatResultListBlock.vue'
 
 export interface ChatMessage {
@@ -221,14 +221,31 @@ export const useChatStore = defineStore('chat', () => {
         found.messages = msgs.map((m) => {
           const parsedMeta = parseTraceJSON(m.trace_json)
           let trace: AgentTraceData | undefined
-          if (parsedMeta && (parsedMeta.thinking_steps.length > 0 || parsedMeta.duration_ms > 0)) {
+          if (
+            parsedMeta &&
+            (parsedMeta.thinking_steps.length > 0 ||
+              parsedMeta.tool_calls.length > 0 ||
+              parsedMeta.duration_ms > 0)
+          ) {
+            const mappedTools: AgentToolCall[] = parsedMeta.tool_calls.map((tc) => ({
+              id: tc.id,
+              name: tc.name,
+              status:
+                tc.status === 'failed'
+                  ? 'failed'
+                  : tc.status === 'running'
+                    ? 'running'
+                    : 'completed',
+              input: tc.input,
+              output: tc.output,
+            }))
             trace = {
               thinkingStatus: 'completed',
               reasoningSummary: language('chat.trace.finished_in', {
                 duration: formatTraceDuration(parsedMeta.duration_ms),
               }),
               reasoningSteps: parsedMeta.thinking_steps,
-              toolCalls: [],
+              toolCalls: mappedTools,
             }
           }
           return {
@@ -311,6 +328,7 @@ export const useChatStore = defineStore('chat', () => {
         reasoning_chars: 0,
         thinking_chars: 0,
         tool_calls_count: 0,
+        tool_calls: [],
         prompt_tokens: 0,
         completion_tokens: 0,
         cached_tokens: 0,
@@ -341,7 +359,7 @@ export const useChatStore = defineStore('chat', () => {
         : Promise.resolve()
 
     const replyPromise = chatService
-      .streamMessage(target.id, text, {
+      .streamMessage(target.id, text, languageCode, {
         onDelta: (ev) => {
           const current = getMsg()
           if (!current) return
@@ -361,14 +379,20 @@ export const useChatStore = defineStore('chat', () => {
             } else {
               steps[steps.length - 1] = `${steps[steps.length - 1]}${ev.content}`
             }
-            current.trace.timeline = [
-              {
-                id: `tl-${msgId}-reason`,
-                type: 'reasoning',
-                title: ev.title || 'Thinking',
-                bullets: [...steps],
-              },
-            ]
+            const existingTimeline = current.trace.timeline ?? []
+            const reasonIdx = existingTimeline.findIndex((item) => item.id === `tl-${msgId}-reason`)
+            const reasonItem = {
+              id: `tl-${msgId}-reason`,
+              type: 'reasoning' as const,
+              title: ev.title || 'Thinking',
+              bullets: [...steps],
+            }
+            if (reasonIdx >= 0) {
+              existingTimeline[reasonIdx] = reasonItem
+            } else {
+              existingTimeline.unshift(reasonItem)
+            }
+            current.trace.timeline = [...existingTimeline]
             if (current.traceMeta) {
               if (ev.item_type === 'reasoning_delta') {
                 current.traceMeta.reasoning_chars += ev.content.length
@@ -380,6 +404,71 @@ export const useChatStore = defineStore('chat', () => {
             current.text += ev.content
           }
         },
+        onTrace: (ev) => {
+          const current = getMsg()
+          if (!current) return
+          if (!current.trace) {
+            current.trace = {
+              thinkingStatus: 'thinking',
+              reasoningSummary: '',
+              reasoningSteps: [],
+              toolCalls: [],
+              timeline: [],
+            }
+          }
+          if (ev.item_type === 'tool_call') {
+            const toolId = ev.tool_id || `tool-${Date.now()}-${current.trace.toolCalls.length}`
+            const toolCall: AgentToolCall = {
+              id: toolId,
+              name: ev.tool_name || ev.title || 'tool',
+              status: 'running',
+              input: ev.tool_input || ev.content || '',
+            }
+            current.trace.toolCalls = [...current.trace.toolCalls, toolCall]
+            current.trace.timeline = [
+              ...(current.trace.timeline ?? []),
+              {
+                id: `tl-tool-${toolId}`,
+                type: 'tool',
+                tool: toolCall,
+              },
+            ]
+            if (current.traceMeta) {
+              current.traceMeta.tool_calls_count += 1
+            }
+          } else if (ev.item_type === 'tool_result') {
+            const toolId = ev.tool_id
+            const nextStatus: AgentToolCall['status'] =
+              ev.tool_status === 'failed' ? 'failed' : 'completed'
+            const nextOutput = ev.tool_output || ev.content || ''
+            const idx = toolId
+              ? current.trace.toolCalls.findIndex((tc) => tc.id === toolId)
+              : current.trace.toolCalls.length - 1
+            if (idx >= 0 && current.trace.toolCalls[idx]) {
+              const updated: AgentToolCall = {
+                ...current.trace.toolCalls[idx],
+                status: nextStatus,
+                output: nextOutput,
+              }
+              const nextCalls = [...current.trace.toolCalls]
+              nextCalls[idx] = updated
+              current.trace.toolCalls = nextCalls
+
+              const timeline = [...(current.trace.timeline ?? [])]
+              const tlIdx = timeline.findIndex(
+                (item) => item.type === 'tool' && item.tool.id === updated.id,
+              )
+              if (tlIdx >= 0) {
+                timeline[tlIdx] = {
+                  id: `tl-tool-${updated.id}`,
+                  type: 'tool',
+                  tool: updated,
+                }
+                current.trace.timeline = timeline
+              }
+            }
+          }
+        },
         onDone: (res) => {
           const current = getMsg()
           if (!current) return
@@ -387,14 +476,30 @@ export const useChatStore = defineStore('chat', () => {
           current.text = res.assistant_message.content
           if (meta) {
             current.traceMeta = meta
-            if (meta.thinking_steps.length > 0) {
+            if (
+              meta.thinking_steps.length > 0 ||
+              meta.tool_calls.length > 0 ||
+              meta.duration_ms > 0
+            ) {
+              const mappedTools: AgentToolCall[] = meta.tool_calls.map((tc) => ({
+                id: tc.id,
+                name: tc.name,
+                status:
+                  tc.status === 'failed'
+                    ? 'failed'
+                    : tc.status === 'running'
+                      ? 'running'
+                      : 'completed',
+                input: tc.input,
+                output: tc.output,
+              }))
               current.trace = {
                 thinkingStatus: 'completed',
                 reasoningSummary: language('chat.trace.finished_in', {
                   duration: formatTraceDuration(meta.duration_ms),
                 }),
                 reasoningSteps: meta.thinking_steps,
-                toolCalls: [],
+                toolCalls: mappedTools,
               }
             } else {
               current.trace = undefined

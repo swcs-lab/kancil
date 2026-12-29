@@ -27,18 +27,28 @@ type ChatMessage struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
+// ChatToolRecord stores a single executed tool call for persistence in trace_json.
+type ChatToolRecord struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Input  string `json:"input"`
+	Output string `json:"output"`
+	Status string `json:"status"`
+}
+
 // ChatTracePayload stores structured thinking/reasoning steps and token telemetry for an assistant turn.
 type ChatTracePayload struct {
-	ThinkingSteps    []string `json:"thinking_steps,omitempty"`
-	ReasoningChars   int      `json:"reasoning_chars"`
-	ThinkingChars    int      `json:"thinking_chars"`
-	ToolCallsCount   int      `json:"tool_calls_count"`
-	PromptTokens     int      `json:"prompt_tokens"`
-	CompletionTokens int      `json:"completion_tokens"`
-	CachedTokens     int      `json:"cached_tokens"`
-	DurationMs       int64    `json:"duration_ms"`
-	Provider         string   `json:"provider,omitempty"`
-	Model            string   `json:"model,omitempty"`
+	ThinkingSteps    []string         `json:"thinking_steps,omitempty"`
+	ToolCalls        []ChatToolRecord `json:"tool_calls,omitempty"`
+	ReasoningChars   int              `json:"reasoning_chars"`
+	ThinkingChars    int              `json:"thinking_chars"`
+	ToolCallsCount   int              `json:"tool_calls_count"`
+	PromptTokens     int              `json:"prompt_tokens"`
+	CompletionTokens int              `json:"completion_tokens"`
+	CachedTokens     int              `json:"cached_tokens"`
+	DurationMs       int64            `json:"duration_ms"`
+	Provider         string           `json:"provider,omitempty"`
+	Model            string           `json:"model,omitempty"`
 }
 
 // TableName sets the SQLite table name.
@@ -55,7 +65,8 @@ type CreateSessionRequest struct {
 
 // SendMessageRequest sends a user prompt to an existing session.
 type SendMessageRequest struct {
-	Content string `json:"content" validate:"required"`
+	Content  string `json:"content" validate:"required"`
+	Language string `json:"language"`
 }
 
 // SendMessageResponse returns both saved messages for the turn.

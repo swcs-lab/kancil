@@ -9,6 +9,7 @@ import {
 } from 'vue-icons-plus/hi2'
 import { RiRobot2Line as Bot } from 'vue-icons-plus/ri'
 import AgentTraceBlock from '@/components/chat/AgentTraceBlock.vue'
+import ChatMarkdownRenderer from '@/components/chat/ChatMarkdownRenderer.vue'
 import ChatResultListBlock from '@/components/chat/ChatResultListBlock.vue'
 import ComposerControls from '@/components/chat/ComposerControls.vue'
 import WorkspaceLayout from '@/components/layout/WorkspaceLayout.vue'
@@ -19,6 +20,7 @@ const chatStore = useChatStore()
 const { language } = useLanguageStore()
 
 const promptInput = ref('')
+const composerRef = ref<HTMLTextAreaElement | null>(null)
 const chatScrollRef = ref<HTMLDivElement | null>(null)
 const isAutoScrollEnabled = ref(true)
 const copiedMessageId = ref<string | null>(null)
@@ -41,8 +43,23 @@ watch(
   { deep: true },
 )
 
+function resizeComposer() {
+  const el = composerRef.value
+  if (!el) return
+  el.style.height = 'auto'
+  el.style.height = `${Math.min(el.scrollHeight, 160)}px`
+}
+
+function handleComposerKeydown(e: KeyboardEvent) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault()
+    submitPrompt()
+  }
+}
+
 function appendTranscript(text: string) {
   promptInput.value = promptInput.value ? `${promptInput.value.trimEnd()} ${text}` : text
+  nextTick(resizeComposer)
 }
 
 function formatTokPerSec(tokens: number, durationMs: number): string {
@@ -54,6 +71,7 @@ function submitPrompt(customPrompt?: string) {
   const text = (customPrompt ?? promptInput.value).trim()
   if (!text) return
   promptInput.value = ''
+  nextTick(resizeComposer)
   isAutoScrollEnabled.value = true
   chatStore.sendMessage(text)
 }
@@ -99,7 +117,7 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
         </div>
 
         <form
-          class="flex items-center gap-2 rounded-full border border-slate-300/80 bg-[#f8fafc] p-2 shadow-sm transition focus-within:border-[#1d63dc] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#1d63dc]/15 dark:border-slate-700/80 dark:bg-slate-800/90 dark:focus-within:border-sky-500/70 dark:focus-within:bg-slate-800 dark:focus-within:ring-sky-500/20"
+          class="flex items-end gap-2 rounded-[26px] border border-slate-300/80 bg-[#f8fafc] p-2 shadow-sm transition focus-within:border-[#1d63dc] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#1d63dc]/15 dark:border-slate-700/80 dark:bg-slate-800/90 dark:focus-within:border-sky-500/70 dark:focus-within:bg-slate-800 dark:focus-within:ring-sky-500/20"
           @submit.prevent="submitPrompt()"
         >
           <button
@@ -110,11 +128,14 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
             <Plus class="size-4" />
           </button>
 
-          <input
+          <textarea
+            ref="composerRef"
             v-model="promptInput"
-            type="text"
+            rows="1"
             :placeholder="language('chat.composer.placeholder')"
-            class="h-9 min-w-0 flex-1 bg-transparent text-sm text-slate-800 outline-none placeholder:text-slate-400 dark:text-slate-100 dark:placeholder:text-slate-400"
+            class="max-h-40 min-h-[36px] min-w-0 flex-1 resize-none overflow-y-auto bg-transparent py-2 text-sm leading-5 text-slate-800 outline-none placeholder:text-slate-400 dark:text-slate-100 dark:placeholder:text-slate-400"
+            @input="resizeComposer"
+            @keydown="handleComposerKeydown"
           />
 
           <ComposerControls
@@ -155,9 +176,7 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
                     <h2 v-if="blk.heading" class="text-lg font-extrabold text-slate-800 dark:text-slate-100">
                       {{ blk.heading }}
                     </h2>
-                    <p v-if="blk.text" class="text-sm leading-relaxed text-slate-700 dark:text-slate-300">
-                      {{ blk.text }}
-                    </p>
+                    <ChatMarkdownRenderer v-if="blk.text" :content="blk.text" />
                   </div>
                 </template>
               </template>
@@ -167,9 +186,7 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
                 <h2 v-if="msg.heading" class="text-lg font-extrabold text-slate-800 dark:text-slate-100">
                   {{ msg.heading }}
                 </h2>
-                <p v-if="msg.text" class="text-sm leading-relaxed text-slate-700 dark:text-slate-300">
-                  {{ msg.text }}
-                </p>
+                <ChatMarkdownRenderer v-if="msg.text" :content="msg.text" />
               </template>
 
               <ul
@@ -246,7 +263,7 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
       <!-- Bottom Sticky Composer -->
       <div class="shrink-0 border-t border-slate-200/90 bg-[#f1f5f9] px-4 pt-3 pb-4 dark:border-slate-800/80 dark:bg-[#0f172a]">
         <form
-          class="mx-auto flex max-w-3xl items-center gap-2 rounded-full border border-slate-300/80 bg-[#f8fafc] p-2 shadow-xs focus-within:border-[#1d63dc] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#1d63dc]/15 dark:border-slate-700/80 dark:bg-slate-800/90 dark:focus-within:border-sky-500/70 dark:focus-within:bg-slate-800 dark:focus-within:ring-sky-500/20"
+          class="mx-auto flex max-w-3xl items-end gap-2 rounded-[26px] border border-slate-300/80 bg-[#f8fafc] p-2 shadow-xs focus-within:border-[#1d63dc] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#1d63dc]/15 dark:border-slate-700/80 dark:bg-slate-800/90 dark:focus-within:border-sky-500/70 dark:focus-within:bg-slate-800 dark:focus-within:ring-sky-500/20"
           @submit.prevent="submitPrompt()"
         >
           <button
@@ -257,11 +274,14 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
             <Plus class="size-4" />
           </button>
 
-          <input
+          <textarea
+            ref="composerRef"
             v-model="promptInput"
-            type="text"
+            rows="1"
             :placeholder="language('chat.composer.followup_placeholder')"
-            class="h-9 min-w-0 flex-1 bg-transparent text-sm text-slate-800 outline-none placeholder:text-slate-400 dark:text-slate-100 dark:placeholder:text-slate-400"
+            class="max-h-40 min-h-[36px] min-w-0 flex-1 resize-none overflow-y-auto bg-transparent py-2 text-sm leading-5 text-slate-800 outline-none placeholder:text-slate-400 dark:text-slate-100 dark:placeholder:text-slate-400"
+            @input="resizeComposer"
+            @keydown="handleComposerKeydown"
           />
 
           <ComposerControls

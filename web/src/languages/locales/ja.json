@@ -505,6 +505,9 @@
     },
     "context_menu": {
       "open": "開く",
+      "new_file": "新しいファイル",
+      "new_folder": "新しいフォルダー",
+      "rename_move": "名前の変更 / 移動",
       "close_tab": "タブを閉じる",
       "close_other_tabs": "他のタブを閉じる",
       "close_all_tabs": "すべてのタブを閉じる",
@@ -512,6 +515,15 @@
       "copy": "コピー",
       "paste": "貼り付け",
       "select_all": "すべて選択"
+    },
+    "explorer_modal": {
+      "new_file_title": "新しいファイルを作成",
+      "new_folder_title": "新しいフォルダーを作成",
+      "rename_title": "名前の変更 / 移動",
+      "path_hint": "プロジェクトフォルダー内の相対パスを入力してください。",
+      "path_placeholder": "例: src/utils/helper.ts",
+      "delete_title": "項目を削除",
+      "delete_message": "「{name}」を削除してもよろしいですか？この操作は取り消せません。"
     }
   }
 }

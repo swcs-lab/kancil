@@ -304,6 +304,64 @@ func (s *Service) SaveFile(root, relPath, content string) error {
 	return os.WriteFile(absFile, []byte(content), 0o600)
 }
 
+// CreateEntry creates a new file or directory inside root.
+func (s *Service) CreateEntry(root, relPath string, isDir bool) error {
+	baseRoot, err := s.resolveRoot(root)
+	if err != nil {
+		return err
+	}
+	absTarget, cleanRel, err := resolveSafePath(baseRoot, relPath)
+	if err != nil {
+		return err
+	}
+	if cleanRel == "" {
+		return errors.New("path is required")
+	}
+	if isDir {
+		return os.MkdirAll(absTarget, 0o755)
+	}
+	if err := os.MkdirAll(filepath.Dir(absTarget), 0o755); err != nil {
+		return err
+	}
+	if _, err := os.Stat(absTarget); err == nil {
+		return errors.New("file already exists")
+	}
+	return os.WriteFile(absTarget, []byte(""), 0o600)
+}
+
+// RenameOrMoveEntry renames or moves a file/folder inside root.
+func (s *Service) RenameOrMoveEntry(root, sourceRel, destRel string) error {
+	baseRoot, err := s.resolveRoot(root)
+	if err != nil {
+		return err
+	}
+	absSrc, cleanSrc, err := resolveSafePath(baseRoot, sourceRel)
+	if err != nil || cleanSrc == "" {
+		return errors.New("valid source path is required")
+	}
+	absDst, cleanDst, err := resolveSafePath(baseRoot, destRel)
+	if err != nil || cleanDst == "" {
+		return errors.New("valid destination path is required")
+	}
+	if err := os.MkdirAll(filepath.Dir(absDst), 0o755); err != nil {
+		return err
+	}
+	return os.Rename(absSrc, absDst)
+}
+
+// DeleteEntry removes a file or directory inside root.
+func (s *Service) DeleteEntry(root, relPath string) error {
+	baseRoot, err := s.resolveRoot(root)
+	if err != nil {
+		return err
+	}
+	absTarget, cleanRel, err := resolveSafePath(baseRoot, relPath)
+	if err != nil || cleanRel == "" {
+		return errors.New("cannot delete project root")
+	}
+	return os.RemoveAll(absTarget)
+}
+
 // GitStatus returns branch, ahead/behind, and changed file stats for the selected root.
 func (s *Service) GitStatus(ctx context.Context, root string) (model.GitStatusDTO, error) {
 	baseRoot, err := s.resolveRoot(root)

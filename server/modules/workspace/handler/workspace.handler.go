@@ -89,6 +89,40 @@ func (h *Handler) SaveFile(c *fiber.Ctx) error {
 	return response.Success(c, fiber.Map{"path": req.Path}, "Saved")
 }
 
+// CreateEntry creates a new file or folder inside root.
+func (h *Handler) CreateEntry(c *fiber.Ctx) error {
+	var req model.CreateEntryRequest
+	if err := c.BodyParser(&req); err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "invalid request body", "invalid_body")
+	}
+	if err := h.svc.CreateEntry(req.Root, req.Path, req.IsDir); err != nil {
+		return response.Error(c, fiber.StatusUnprocessableEntity, err.Error(), "workspace_create_failed")
+	}
+	return response.Created(c, fiber.Map{"path": req.Path}, "Created")
+}
+
+// RenameEntry renames or moves a file or folder inside root.
+func (h *Handler) RenameEntry(c *fiber.Ctx) error {
+	var req model.RenameEntryRequest
+	if err := c.BodyParser(&req); err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "invalid request body", "invalid_body")
+	}
+	if err := h.svc.RenameOrMoveEntry(req.Root, req.Source, req.Destination); err != nil {
+		return response.Error(c, fiber.StatusUnprocessableEntity, err.Error(), "workspace_rename_failed")
+	}
+	return response.Success(c, fiber.Map{"destination": req.Destination})
+}
+
+// DeleteEntry deletes a file or folder inside root.
+func (h *Handler) DeleteEntry(c *fiber.Ctx) error {
+	root := c.Query("root", "")
+	relPath := c.Query("path", "")
+	if err := h.svc.DeleteEntry(root, relPath); err != nil {
+		return response.Error(c, fiber.StatusUnprocessableEntity, err.Error(), "workspace_delete_failed")
+	}
+	return response.Success(c, fiber.Map{"deleted": true})
+}
+
 // GitStatus returns current branch and changed files for the target root.
 func (h *Handler) GitStatus(c *fiber.Ctx) error {
 	root := c.Query("root", "")

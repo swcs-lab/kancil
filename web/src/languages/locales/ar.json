@@ -505,6 +505,9 @@
     },
     "context_menu": {
       "open": "فتح",
+      "new_file": "ملف جديد",
+      "new_folder": "مجلد جديد",
+      "rename_move": "إعادة تسمية / نقل",
       "close_tab": "إغلاق التبويب",
       "close_other_tabs": "إغلاق التبويبات الأخرى",
       "close_all_tabs": "إغلاق كل التبويبات",
@@ -512,6 +515,15 @@
       "copy": "نسخ",
       "paste": "لصق",
       "select_all": "تحديد الكل"
+    },
+    "explorer_modal": {
+      "new_file_title": "إنشاء ملف جديد",
+      "new_folder_title": "إنشاء مجلد جديد",
+      "rename_title": "إعادة تسمية / نقل العنصر",
+      "path_hint": "أدخل مسارًا نسبيًا داخل مجلد المشروع.",
+      "path_placeholder": "مثال: src/utils/helper.ts",
+      "delete_title": "حذف العنصر",
+      "delete_message": "هل أنت متأكد أنك تريد حذف \"{name}\"؟ لا يمكن التراجع عن هذا الإجراء."
     }
   }
 }

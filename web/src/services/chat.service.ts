@@ -18,11 +18,20 @@ export const backendMessageSchema = z.object({
   created_at: z.string().optional().default(''),
 })
 
+export const chatToolRecordSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  input: z.string().optional().default(''),
+  output: z.string().optional().default(''),
+  status: z.string().optional().default('completed'),
+})
+
 export const chatTracePayloadSchema = z.object({
   thinking_steps: z.array(z.string()).nullable().optional().transform((v) => v ?? []),
   reasoning_chars: z.number().optional().default(0),
   thinking_chars: z.number().optional().default(0),
   tool_calls_count: z.number().optional().default(0),
+  tool_calls: z.array(chatToolRecordSchema).nullable().optional().transform((v) => v ?? []),
   prompt_tokens: z.number().optional().default(0),
   completion_tokens: z.number().optional().default(0),
   cached_tokens: z.number().optional().default(0),
@@ -66,9 +75,14 @@ export type BackendChatMessage = z.infer<typeof backendMessageSchema>
 export type ChatTracePayload = z.infer<typeof chatTracePayloadSchema>
 
 export interface StreamDeltaEvent {
-  item_type: 'thinking_delta' | 'reasoning_delta' | 'text_delta' | string
+  item_type: 'thinking_delta' | 'reasoning_delta' | 'text_delta' | 'tool_call' | 'tool_result' | string
   title: string
   content: string
+  tool_id?: string
+  tool_name?: string
+  tool_input?: string
+  tool_output?: string
+  tool_status?: string
 }
 
 export function parseTraceJSON(raw?: string): ChatTracePayload | null {
@@ -108,11 +122,11 @@ export const chatService = {
     return res.data
   },
 
-  async sendMessage(sessionId: string, content: string) {
+  async sendMessage(sessionId: string, content: string, language?: string) {
     const res = await parseResponse(
       http
         .post(`chats/${encodeURIComponent(sessionId)}/messages`, {
-          json: { content },
+          json: { content, language },
           timeout: 65000,
         })
         .json(),
@@ -124,8 +138,10 @@ export const chatService = {
   async streamMessage(
     sessionId: string,
     content: string,
+    language: string | undefined,
     callbacks: {
       onDelta?: (ev: StreamDeltaEvent) => void
+      onTrace?: (ev: StreamDeltaEvent) => void
       onDone?: (res: { user_message: BackendChatMessage; assistant_message: BackendChatMessage }) => void
       onError?: (err: string) => void
     },
@@ -133,7 +149,7 @@ export const chatService = {
     const resp = await fetch(`/api/v1/chats/${encodeURIComponent(sessionId)}/messages/stream`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ content }),
+      body: JSON.stringify({ content, language }),
     })
     if (!resp.ok || !resp.body) {
       throw new Error(`Stream request failed (${resp.status})`)
@@ -169,6 +185,8 @@ export const chatService = {
             const parsed: unknown = JSON.parse(payloadStr)
             if (currentEvent === 'delta') {
               callbacks.onDelta?.(parsed as StreamDeltaEvent)
+            } else if (currentEvent === 'trace') {
+              callbacks.onTrace?.(parsed as StreamDeltaEvent)
             } else if (currentEvent === 'done') {
               callbacks.onDone?.(
                 parsed as { user_message: BackendChatMessage; assistant_message: BackendChatMessage },

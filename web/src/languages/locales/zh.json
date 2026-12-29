@@ -505,6 +505,9 @@
     },
     "context_menu": {
       "open": "打开",
+      "new_file": "新建文件",
+      "new_folder": "新建文件夹",
+      "rename_move": "重命名 / 移动",
       "close_tab": "关闭标签页",
       "close_other_tabs": "关闭其他标签页",
       "close_all_tabs": "关闭所有标签页",
@@ -512,6 +515,15 @@
       "copy": "复制",
       "paste": "粘贴",
       "select_all": "全选"
+    },
+    "explorer_modal": {
+      "new_file_title": "新建文件",
+      "new_folder_title": "新建文件夹",
+      "rename_title": "重命名 / 移动项目",
+      "path_hint": "请输入项目文件夹内的相对路径。",
+      "path_placeholder": "例如：src/utils/helper.ts",
+      "delete_title": "删除项目",
+      "delete_message": "确定要删除“{name}”吗？此操作无法撤销。"
     }
   }
 }

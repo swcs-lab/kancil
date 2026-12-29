@@ -139,3 +139,17 @@ type SaveFileRequest struct {
 	Path    string `json:"path" validate:"required"`
 	Content string `json:"content"`
 }
+
+// CreateEntryRequest creates a new file or folder inside root.
+type CreateEntryRequest struct {
+	Root  string `json:"root"`
+	Path  string `json:"path" validate:"required"`
+	IsDir bool   `json:"is_dir"`
+}
+
+// RenameEntryRequest renames or moves a file or folder inside root.
+type RenameEntryRequest struct {
+	Root        string `json:"root"`
+	Source      string `json:"source" validate:"required"`
+	Destination string `json:"destination" validate:"required"`
+}

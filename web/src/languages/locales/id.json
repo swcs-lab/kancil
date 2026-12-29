@@ -505,6 +505,9 @@
     },
     "context_menu": {
       "open": "Buka",
+      "new_file": "File Baru",
+      "new_folder": "Folder Baru",
+      "rename_move": "Ubah Nama / Pindahkan",
       "close_tab": "Tutup Tab",
       "close_other_tabs": "Tutup Tab Lainnya",
       "close_all_tabs": "Tutup Semua Tab",
@@ -512,6 +515,15 @@
       "copy": "Salin",
       "paste": "Tempel",
       "select_all": "Pilih Semua"
+    },
+    "explorer_modal": {
+      "new_file_title": "Buat File Baru",
+      "new_folder_title": "Buat Folder Baru",
+      "rename_title": "Ubah Nama / Pindahkan Item",
+      "path_hint": "Masukkan jalur relatif di dalam folder proyek.",
+      "path_placeholder": "contoh: src/utils/helper.ts",
+      "delete_title": "Hapus Item",
+      "delete_message": "Apakah Anda yakin ingin menghapus \"{name}\"? Tindakan ini tidak dapat dibatalkan."
     }
   }
 }
