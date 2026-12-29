@@ -228,11 +228,11 @@ func (s *Service) GenerateSummary(ctx context.Context, req model.GenerateSummary
 	}
 
 	prompt := buildSummaryPrompt(req, modelName)
-	reply, err := generatePromptWithRetry(
+	reply, err := agent.GeneratePromptWithRetry(
 		llmCtx,
 		llm,
 		prompt,
-		fastCallOptions(2560, llms.WithTemperature(0.4)),
+		agent.FastCallOptions(2560, llms.WithTemperature(0.4)),
 		[]llms.CallOption{llms.WithMaxTokens(4096), llms.WithTemperature(0.4)},
 	)
 	if err != nil || strings.TrimSpace(reply) == "" {
@@ -576,7 +576,7 @@ func (s *Service) GeneratePersonaName(ctx context.Context, req model.PersonaAIRe
 		return model.PersonaAIResponse{}, err
 	}
 
-	langName := resolveSummaryLanguageName(req.Language)
+	langName := agent.ResolveLanguageName(req.Language)
 	draftPrompt := strings.TrimSpace(req.PersonaPrompt)
 	if draftPrompt == "" {
 		draftPrompt = "(empty — invent a completely fresh, original name)"
@@ -606,11 +606,11 @@ func (s *Service) GeneratePersonaName(ctx context.Context, req model.PersonaAIRe
 		langName, chosenStyle, draftPrompt, avoidClause,
 	)
 
-	reply, err := generatePromptWithRetry(
+	reply, err := agent.GeneratePromptWithRetry(
 		llmCtx,
 		llm,
 		prompt,
-		fastCallOptions(512, llms.WithTemperature(0.85)),
+		agent.FastCallOptions(512, llms.WithTemperature(0.85)),
 		[]llms.CallOption{llms.WithMaxTokens(1024), llms.WithTemperature(0.85)},
 	)
 	if err != nil {
@@ -645,7 +645,7 @@ func (s *Service) ImprovePersonaPrompt(ctx context.Context, req model.PersonaAIR
 		return model.PersonaAIResponse{}, err
 	}
 
-	langName := resolveSummaryLanguageName(req.Language)
+	langName := agent.ResolveLanguageName(req.Language)
 	personaName := strings.TrimSpace(req.PersonaName)
 	if personaName == "" {
 		personaName = "Kancil Assistant"
@@ -658,11 +658,11 @@ func (s *Service) ImprovePersonaPrompt(ctx context.Context, req model.PersonaAIR
 		langName, personaName, strings.TrimSpace(req.PersonaPrompt), langName,
 	)
 
-	improved, err := generatePromptWithRetry(
+	improved, err := agent.GeneratePromptWithRetry(
 		llmCtx,
 		llm,
 		prompt,
-		fastCallOptions(1024),
+		agent.FastCallOptions(1024),
 		[]llms.CallOption{llms.WithMaxTokens(2048)},
 	)
 	if err != nil {
@@ -673,61 +673,6 @@ func (s *Service) ImprovePersonaPrompt(ctx context.Context, req model.PersonaAIR
 		return model.PersonaAIResponse{}, errors.New("model returned an empty system prompt")
 	}
 	return model.PersonaAIResponse{Prompt: improved}, nil
-}
-
-func stripThinkingTags(s string) string {
-	for {
-		start := strings.Index(s, "<think>")
-		if start == -1 {
-			break
-		}
-		end := strings.Index(s[start:], "</think>")
-		if end == -1 {
-			s = s[:start]
-			break
-		}
-		s = s[:start] + s[start+end+len("</think>"):]
-	}
-	return strings.TrimSpace(s)
-}
-
-func fastCallOptions(maxTokens int, extra ...llms.CallOption) []llms.CallOption {
-	opts := []llms.CallOption{
-		llms.WithThinkingEffort(llms.ThinkingEffortLow),
-		llms.WithReturnThinking(false),
-		llms.WithMaxTokens(maxTokens),
-	}
-	return append(opts, extra...)
-}
-
-func generatePromptWithRetry(
-	ctx context.Context,
-	llm llms.Model,
-	prompt string,
-	primaryOpts []llms.CallOption,
-	fallbackOpts []llms.CallOption,
-) (string, error) {
-	reply, err := llms.GenerateFromSinglePrompt(ctx, llm, prompt, primaryOpts...)
-	if err == nil {
-		if cleaned := stripThinkingTags(reply); cleaned != "" {
-			return cleaned, nil
-		}
-	}
-	if ctx.Err() != nil {
-		if err != nil {
-			return "", err
-		}
-		return "", ctx.Err()
-	}
-
-	retryReply, retryErr := llms.GenerateFromSinglePrompt(ctx, llm, prompt, fallbackOpts...)
-	if retryErr != nil {
-		if err != nil {
-			return "", err
-		}
-		return "", retryErr
-	}
-	return stripThinkingTags(retryReply), nil
 }
 
 func countNonSpaceRunes(s string) int {
@@ -776,7 +721,7 @@ func buildSummaryPrompt(req model.GenerateSummaryRequest, modelName string) stri
 		importsLine = strings.Join(importNames, ", ")
 	}
 
-	langName := resolveSummaryLanguageName(req.Language)
+	langName := agent.ResolveLanguageName(req.Language)
 
 	return fmt.Sprintf(
 		"You are Kancil AI. Write a concise, complete onboarding summary in %s using ONLY the exact 5-section + Launch Readiness structure below.\n"+
@@ -802,23 +747,6 @@ func buildSummaryPrompt(req model.GenerateSummaryRequest, modelName string) stri
 			"Respond ONLY in %s.",
 		langName, langName, langName, providerLabel, modelName, embedInfo, persona, personaPrompt, importsLine, access, langName,
 	)
-}
-
-func resolveSummaryLanguageName(code string) string {
-	switch strings.ToLower(strings.TrimSpace(code)) {
-	case "id":
-		return "Indonesian"
-	case "zh":
-		return "Chinese (Simplified)"
-	case "ja":
-		return "Japanese"
-	case "ar":
-		return "Arabic"
-	case "ru":
-		return "Russian"
-	default:
-		return "English"
-	}
 }
 
 func buildFallbackSummary(req model.GenerateSummaryRequest, modelName string) string {

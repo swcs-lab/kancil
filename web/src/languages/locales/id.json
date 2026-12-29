@@ -630,7 +630,7 @@
       "delete_account_title": "Hapus Akun",
       "delete_account_message": "Apakah Anda yakin ingin menghapus akun '{name}'?",
       "edit_router": "Edit Router",
-      "router_prompt_hint": "{count} karakter (minimal 10 karakter untuk perbaiki dengan AI)",
+      "router_prompt_hint": "{count} karakter (isi Router Name atau minimal 10 karakter untuk Improve AI)",
       "fallback_title": "Fallback",
       "fallback_mode_label": "Aksi Fallback",
       "fallback_target_router_label": "Router Tujuan",

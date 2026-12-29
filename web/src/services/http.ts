@@ -1,4 +1,4 @@
-import ky from 'ky'
+import ky, { isHTTPError } from 'ky'
 import type { z } from 'zod'
 
 export const http = ky.create({
@@ -16,6 +16,25 @@ export const http = ky.create({
             request.headers.set('Authorization', `Bearer ${token}`)
           }
         }
+      },
+    ],
+    beforeError: [
+      async ({ error }) => {
+        if (isHTTPError(error)) {
+          try {
+            const data = (await error.response.clone().json()) as {
+              message?: string
+              error?: string
+            }
+            const msg = data?.message?.trim() || data?.error?.trim()
+            if (msg) {
+              error.message = msg
+            }
+          } catch {
+            // keep default HTTPError message if response body is not JSON
+          }
+        }
+        return error
       },
     ],
   },

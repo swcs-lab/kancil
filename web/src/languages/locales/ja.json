@@ -630,7 +630,7 @@
       "delete_account_title": "アカウントを削除",
       "delete_account_message": "アカウント「{name}」を削除してもよろしいですか？",
       "edit_router": "ルーターを編集",
-      "router_prompt_hint": "{count} 文字（AI改善には最低10文字必要です）",
+      "router_prompt_hint": "{count} 文字（ルーター名を入力するか最低10文字でAI生成・改善できます）",
       "fallback_title": "フォールバック",
       "fallback_mode_label": "フォールバック動作",
       "fallback_target_router_label": "移行先ルーター",
