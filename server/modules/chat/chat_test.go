@@ -175,4 +175,41 @@ func TestOrchestratorSelectionAndFailoverChain(t *testing.T) {
 	if chainCands[2].RouterPrompt != "Handle research tasks." {
 		t.Fatalf("expected fallback candidate to carry target router prompt, got %q", chainCands[2].RouterPrompt)
 	}
+
+	// 3. Orchestrator picks General for greeting when prompt specifies General
+	matchedGeneral, err := service.SelectRouterWithOrchestrator(ctx, &mockOrchestratorLLM{reply: "General"}, []modelsModel.ModelRouter{codingRouter, {
+		ID:           "r-general",
+		Name:         "General",
+		SystemPrompt: "Everyday conversation and broad questions.",
+		Entries:      []modelsModel.ModelRouterEntry{{ID: "eg", RouterID: "r-general", ProviderID: 2, ProviderType: "command_code", ModelName: "stealth/crux-alpha:free", EffortLevel: "xhigh"}},
+	}}, "halo", "low")
+	if err != nil || matchedGeneral == nil || matchedGeneral.Name != "General" {
+		t.Fatalf("expected General router for greeting, got %+v (err=%v)", matchedGeneral, err)
+	}
+
+	// 4. Cascade orchestrator resolution works even when settings & ai_providers.model_name are both blank
+	provBlank := setupModel.AIProvider{ID: 8, ProviderType: "command_code", ModelName: "", IsActive: true}
+	generalRouter := modelsModel.ModelRouter{
+		ID:           "r-general",
+		Name:         "General",
+		SystemPrompt: "Everyday conversation",
+		Entries:      []modelsModel.ModelRouterEntry{{ID: "eg", RouterID: "r-general", ProviderID: 8, ProviderType: "command_code", ModelName: "stealth/crux-alpha:free", EffortLevel: "xhigh"}},
+	}
+	codingBlank := modelsModel.ModelRouter{
+		ID:           "r-coding",
+		Name:         "Coding",
+		SystemPrompt: "Coding",
+		Entries:      []modelsModel.ModelRouterEntry{{ID: "ec", RouterID: "r-coding", ProviderID: 8, ProviderType: "command_code", ModelName: "deepseek/deepseek-v4.1-flash", EffortLevel: "high"}},
+	}
+	orchProv, orchModel, orchEff := service.ResolveOrchestratorFromData(
+		[]setupModel.AIProvider{provBlank},
+		[]modelsModel.ModelRouter{codingBlank, generalRouter},
+		0, "", "", "",
+	)
+	if orchProv == nil || orchModel != "stealth/crux-alpha:free" || orchEff != "low" {
+		t.Fatalf("expected cascaded orchestrator stealth/crux-alpha:free with low effort, got prov=%+v model=%q eff=%q", orchProv, orchModel, orchEff)
+	}
+	if fb := service.FindFallbackGeneralRouter([]modelsModel.ModelRouter{codingBlank, generalRouter}); fb == nil || fb.Name != "General" {
+		t.Fatalf("expected fallback general router 'General', got %+v", fb)
+	}
 }

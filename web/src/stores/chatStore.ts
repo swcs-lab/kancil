@@ -566,7 +566,11 @@ export const useChatStore = defineStore('chat', () => {
       }
     }
 
-    target.messages.push({
+    const sid = target.id
+    const getReactiveSession = () => sessions.value.find((s) => s.id === sid)
+    const reactiveSession = getReactiveSession()
+
+    reactiveSession?.messages.push({
       id: `u-${Date.now()}`,
       role: 'user',
       text,
@@ -603,29 +607,31 @@ export const useChatStore = defineStore('chat', () => {
       },
       createdAt: 'Just now',
     }
-    target.messages.push(assistantMsg)
+    getReactiveSession()?.messages.push(assistantMsg)
     isResponding.value = true
 
     const activeRoute = { routerName: '', provider: '', model: '' }
-    const getMsg = () => target.messages.find((m) => m.id === msgId)
+    const getMsg = () => getReactiveSession()?.messages.find((m) => m.id === msgId)
 
     const titlePromise =
       isFirstPrompt && currentTabId
         ? chatService
-            .generateTitle(target.id, text, languageCode)
+            .generateTitle(sid, text, languageCode)
             .then((newTitle) => {
-              target.title = newTitle
+              const s = getReactiveSession()
+              if (s) s.title = newTitle
               tabStore.setTabTitleGenerating(currentTabId, false, newTitle)
             })
             .catch(() => {
               const fallback = text.length > 32 ? `${text.slice(0, 32)}...` : text
-              target.title = fallback
+              const s = getReactiveSession()
+              if (s) s.title = fallback
               tabStore.setTabTitleGenerating(currentTabId, false, fallback)
             })
         : Promise.resolve()
 
     const replyPromise = chatService
-      .streamMessage(target.id, text, languageCode, {
+      .streamMessage(sid, text, languageCode, {
         executionMode: executionMode.value,
         onDelta: (ev) => {
           const current = getMsg()

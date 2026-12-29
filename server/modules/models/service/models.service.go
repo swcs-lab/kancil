@@ -468,6 +468,20 @@ func (s *Service) GetOrchestratorSetting(ctx context.Context) (model.Orchestrato
 			}
 		}
 	}
+	if dto.ModelName == "" {
+		var entry model.ModelRouterEntry
+		if err := s.db.WithContext(ctx).
+			Where("(provider_id = ? OR provider_type = ?) AND model_name <> ''", dto.ProviderID, dto.ProviderType).
+			Order("sort_order asc, created_at asc").
+			First(&entry).Error; err == nil {
+			dto.ModelName = strings.TrimSpace(entry.ModelName)
+		} else if err := s.db.WithContext(ctx).
+			Where("model_name <> ''").
+			Order("sort_order asc, created_at asc").
+			First(&entry).Error; err == nil {
+			dto.ModelName = strings.TrimSpace(entry.ModelName)
+		}
+	}
 	return dto, nil
 }
 

@@ -686,28 +686,30 @@ func SelectRouterWithOrchestrator(
 	if orchLLM == nil || len(routers) == 0 {
 		return nil, nil
 	}
-	var sb strings.Builder
-	sb.WriteString("Available specialist routers:\n")
-	for _, r := range routers {
-		fmt.Fprintf(&sb, "- %s: %s\n", r.Name, strings.TrimSpace(r.SystemPrompt))
-	}
-	sb.WriteString("\nUser prompt:\n" + userPrompt + "\n\n")
-	sb.WriteString("Compare the user prompt against all available routers above. ")
-	sb.WriteString("If one clearly fits, reply ONLY with that exact router name. ")
-	sb.WriteString("If NONE of the routers fits this request (for example general chitchat or unrelated topics), reply ONLY \"NONE\".")
-
 	effort := toThinkingEffort(orchEffort)
 	if effort == "" {
 		effort = llms.ThinkingEffortLow
 	}
+	var sb strings.Builder
+	sb.WriteString("Available routers:\n")
+	for _, r := range routers {
+		fmt.Fprintf(&sb, "- %s: %s\n", r.Name, strings.TrimSpace(r.SystemPrompt))
+	}
+	sb.WriteString("\nUser prompt:\n" + userPrompt + "\n\n")
+	sb.WriteString("Instructions:\n")
+	sb.WriteString("- Classify the user prompt carefully against each router's name and description.\n")
+	sb.WriteString("- Casual greetings, small talk, or everyday questions without coding/technical work (e.g. \"halo\", \"hi\", \"hello\", \"apa kabar\") MUST NOT route to specialized coding routers like \"Coding\"; choose a general/everyday router (such as \"General\") if listed, or reply \"NONE\" if only narrow specialist routers exist.\n")
+	sb.WriteString("- Choose a domain specialist router ONLY when the user prompt clearly asks for that domain.\n")
+	sb.WriteString("- Reply ONLY with the exact matching router name from the list above, or \"NONE\".")
+
 	primaryOpts := []llms.CallOption{
 		llms.WithThinkingEffort(effort),
 		llms.WithReturnThinking(false),
-		llms.WithMaxTokens(512),
+		llms.WithMaxTokens(1024),
 		llms.WithTemperature(0),
 	}
 	fallbackOpts := []llms.CallOption{
-		llms.WithMaxTokens(1024),
+		llms.WithMaxTokens(2048),
 		llms.WithTemperature(0),
 	}
 	resp, err := agent.GeneratePromptWithRetry(ctx, orchLLM, sb.String(), primaryOpts, fallbackOpts)
@@ -838,17 +840,102 @@ func BuildExecutionCandidates(
 	return cands
 }
 
+// ResolveOrchestratorFromData determines which provider, model, and effort level execute orchestrator classification.
+// If explicit orchestrator settings or provider default models are empty, it cascades to configured router entries
+// so classification still runs rather than bypassing the orchestrator.
+func ResolveOrchestratorFromData(
+	activeProviders []setupModel.AIProvider,
+	validRouters []modelsModel.ModelRouter,
+	savedProviderID uint,
+	savedProviderType, savedModelName, savedEffort string,
+) (*setupModel.AIProvider, string, string) {
+	if len(activeProviders) == 0 {
+		return nil, "", "low"
+	}
+	provByID := make(map[uint]setupModel.AIProvider, len(activeProviders))
+	provByType := make(map[string]setupModel.AIProvider, len(activeProviders))
+	for _, p := range activeProviders {
+		provByID[p.ID] = p
+		provByType[p.ProviderType] = p
+	}
+
+	eff := strings.TrimSpace(savedEffort)
+	if eff == "" {
+		eff = "low"
+	}
+
+	// 1. Saved orchestrator setting with explicit provider & model
+	if savedModel := strings.TrimSpace(savedModelName); savedModel != "" {
+		if p, ok := provByID[savedProviderID]; ok {
+			return &p, savedModel, eff
+		}
+		if p, ok := provByType[strings.TrimSpace(savedProviderType)]; ok {
+			return &p, savedModel, eff
+		}
+	}
+
+	// 2. Saved orchestrator provider's default model or any active provider with a default model
+	if p, ok := provByID[savedProviderID]; ok && strings.TrimSpace(p.ModelName) != "" {
+		return &p, strings.TrimSpace(p.ModelName), eff
+	}
+	if p, ok := provByType[strings.TrimSpace(savedProviderType)]; ok && strings.TrimSpace(p.ModelName) != "" {
+		return &p, strings.TrimSpace(p.ModelName), eff
+	}
+	for i := range activeProviders {
+		if strings.TrimSpace(activeProviders[i].ModelName) != "" {
+			return &activeProviders[i], strings.TrimSpace(activeProviders[i].ModelName), eff
+		}
+	}
+
+	// 3. Cascade to active router entries (prefer non-coding / general router entries first)
+	pickFromRouters := func(preferGeneral bool) (*setupModel.AIProvider, string) {
+		for _, r := range validRouters {
+			lower := strings.ToLower(strings.TrimSpace(r.Name))
+			isGen := strings.Contains(lower, "general") || strings.Contains(lower, "default") || strings.Contains(lower, "chat")
+			if preferGeneral != isGen {
+				continue
+			}
+			for _, e := range r.Entries {
+				if strings.TrimSpace(e.ModelName) == "" {
+					continue
+				}
+				if p, ok := provByID[e.ProviderID]; ok {
+					return &p, strings.TrimSpace(e.ModelName)
+				}
+				if p, ok := provByType[e.ProviderType]; ok {
+					return &p, strings.TrimSpace(e.ModelName)
+				}
+			}
+		}
+		return nil, ""
+	}
+	if p, m := pickFromRouters(true); p != nil && m != "" {
+		return p, m, eff
+	}
+	if p, m := pickFromRouters(false); p != nil && m != "" {
+		return p, m, eff
+	}
+
+	return &activeProviders[0], "", eff
+}
+
+// FindFallbackGeneralRouter selects a non-specialist ("General" / "Default") router when orchestrator LLM classification
+// is unavailable, avoiding blindly routing everyday prompts to coding specialists.
+func FindFallbackGeneralRouter(validRouters []modelsModel.ModelRouter) *modelsModel.ModelRouter {
+	for i := range validRouters {
+		lower := strings.ToLower(strings.TrimSpace(validRouters[i].Name))
+		if strings.Contains(lower, "general") || strings.Contains(lower, "default") {
+			return &validRouters[i]
+		}
+	}
+	return nil
+}
+
 func (s *Service) resolveExecutionPlan(ctx context.Context, userPrompt string, usages *[]model.ChatModelUsage) []ModelCandidate {
 	var activeProviders []setupModel.AIProvider
 	_ = s.db.WithContext(ctx).Where("is_active = ?", true).Order("id asc").Find(&activeProviders).Error
 	if len(activeProviders) == 0 {
 		return nil
-	}
-	provByType := make(map[string]setupModel.AIProvider, len(activeProviders))
-	provByID := make(map[uint]setupModel.AIProvider, len(activeProviders))
-	for _, p := range activeProviders {
-		provByType[p.ProviderType] = p
-		provByID[p.ID] = p
 	}
 
 	var routers []modelsModel.ModelRouter
@@ -872,47 +959,46 @@ func (s *Service) resolveExecutionPlan(ctx context.Context, userPrompt string, u
 	_ = s.db.WithContext(ctx).First(&orchModel, "key = ?", "orchestrator_model_name").Error
 	_ = s.db.WithContext(ctx).First(&orchEffort, "key = ?", "orchestrator_effort").Error
 	orchPID, _ := strconv.ParseUint(strings.TrimSpace(orchIDSetting.Value), 10, 64)
-	orchProv, hasOrchProv := provByID[uint(orchPID)]
-	if !hasOrchProv {
-		orchProv, hasOrchProv = provByType[strings.TrimSpace(orchType.Value)]
-	}
-	var orchProvPtr *setupModel.AIProvider
-	orchModelName := strings.TrimSpace(orchModel.Value)
-	if hasOrchProv {
-		orchProvPtr = &orchProv
-		if orchModelName == "" {
-			orchModelName = strings.TrimSpace(orchProv.ModelName)
-		}
-	}
+
+	orchProvPtr, orchModelName, resolvedEffort := ResolveOrchestratorFromData(
+		activeProviders,
+		validRouters,
+		uint(orchPID),
+		orchType.Value,
+		orchModel.Value,
+		orchEffort.Value,
+	)
 
 	var matched *modelsModel.ModelRouter
 	if len(validRouters) > 0 {
-		if hasOrchProv && orchModelName != "" {
+		if orchProvPtr != nil && orchModelName != "" {
 			orchCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
 			defer cancel()
 			if orchLLM, err := agent.NewLLM(orchCtx, agent.ProviderConfig{
-				ProviderType: orchProv.ProviderType,
-				APIKey:       orchProv.APIKey,
-				BaseURL:      orchProv.BaseURL,
+				ProviderType: orchProvPtr.ProviderType,
+				APIKey:       orchProvPtr.APIKey,
+				BaseURL:      orchProvPtr.BaseURL,
 				ModelName:    orchModelName,
 			}); err == nil {
-				recordModelUsage(usages, "Orchestrator", orchProv.ProviderType, orchModelName)
-				selectedRouter, selErr := SelectRouterWithOrchestrator(orchCtx, orchLLM, validRouters, userPrompt, orchEffort.Value)
+				recordModelUsage(usages, "Orchestrator", orchProvPtr.ProviderType, orchModelName)
+				selectedRouter, selErr := SelectRouterWithOrchestrator(orchCtx, orchLLM, validRouters, userPrompt, resolvedEffort)
 				if selErr == nil {
-					// Keep matched as nil when orchestrator returns NONE so direct orchestrator execution runs
 					matched = selectedRouter
 				} else {
-					matched = &validRouters[0]
+					matched = FindFallbackGeneralRouter(validRouters)
 				}
 			} else {
-				matched = &validRouters[0]
+				matched = FindFallbackGeneralRouter(validRouters)
 			}
 		} else {
+			matched = FindFallbackGeneralRouter(validRouters)
+		}
+		if matched == nil && orchModelName == "" {
 			matched = &validRouters[0]
 		}
 	}
 
-	return BuildExecutionCandidates(activeProviders, routers, matched, orchProvPtr, orchModelName, orchEffort.Value)
+	return BuildExecutionCandidates(activeProviders, routers, matched, orchProvPtr, orchModelName, resolvedEffort)
 }
 
 func (s *Service) generateAssistantTurn(ctx context.Context, projectPath, reqLang, executionMode, command, skillContext string, history []model.ChatMessage, onEvent StreamEventFunc) (string, model.ChatTracePayload) {

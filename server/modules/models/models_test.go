@@ -370,3 +370,46 @@ func TestGenerateRouterNameUniqueness(t *testing.T) {
 		t.Fatalf("expected fallback disambiguation 'Coding 3', got %q", got)
 	}
 }
+
+func TestGetOrchestratorSettingCascadesFromRouterEntry(t *testing.T) {
+	db, err := config.NewDatabase(":memory:")
+	if err != nil {
+		t.Fatalf("open memory db: %v", err)
+	}
+	svc := service.New(db)
+	ctx := context.Background()
+
+	prov, err := svc.SaveProvider(ctx, model.SaveProviderConfigRequest{
+		ProviderType: "command_code",
+		Label:        "Command Code",
+		APIKey:       "cc-key",
+		ModelName:    "",
+		IsActive:     true,
+	})
+	if err != nil {
+		t.Fatalf("save provider: %v", err)
+	}
+	rt, err := svc.CreateRouter(ctx, model.CreateRouterRequest{
+		Name:         "General",
+		SystemPrompt: "Everyday chat",
+	})
+	if err != nil {
+		t.Fatalf("create router: %v", err)
+	}
+	if _, err := svc.AddRouterEntry(ctx, rt.ID, model.AddRouterEntryRequest{
+		ProviderID:   prov.ID,
+		ProviderType: prov.ProviderType,
+		ModelName:    "stealth/crux-alpha:free",
+		EffortLevel:  "xhigh",
+	}); err != nil {
+		t.Fatalf("add router entry: %v", err)
+	}
+
+	orch, err := svc.GetOrchestratorSetting(ctx)
+	if err != nil {
+		t.Fatalf("get orchestrator: %v", err)
+	}
+	if orch.ModelName != "stealth/crux-alpha:free" || orch.EffortLevel != "low" {
+		t.Fatalf("expected cascaded model stealth/crux-alpha:free and low effort, got %+v", orch)
+	}
+}
