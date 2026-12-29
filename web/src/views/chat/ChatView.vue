@@ -53,10 +53,11 @@ const skillTokenMatch = computed(() => {
 
 const skillMatches = computed(() => {
   if (skillTokenMatch.value === null) return []
-  const q = skillTokenMatch.value.replace(/^skill\//i, '').toLowerCase()
+  const raw = skillTokenMatch.value.toLowerCase()
+  const q = 'skill/'.startsWith(raw) ? '' : raw.replace(/^skill\//i, '')
   const items = setupStore.status?.imported_items ?? []
   return items
-    .filter((i) => i.kind === 'skill' && i.enabled !== false && Boolean(i.slug))
+    .filter((i) => i.kind === 'skill' && i.enabled !== false && Boolean(i.slug || i.name))
     .filter(
       (i) =>
         !q ||
