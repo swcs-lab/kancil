@@ -638,7 +638,8 @@
       "fallback_router": "Ke Route Lain",
       "fallback_orchestrator": "Dengan Orkestrator",
       "move_up": "Geser ke atas",
-      "move_down": "Geser ke bawah"
+      "move_down": "Geser ke bawah",
+      "select_section_prompt": "Pilih Providers, Routers, atau Setting dari menu di sebelah kiri untuk mengelola konfigurasi model."
     }
   }
 }

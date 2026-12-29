@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import {
   HiOutlineArrowDown as ArrowDown,
   HiOutlineArrowUp as ArrowUp,
   HiOutlineChevronRight as ChevronRight,
   HiOutlineCog6Tooth as Cog,
+  HiOutlineCpuChip as CpuIcon,
   HiOutlinePencilSquare as EditIcon,
   HiOutlinePlus as Plus,
   HiOutlineServerStack as ServerStack,
@@ -32,13 +34,25 @@ import {
   type EffortLevel,
 } from '@/utils/providersCatalog'
 
-type ModelsSubTab = 'providers' | 'routers' | 'setting'
+type ModelsSubTab = 'providers' | 'routers' | 'setting' | null
 
+const route = useRoute()
+const router = useRouter()
 const languageStore = useLanguageStore()
 const { language } = languageStore
 const { showToast } = useToastStore()
 
-const activeSubTab = ref<ModelsSubTab>('providers')
+const activeSubTab = computed<ModelsSubTab>(() => {
+  if (route.path === '/model/providers') return 'providers'
+  if (route.path === '/model/routers') return 'routers'
+  if (route.path === '/model/setting') return 'setting'
+  return null
+})
+
+function openSubSection(tab: Exclude<ModelsSubTab, null>) {
+  void router.push(`/model/${tab}`)
+}
+
 const loading = ref(false)
 
 // Providers (Multi-account) state
@@ -370,11 +384,14 @@ async function handleImproveRouterPrompt() {
       system_prompt: routerModalForm.system_prompt.trim(),
       language: languageStore.languageCode,
     })
-    if (improved) {
-      routerModalForm.system_prompt = improved
-      lastImprovedRouterPrompt.value = improved.trim()
-      lastImprovedRouterName.value = routerModalForm.name.trim()
+    const trimmedImproved = improved?.trim() ?? ''
+    if (!trimmedImproved || trimmedImproved === routerModalForm.system_prompt.trim()) {
+      routerModalError.value = language('common.status.error')
+      return
     }
+    routerModalForm.system_prompt = trimmedImproved
+    lastImprovedRouterPrompt.value = trimmedImproved
+    lastImprovedRouterName.value = routerModalForm.name.trim()
   } catch (err) {
     routerModalError.value = err instanceof Error ? err.message : language('common.status.error')
   } finally {
@@ -813,8 +830,22 @@ function resolveAccountLabel(entry: ModelRouterEntry): string {
   return PROVIDERS.find((p) => p.id === entry.provider_type)?.label ?? entry.provider_type
 }
 
+const providersLoaded = ref(false)
 const routersLoaded = ref(false)
 const orchestratorLoaded = ref(false)
+
+async function ensureProvidersLoaded() {
+  if (providersLoaded.value) return
+  loading.value = true
+  try {
+    configuredProviders.value = await modelsService.listProviders()
+    providersLoaded.value = true
+  } catch {
+    // ignore transient fetch error
+  } finally {
+    loading.value = false
+  }
+}
 
 async function selectProviderType(providerId: string) {
   selectedProviderType.value = providerId
@@ -824,6 +855,7 @@ async function selectProviderType(providerId: string) {
       ...configuredProviders.value.filter((p) => p.provider_type !== providerId),
       ...list,
     ]
+    providersLoaded.value = true
   } catch {
     // ignore transient fetch error
   }
@@ -862,26 +894,24 @@ async function ensureOrchestratorLoaded() {
   }
 }
 
-watch(activeSubTab, (tab) => {
-  if (tab === 'routers') {
-    void ensureRoutersLoaded()
+async function loadTabData(tab: ModelsSubTab) {
+  if (tab === 'providers') {
+    await ensureProvidersLoaded()
+  } else if (tab === 'routers') {
+    await Promise.all([ensureProvidersLoaded(), ensureRoutersLoaded()])
   } else if (tab === 'setting') {
-    void ensureOrchestratorLoaded()
-  }
-})
-
-async function loadInitialProviders() {
-  loading.value = true
-  try {
-    configuredProviders.value = await modelsService.listProviders()
-  } finally {
-    loading.value = false
+    await ensureProvidersLoaded()
+    await ensureOrchestratorLoaded()
   }
 }
 
-onMounted(() => {
-  void loadInitialProviders()
-})
+watch(
+  activeSubTab,
+  (tab) => {
+    void loadTabData(tab)
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
@@ -901,7 +931,7 @@ onMounted(() => {
                 ? 'bg-sky-100/80 text-[#1d63dc] dark:bg-slate-800 dark:text-sky-300'
                 : 'text-slate-600 hover:bg-slate-200/60 dark:text-slate-300 dark:hover:bg-slate-800/70'
             "
-            @click="activeSubTab = 'providers'"
+            @click="openSubSection('providers')"
           >
             <ServerStack class="size-4 shrink-0" />
             <span>{{ language('workspace.models.tab_providers') }}</span>
@@ -915,7 +945,7 @@ onMounted(() => {
                 ? 'bg-sky-100/80 text-[#1d63dc] dark:bg-slate-800 dark:text-sky-300'
                 : 'text-slate-600 hover:bg-slate-200/60 dark:text-slate-300 dark:hover:bg-slate-800/70'
             "
-            @click="activeSubTab = 'routers'"
+            @click="openSubSection('routers')"
           >
             <RouteIcon class="size-4 shrink-0" />
             <span>{{ language('workspace.models.tab_routers') }}</span>
@@ -929,7 +959,7 @@ onMounted(() => {
                 ? 'bg-sky-100/80 text-[#1d63dc] dark:bg-slate-800 dark:text-sky-300'
                 : 'text-slate-600 hover:bg-slate-200/60 dark:text-slate-300 dark:hover:bg-slate-800/70'
             "
-            @click="activeSubTab = 'setting'"
+            @click="openSubSection('setting')"
           >
             <Cog class="size-4 shrink-0" />
             <span>{{ language('workspace.models.tab_setting') }}</span>
@@ -1251,7 +1281,7 @@ onMounted(() => {
       </div>
 
       <!-- TAB 3: SETTING (Orchestrator Model via DynamicForm) -->
-      <main v-else class="flex-1 overflow-y-auto p-6">
+      <main v-else-if="activeSubTab === 'setting'" class="flex-1 overflow-y-auto p-6">
         <div class="mx-auto max-w-xl space-y-5">
           <div>
             <h1 class="text-lg font-extrabold text-slate-800 dark:text-slate-100">
@@ -1279,6 +1309,21 @@ onMounted(() => {
               </button>
             </div>
           </div>
+        </div>
+      </main>
+
+      <!-- /models Unselected Landing Prompt -->
+      <main v-else class="flex flex-1 items-center justify-center overflow-y-auto p-8">
+        <div class="flex max-w-md flex-col items-center gap-3 rounded-2xl border border-dashed border-slate-200/90 bg-[#f8fafc] p-10 text-center dark:border-slate-800 dark:bg-slate-900/50">
+          <div class="flex size-11 items-center justify-center rounded-xl bg-slate-200/70 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+            <CpuIcon class="size-5" />
+          </div>
+          <h2 class="text-sm font-bold text-slate-800 dark:text-slate-100">
+            {{ language('workspace.models.title') }}
+          </h2>
+          <p class="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+            {{ language('workspace.models.select_section_prompt') }}
+          </p>
         </div>
       </main>
     </div>

@@ -638,7 +638,8 @@
       "fallback_router": "转到其他路由",
       "fallback_orchestrator": "使用编排器",
       "move_up": "上移",
-      "move_down": "下移"
+      "move_down": "下移",
+      "select_section_prompt": "请从左侧菜单选择 Providers、Routers 或 Setting 来配置您的模型。"
     }
   }
 }

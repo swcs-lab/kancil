@@ -638,7 +638,8 @@
       "fallback_router": "К другому маршруту",
       "fallback_orchestrator": "Через оркестратор",
       "move_up": "Переместить вверх",
-      "move_down": "Переместить вниз"
+      "move_down": "Переместить вниз",
+      "select_section_prompt": "Выберите Providers, Routers или Setting в меню слева для настройки моделей."
     }
   }
 }

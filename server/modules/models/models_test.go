@@ -6,6 +6,8 @@ import (
 	"testing"
 	"unicode/utf8"
 
+	"github.com/tmc/langchaingo/llms"
+
 	"kancil/server/config"
 	"kancil/server/modules/models/model"
 	"kancil/server/modules/models/service"
@@ -295,5 +297,51 @@ func TestRouterPromptMaxLengthAndClamp(t *testing.T) {
 	}
 	if !strings.HasSuffix(clamped, ".") {
 		t.Fatalf("expected sentence-boundary clamp ending with '.', got %q", clamped)
+	}
+}
+
+type mockRouterPromptLLM struct {
+	reply string
+}
+
+func (m *mockRouterPromptLLM) GenerateContent(_ context.Context, _ []llms.MessageContent, _ ...llms.CallOption) (*llms.ContentResponse, error) {
+	return &llms.ContentResponse{
+		Choices: []*llms.ContentChoice{
+			{Content: m.reply},
+		},
+	}, nil
+}
+
+func (m *mockRouterPromptLLM) Call(_ context.Context, _ string, _ ...llms.CallOption) (string, error) {
+	return m.reply, nil
+}
+
+func TestImprovePromptWithModelBehavior(t *testing.T) {
+	ctx := context.Background()
+
+	// 1. Unclosed <think> (token exhaustion) must return an error instead of echoing rawPrompt
+	thinkOnly := &mockRouterPromptLLM{reply: "<think>analyzing user draft..."}
+	if _, err := service.ImprovePromptWithModel(ctx, thinkOnly, "Coding", "untuk hal-hal mengenai kodingan", "en"); err == nil {
+		t.Fatalf("expected error when LLM returns empty/unclosed thinking output")
+	}
+
+	// 2. Verbatim echo must fail rather than silently succeeding with unmodified draft
+	echoLLM := &mockRouterPromptLLM{reply: "untuk hal-hal mengenai kodingan"}
+	if _, err := service.ImprovePromptWithModel(ctx, echoLLM, "Coding", "untuk hal-hal mengenai kodingan", "en"); err == nil {
+		t.Fatalf("expected error when LLM returns unchanged draft verbatim")
+	}
+
+	// 3. Genuine rewrite updates draft and clamps overly long output cleanly to <= 480 chars
+	goodReply := strings.Repeat("Route software engineering, debugging, architecture review, and test generation queries to this coding specialist. ", 6)
+	rewriteLLM := &mockRouterPromptLLM{reply: goodReply}
+	got, err := service.ImprovePromptWithModel(ctx, rewriteLLM, "Coding", "untuk hal-hal mengenai kodingan", "en")
+	if err != nil {
+		t.Fatalf("expected ImprovePromptWithModel to succeed, got %v", err)
+	}
+	if got == "untuk hal-hal mengenai kodingan" {
+		t.Fatalf("expected rewritten prompt, got original draft")
+	}
+	if utf8.RuneCountInString(got) > 480 {
+		t.Fatalf("expected rewritten prompt <= 480 runes, got %d", utf8.RuneCountInString(got))
 	}
 }

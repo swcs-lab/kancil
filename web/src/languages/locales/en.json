@@ -638,7 +638,8 @@
       "fallback_router": "To Other Route",
       "fallback_orchestrator": "With Orchestrator",
       "move_up": "Move up",
-      "move_down": "Move down"
+      "move_down": "Move down",
+      "select_section_prompt": "Choose Providers, Routers, or Setting from the menu to configure your models."
     }
   }
 }

@@ -695,7 +695,7 @@ async function navigateTo(path: string) {
           <button
             type="button"
             class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold transition"
-            :class="route.path === '/models' ? activeNavClass : inactiveNavClass"
+            :class="route.path === '/models' || route.path.startsWith('/model/') ? activeNavClass : inactiveNavClass"
             @click="navigateTo('/models')"
           >
             <Cpu class="size-4" />

@@ -638,7 +638,8 @@
       "fallback_router": "إلى مسار آخر",
       "fallback_orchestrator": "مع المنسق",
       "move_up": "نقل لأعلى",
-      "move_down": "نقل لأسفل"
+      "move_down": "نقل لأسفل",
+      "select_section_prompt": "اختر Providers أو Routers أو Setting من القائمة لتكوين النماذج الخاصة بك."
     }
   }
 }

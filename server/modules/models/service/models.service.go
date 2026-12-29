@@ -594,39 +594,73 @@ func (s *Service) ImproveRouterPrompt(ctx context.Context, req model.RouterAIReq
 	if err != nil {
 		return "", err
 	}
-	langName := agent.ResolveLanguageName(req.Language)
-	routerLabel := nonEmpty(rawName, "Custom Router")
+	return ImprovePromptWithModel(llmCtx, llm, rawName, rawPrompt, req.Language)
+}
+
+// ImprovePromptWithModel runs the prompt-rewrite call against the provided LLM and enforces non-empty,
+// modified, 300-480 character output.
+func ImprovePromptWithModel(ctx context.Context, llm llms.Model, rawName, rawPrompt, language string) (string, error) {
+	trimmedName := strings.TrimSpace(rawName)
+	trimmedPrompt := strings.TrimSpace(rawPrompt)
+	if trimmedName == "" && len(trimmedPrompt) < 10 {
+		return "", errors.New("please enter a router name or at least 10 characters first")
+	}
+	langName := agent.ResolveLanguageName(language)
+	routerLabel := nonEmpty(trimmedName, "Custom Router")
 
 	var prompt string
-	if rawPrompt == "" {
+	if trimmedPrompt == "" {
 		prompt = fmt.Sprintf(
-			"Write a concise LLM router system prompt in %s specifically tailored to router name %q.\nDefine which user requests should route to %q, what approach or tools the specialist should prioritize, and how it should respond.\nConstraints: Write 2-3 crisp sentences, targeting around 300 characters and strictly between 300 and 480 characters total (never exceed 480 characters).\nReply ONLY with the system prompt text in %s, without wrapping quotes or meta-commentary.",
+			"Write a concise LLM router system prompt in %s specifically tailored to router name %q.\nDefine which user requests should route to %q, what approach or tools the specialist should prioritize, and how it should respond.\nConstraints: Write 2-3 crisp sentences targeting around 300 characters and strictly between 300 and 480 characters total (never exceed 480 characters).\nReply ONLY with the system prompt text in %s, without wrapping quotes or meta-commentary.",
 			langName, routerLabel, routerLabel, langName,
 		)
 	} else {
 		prompt = fmt.Sprintf(
-			"Rewrite and tighten this LLM router system prompt in %s for router name %q so it clearly defines which user tasks should route here and how the specialist model should handle them.\nOriginal prompt:\n%s\nConstraints: Write 2-3 crisp sentences, targeting around 300 characters and strictly between 300 and 480 characters total (never exceed 480 characters).\nReply ONLY with the improved system prompt text in %s, without wrapping quotes or meta-commentary.",
-			langName, routerLabel, rawPrompt, langName,
+			"Rewrite and improve this LLM router system prompt in %s for router name %q so it clearly defines which user tasks should route here, what tools or workflow to prioritize, and how to respond.\nDraft prompt:\n%s\nConstraints: Expand brief notes or condense verbose drafts into 2-3 crisp sentences targeting around 300 characters and strictly between 300 and 480 characters total (never exceed 480 characters).\nReply ONLY with the improved system prompt text in %s, without repeating the short draft verbatim, wrapping quotes, or meta-commentary.",
+			langName, routerLabel, trimmedPrompt, langName,
 		)
 	}
 
 	clean, err := agent.GeneratePromptWithRetry(
-		llmCtx,
+		ctx,
 		llm,
 		prompt,
-		agent.FastCallOptions(512, llms.WithTemperature(0.35)),
-		[]llms.CallOption{llms.WithMaxTokens(768), llms.WithTemperature(0.35)},
+		agent.FastCallOptions(2048, llms.WithTemperature(0.35)),
+		[]llms.CallOption{llms.WithMaxTokens(3072), llms.WithTemperature(0.35)},
 	)
 	if err != nil {
 		return "", err
 	}
+	clean = cleanAndClampGeneratedPrompt(clean)
 	if clean == "" {
-		if rawPrompt != "" {
-			return ClampGeneratedRouterPrompt(rawPrompt, maxGeneratedRouterPromptLen), nil
-		}
 		return "", errors.New("model returned an empty system prompt")
 	}
-	return ClampGeneratedRouterPrompt(clean, maxGeneratedRouterPromptLen), nil
+	normalizedDraft := cleanAndClampGeneratedPrompt(trimmedPrompt)
+	if trimmedPrompt != "" && strings.EqualFold(clean, normalizedDraft) {
+		retry, retryErr := agent.GeneratePromptWithRetry(
+			ctx,
+			llm,
+			prompt+"\nImportant: Do NOT repeat the draft text verbatim; rewrite it completely in "+langName+" (300-480 characters).",
+			agent.FastCallOptions(2048, llms.WithTemperature(0.6)),
+			[]llms.CallOption{llms.WithMaxTokens(3072), llms.WithTemperature(0.6)},
+		)
+		if retryErr == nil {
+			retry = cleanAndClampGeneratedPrompt(retry)
+			if retry != "" && !strings.EqualFold(retry, normalizedDraft) {
+				return retry, nil
+			}
+		}
+		return "", errors.New("model returned an unchanged system prompt")
+	}
+	return clean, nil
+}
+
+func cleanAndClampGeneratedPrompt(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	trimmed = strings.TrimPrefix(trimmed, "```")
+	trimmed = strings.TrimSuffix(trimmed, "```")
+	trimmed = strings.Trim(strings.TrimSpace(trimmed), "\"'")
+	return ClampGeneratedRouterPrompt(trimmed, maxGeneratedRouterPromptLen)
 }
 
 func nonEmpty(v, fallback string) string {

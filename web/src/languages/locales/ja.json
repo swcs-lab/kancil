@@ -638,7 +638,8 @@
       "fallback_router": "別のルートへ",
       "fallback_orchestrator": "オーケストレーターを使用",
       "move_up": "上へ移動",
-      "move_down": "下へ移動"
+      "move_down": "下へ移動",
+      "select_section_prompt": "メニューから Providers、Routers、または Setting を選択してモデル設定を行ってください。"
     }
   }
 }
