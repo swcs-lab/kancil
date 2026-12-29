@@ -60,6 +60,18 @@
         "schemaName": "public",
         "x": 885.4337890625,
         "y": 1008
+      },
+      {
+        "name": "chat_sessions",
+        "schemaName": "public",
+        "x": 12,
+        "y": 1378
+      },
+      {
+        "name": "chat_messages",
+        "schemaName": "public",
+        "x": 334.26416015625,
+        "y": 1378
       }
     ],
     "tableGroupCollapseStates": [],
@@ -106,6 +118,21 @@
           "bank_id"
         ],
         "secondTableName": "memory_directives",
+        "secondSchemaName": "public",
+        "secondRelation": "*",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "id"
+        ],
+        "firstTableName": "chat_sessions",
+        "firstSchemaName": "public",
+        "firstRelation": "1",
+        "secondFieldNames": [
+          "session_id"
+        ],
+        "secondTableName": "chat_messages",
         "secondSchemaName": "public",
         "secondRelation": "*",
         "checkPoints": []

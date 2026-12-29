@@ -78,6 +78,7 @@ Project guidelines and architecture rules for AI agents and contributors working
 - **Pure Frontend i18n & Chain Keys**: All user-facing UI text MUST be localized on the frontend by destructuring `const { language } = useLanguageStore()` and calling `language(key, params)` using `web/src/languages/locales/*.json`. The Go backend and `web/public/*.json` catalogs MUST NEVER embed `*_i18n` translation maps or return hardcoded localized UI sentences — return only structured booleans/metrics (`connected`, `latency_ms`, `reply`) or i18n chain keys (`notes_key`, `error_key`) that the frontend resolves via `language(...)`.
 - **Mandatory `erd.dbml` Synchronization**: Whenever any GORM model table, column, type, or relation is added, revised, or removed in `server/modules/*/model/*.model.go`, `erd.dbml` at the project root MUST be updated in the same change (see `.agents/rules/dbml-sync.md`).
 - **Implementation Plan Alignment**: Whenever creating or revising `implementation_plan.md`, `Goal Description` and `Proposed Changes` MUST match 1-to-1 in scope and context—never add items to `Proposed Changes` without a matching entry in `Goal Description`, and vice versa.
+- **Workspace Terminology (`no folder` / `no project` / `chat bebas`)**: Refers to free chat sessions with `project_path = ""` (not bound to any project directory; Secondary Side Bar and toggle button remain hidden). Unsent `New Chat` tabs remain client-side only until the first prompt is sent, at which point the session is persisted in `master.db` (`chat_sessions`).
 
 ---
 

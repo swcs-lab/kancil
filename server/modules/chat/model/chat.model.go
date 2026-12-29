@@ -1,0 +1,56 @@
+package model
+
+import "time"
+
+// ChatSession persists registered chat sessions in master.db.
+// project_path == "" indicates a free "no folder" / "no project" session.
+type ChatSession struct {
+	ID          string    `gorm:"primaryKey;size:64" json:"id"`
+	Title       string    `gorm:"size:255;not null" json:"title"`
+	ProjectPath string    `gorm:"size:512;not null;default:'';index" json:"project_path"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+// TableName sets the SQLite table name.
+func (ChatSession) TableName() string {
+	return "chat_sessions"
+}
+
+// ChatMessage persists individual user/assistant messages belonging to a ChatSession.
+type ChatMessage struct {
+	ID        uint      `gorm:"primaryKey" json:"id"`
+	SessionID string    `gorm:"size:64;not null;index" json:"session_id"`
+	Role      string    `gorm:"size:32;not null" json:"role"` // user | assistant | system
+	Content   string    `gorm:"type:text;not null" json:"content"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// TableName sets the SQLite table name.
+func (ChatMessage) TableName() string {
+	return "chat_messages"
+}
+
+// CreateSessionRequest registers a new chat session on its first prompt.
+type CreateSessionRequest struct {
+	ID          string `json:"id"`
+	Title       string `json:"title"`
+	ProjectPath string `json:"project_path"`
+}
+
+// SendMessageRequest sends a user prompt to an existing session.
+type SendMessageRequest struct {
+	Content string `json:"content" validate:"required"`
+}
+
+// SendMessageResponse returns both saved messages for the turn.
+type SendMessageResponse struct {
+	UserMessage      ChatMessage `json:"user_message"`
+	AssistantMessage ChatMessage `json:"assistant_message"`
+}
+
+// GenerateTitleRequest generates a concise title from the first prompt.
+type GenerateTitleRequest struct {
+	Prompt   string `json:"prompt" validate:"required"`
+	Language string `json:"language"`
+}

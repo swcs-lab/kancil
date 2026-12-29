@@ -11,7 +11,10 @@ export interface WorkspaceTab {
   rootPath?: string
   sessionId?: string
   dirty?: boolean
+  titleGenerating?: boolean
 }
+
+export const NO_PROJECT_SCOPE = '__no_project__'
 
 const IMAGE_EXTENSIONS = new Set([
   'png',
@@ -41,27 +44,99 @@ export function detectTabKind(filePath: string): WorkspaceTabKind {
   return 'code'
 }
 
-export const useTabStore = defineStore('workspaceTabs', () => {
-  const tabs = ref<WorkspaceTab[]>([
-    {
-      id: 'chat-default',
-      kind: 'chat',
-      title: '',
-    },
-  ])
-  const activeTabId = ref<string>('chat-default')
+function scopeKeyFor(projectPath?: string | null): string {
+  const clean = (projectPath || '').trim()
+  return clean || NO_PROJECT_SCOPE
+}
 
+export const useTabStore = defineStore('workspaceTabs', () => {
+  const activeScope = ref<string>(NO_PROJECT_SCOPE)
+  const tabsByScope = ref<Record<string, WorkspaceTab[]>>({
+    [NO_PROJECT_SCOPE]: [
+      {
+        id: 'chat-default',
+        kind: 'chat',
+        title: '',
+      },
+    ],
+  })
+  const activeTabIdByScope = ref<Record<string, string>>({
+    [NO_PROJECT_SCOPE]: 'chat-default',
+  })
+
+  const tabs = computed(() => tabsByScope.value[activeScope.value] ?? [])
+  const activeTabId = computed(() => activeTabIdByScope.value[activeScope.value] ?? '')
   const activeTab = computed(
     () => tabs.value.find((t) => t.id === activeTabId.value) ?? tabs.value[0] ?? null,
   )
 
+  function ensureScope(key: string): WorkspaceTab[] {
+    if (!tabsByScope.value[key]) {
+      const initialId = `chat-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`
+      tabsByScope.value[key] = [
+        {
+          id: initialId,
+          kind: 'chat',
+          title: '',
+        },
+      ]
+      activeTabIdByScope.value[key] = initialId
+    }
+    return tabsByScope.value[key]
+  }
+
+  function switchScope(projectPath?: string | null) {
+    const key = scopeKeyFor(projectPath)
+    ensureScope(key)
+    activeScope.value = key
+  }
+
+  function syncRegisteredChatTabs(
+    projectPath: string | null | undefined,
+    sessions: Array<{ id: string; title: string }>,
+  ) {
+    const key = scopeKeyFor(projectPath)
+    const list = ensureScope(key)
+
+    // Remove untouched placeholder tab when registered sessions exist on refresh
+    if (sessions.length > 0) {
+      const hasOnlyPlaceholder =
+        list.length === 1 && list[0]?.kind === 'chat' && !list[0].sessionId && !list[0].title
+      if (hasOnlyPlaceholder) {
+        list.splice(0, list.length)
+      }
+    }
+
+    for (const s of sessions) {
+      const existing = list.find((t) => t.kind === 'chat' && t.sessionId === s.id)
+      if (existing) {
+        if (!existing.titleGenerating && s.title) {
+          existing.title = s.title
+        }
+      } else {
+        list.push({
+          id: `chat-reg-${s.id}`,
+          kind: 'chat',
+          title: s.title,
+          sessionId: s.id,
+        })
+      }
+    }
+
+    if (list.length > 0 && !list.some((t) => t.id === activeTabIdByScope.value[key])) {
+      activeTabIdByScope.value[key] = list[0]?.id ?? ''
+    }
+  }
+
   function setActiveTab(id: string) {
-    if (tabs.value.some((t) => t.id === id)) {
-      activeTabId.value = id
+    const list = ensureScope(activeScope.value)
+    if (list.some((t) => t.id === id)) {
+      activeTabIdByScope.value[activeScope.value] = id
     }
   }
 
   function addChatTab(title = '', sessionId?: string): WorkspaceTab {
+    const list = ensureScope(activeScope.value)
     const id = `chat-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
     const tab: WorkspaceTab = {
       id,
@@ -69,34 +144,66 @@ export const useTabStore = defineStore('workspaceTabs', () => {
       title,
       sessionId,
     }
-    tabs.value.push(tab)
-    activeTabId.value = id
+    list.push(tab)
+    activeTabIdByScope.value[activeScope.value] = id
     return tab
   }
 
-  function ensureChatTabActive(title?: string, sessionId?: string) {
+  function ensureChatTabActive(title = '', sessionId?: string) {
     const current = activeTab.value
     if (current && current.kind === 'chat') {
       if (title) current.title = title
       if (sessionId !== undefined) current.sessionId = sessionId
       return
     }
-    const existingChat = tabs.value.find((t) => t.kind === 'chat')
+    const list = ensureScope(activeScope.value)
+    const existingChat = list.find((t) => t.kind === 'chat')
     if (existingChat) {
       if (title) existingChat.title = title
       if (sessionId !== undefined) existingChat.sessionId = sessionId
-      activeTabId.value = existingChat.id
+      activeTabIdByScope.value[activeScope.value] = existingChat.id
       return
     }
-    addChatTab(title || '', sessionId)
+    addChatTab(title, sessionId)
+  }
+
+  function setTabSessionAndTitle(
+    tabId: string,
+    sessionId: string,
+    title?: string,
+    titleGenerating?: boolean,
+  ) {
+    for (const list of Object.values(tabsByScope.value)) {
+      const tab = list.find((t) => t.id === tabId)
+      if (tab) {
+        tab.sessionId = sessionId
+        if (title !== undefined) tab.title = title
+        if (titleGenerating !== undefined) tab.titleGenerating = titleGenerating
+        return
+      }
+    }
+  }
+
+  function setTabTitleGenerating(tabId: string, generating: boolean, title?: string) {
+    for (const list of Object.values(tabsByScope.value)) {
+      const tab = list.find((t) => t.id === tabId)
+      if (tab) {
+        tab.titleGenerating = generating
+        if (title !== undefined) tab.title = title
+        return
+      }
+    }
   }
 
   function openFileTab(rootPath: string, filePath: string, fileName?: string): WorkspaceTab {
-    const existing = tabs.value.find(
+    const key = scopeKeyFor(rootPath)
+    switchScope(rootPath)
+    const list = ensureScope(key)
+    const existing = list.find(
       (t) => t.kind !== 'chat' && t.filePath === filePath && (t.rootPath || '') === (rootPath || ''),
     )
     if (existing) {
-      activeTabId.value = existing.id
+      activeTabIdByScope.value[key] = existing.id
       return existing
     }
     const kind = detectTabKind(filePath)
@@ -110,8 +217,8 @@ export const useTabStore = defineStore('workspaceTabs', () => {
       rootPath,
       dirty: false,
     }
-    tabs.value.push(tab)
-    activeTabId.value = id
+    list.push(tab)
+    activeTabIdByScope.value[key] = id
     return tab
   }
 
@@ -123,41 +230,48 @@ export const useTabStore = defineStore('workspaceTabs', () => {
   }
 
   function reorderTabs(fromIndex: number, toIndex: number) {
+    const list = ensureScope(activeScope.value)
     if (
       fromIndex === toIndex ||
       fromIndex < 0 ||
       toIndex < 0 ||
-      fromIndex >= tabs.value.length ||
-      toIndex >= tabs.value.length
+      fromIndex >= list.length ||
+      toIndex >= list.length
     ) {
       return
     }
-    const [moved] = tabs.value.splice(fromIndex, 1)
+    const [moved] = list.splice(fromIndex, 1)
     if (!moved) return
-    tabs.value.splice(toIndex, 0, moved)
+    list.splice(toIndex, 0, moved)
   }
 
   function closeTab(id: string) {
-    const idx = tabs.value.findIndex((t) => t.id === id)
+    const list = ensureScope(activeScope.value)
+    const idx = list.findIndex((t) => t.id === id)
     if (idx === -1) return
-    tabs.value.splice(idx, 1)
-    if (!tabs.value.length) {
-      activeTabId.value = ''
+    list.splice(idx, 1)
+    if (!list.length) {
+      activeTabIdByScope.value[activeScope.value] = ''
       return
     }
-    if (activeTabId.value === id) {
-      const next = tabs.value[Math.max(0, idx - 1)] ?? tabs.value[0]
-      if (next) activeTabId.value = next.id
+    if (activeTabIdByScope.value[activeScope.value] === id) {
+      const next = list[Math.max(0, idx - 1)] ?? list[0]
+      if (next) activeTabIdByScope.value[activeScope.value] = next.id
     }
   }
 
   return {
+    activeScope,
     tabs,
     activeTabId,
     activeTab,
+    switchScope,
+    syncRegisteredChatTabs,
     setActiveTab,
     addChatTab,
     ensureChatTabActive,
+    setTabSessionAndTitle,
+    setTabTitleGenerating,
     openFileTab,
     setTabDirty,
     reorderTabs,

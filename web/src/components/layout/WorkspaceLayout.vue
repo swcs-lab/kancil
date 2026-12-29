@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import gsap from 'gsap'
 import { storeToRefs } from 'pinia'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -25,6 +26,7 @@ import {
   RiSidebarUnfoldLine as PanelLeftOpen,
 } from 'vue-icons-plus/ri'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
+import SkeletonShimmer from '@/components/common/SkeletonShimmer.vue'
 import ThemeToggleButton from '@/components/common/ThemeToggleButton.vue'
 import ToastContainer from '@/components/common/ToastContainer.vue'
 import FolderPickerModal from '@/components/layout/FolderPickerModal.vue'
@@ -61,8 +63,15 @@ const { sidebarWidth } = storeToRefs(sidebarStore)
 const { setSidebarWidth, resetSidebarWidth } = sidebarStore
 const tabStore = useTabStore()
 const { tabs, activeTabId, activeTab } = storeToRefs(tabStore)
-const { setActiveTab, addChatTab, ensureChatTabActive, openFileTab, reorderTabs, closeTab } =
-  tabStore
+const {
+  switchScope,
+  setActiveTab,
+  addChatTab,
+  ensureChatTabActive,
+  openFileTab,
+  reorderTabs,
+  closeTab,
+} = tabStore
 const { language } = useLanguageStore()
 
 const unlockFormData = reactive<Record<string, unknown>>({ password: '' })
@@ -77,6 +86,8 @@ const unlockFields = computed<DynamicFormField[]>(() => [
 ])
 const unlocking = ref(false)
 const sidebarOpen = ref(true)
+const sidebarRendered = ref(true)
+const leftAsideRef = ref<HTMLElement | null>(null)
 const mobileDrawerOpen = ref(false)
 const folderPickerOpen = ref(false)
 const pickingFolder = ref(false)
@@ -165,6 +176,53 @@ function setSecondaryTab(tab: SecondaryTab) {
   }
 }
 
+watch(sidebarOpen, (open) => {
+  const el = leftAsideRef.value
+  if (!el || window.innerWidth < 1024) {
+    sidebarRendered.value = open
+    return
+  }
+  if (open) {
+    sidebarRendered.value = true
+    gsap.fromTo(
+      el,
+      { width: 0, x: -24, opacity: 0, overflow: 'hidden' },
+      {
+        width: sidebarWidth.value,
+        x: 0,
+        opacity: 1,
+        duration: 0.24,
+        ease: 'power2.out',
+        onComplete: () => {
+          el.style.overflow = ''
+        },
+      },
+    )
+  } else {
+    gsap.to(el, {
+      width: 0,
+      x: -24,
+      opacity: 0,
+      overflow: 'hidden',
+      duration: 0.2,
+      ease: 'power2.in',
+      onComplete: () => {
+        sidebarRendered.value = false
+      },
+    })
+  }
+})
+
+watch(
+  () => setupStore.initialized && !setupStore.needsUnlock,
+  (ready) => {
+    if (ready && !chatStore.currentFolder) {
+      void chatStore.loadSessions('')
+    }
+  },
+  { immediate: true },
+)
+
 onMounted(() => {
   if (!setupStore.status) {
     void setupStore.initBoot()
@@ -185,7 +243,9 @@ async function handleUnlock() {
 
 async function handleNewChat() {
   chatStore.startNewChat()
-  ensureChatTabActive(language('chat.nav.new_chat'))
+  switchScope(null)
+  await chatStore.loadSessions('')
+  ensureChatTabActive('')
   mobileDrawerOpen.value = false
   if (route.path !== '/') {
     await router.push('/')
@@ -193,7 +253,8 @@ async function handleNewChat() {
 }
 
 async function handleAddChatTab() {
-  addChatTab(language('chat.nav.new_chat'))
+  chatStore.activeSessionId = null
+  addChatTab('')
   if (route.path !== '/') {
     await router.push('/')
   }
@@ -222,7 +283,9 @@ async function handleFolderSelected(folderPath: string) {
   folderPickerOpen.value = false
   mobileDrawerOpen.value = false
   chatStore.startFolderChat(folderPath)
-  ensureChatTabActive(folderBasename(folderPath))
+  switchScope(folderPath)
+  await chatStore.loadSessions(folderPath)
+  ensureChatTabActive('')
   secondaryOpen.value = true
   if (typeof localStorage !== 'undefined') {
     localStorage.setItem('kancil-secondary-open', '1')
@@ -234,7 +297,9 @@ async function handleFolderSelected(folderPath: string) {
 
 async function handleSelectProject(folderPath: string) {
   chatStore.selectProject(folderPath)
-  ensureChatTabActive(folderBasename(folderPath))
+  switchScope(folderPath)
+  await chatStore.loadSessions(folderPath)
+  ensureChatTabActive('')
   secondaryOpen.value = true
   if (typeof localStorage !== 'undefined') {
     localStorage.setItem('kancil-secondary-open', '1')
@@ -253,8 +318,12 @@ function confirmRemoveProject() {
 
 function handleSelectTab(tab: WorkspaceTab) {
   setActiveTab(tab.id)
-  if (tab.kind === 'chat' && tab.sessionId) {
-    chatStore.selectSession(tab.sessionId)
+  if (tab.kind === 'chat') {
+    if (tab.sessionId) {
+      void chatStore.selectSession(tab.sessionId)
+    } else {
+      chatStore.activeSessionId = null
+    }
   }
 }
 
@@ -281,12 +350,6 @@ async function navigateTo(path: string) {
   if (route.path !== path) {
     await router.push(path)
   }
-}
-
-function folderBasename(p?: string): string {
-  if (!p) return ''
-  const parts = p.replace(/\\/g, '/').split('/').filter(Boolean)
-  return parts[parts.length - 1] || p
 }
 </script>
 
@@ -364,14 +427,15 @@ function folderBasename(p?: string): string {
       @click="mobileDrawerOpen = false"
     />
 
-    <!-- Left Sidebar (Resizable) -->
+    <!-- Left Sidebar (Resizable + GSAP Slide) -->
     <aside
+      ref="leftAsideRef"
       class="fixed inset-y-0 left-0 z-50 flex shrink-0 flex-col border-r border-slate-200/90 bg-[#f8fafc] transition-transform duration-200 lg:static lg:translate-x-0 dark:border-slate-800/80 dark:bg-[#0b1120]"
       :class="[
         mobileDrawerOpen ? 'w-68 translate-x-0' : '-translate-x-full',
-        sidebarOpen ? '' : 'lg:hidden',
+        sidebarRendered ? '' : 'lg:hidden',
       ]"
-      :style="sidebarOpen ? { width: `${sidebarWidth}px` } : undefined"
+      :style="sidebarRendered ? { width: `${sidebarWidth}px` } : undefined"
     >
       <div class="flex h-12 items-center justify-between border-b border-slate-200/80 px-3.5 dark:border-slate-800/80">
         <button
@@ -608,7 +672,11 @@ function folderBasename(p?: string): string {
                   v-else
                   class="size-3.5 shrink-0 text-amber-500"
                 />
-                <span class="max-w-[160px] truncate">{{
+                <SkeletonShimmer
+                  v-if="tab.titleGenerating"
+                  class-name="h-3 w-20"
+                />
+                <span v-else class="max-w-[160px] truncate">{{
                   tab.title || language('chat.nav.new_chat')
                 }}</span>
                 <span

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import gsap from 'gsap'
 import {
   HiOutlineArrowLeft as ArrowLeft,
   HiOutlineArrowPath as RefreshCw,
@@ -16,6 +17,7 @@ import {
   HiOutlineXMark as X,
 } from 'vue-icons-plus/hi2'
 import { RiGitBranchLine as GitBranch } from 'vue-icons-plus/ri'
+import SkeletonShimmer from '@/components/common/SkeletonShimmer.vue'
 import {
   workspaceService,
   type FileContent,
@@ -280,13 +282,47 @@ onMounted(() => {
     void loadGitStatus()
   }
 })
+function onSecondaryEnter(el: Element, done: () => void) {
+  const target = el as HTMLElement
+  const targetWidth = window.innerWidth >= 1024 ? 336 : 320
+  gsap.fromTo(
+    target,
+    { width: 0, x: 24, opacity: 0, overflow: 'hidden' },
+    {
+      width: targetWidth,
+      x: 0,
+      opacity: 1,
+      duration: 0.24,
+      ease: 'power2.out',
+      onComplete: () => {
+        target.style.width = ''
+        target.style.overflow = ''
+        done()
+      },
+    },
+  )
+}
+
+function onSecondaryLeave(el: Element, done: () => void) {
+  const target = el as HTMLElement
+  gsap.to(target, {
+    width: 0,
+    x: 24,
+    opacity: 0,
+    overflow: 'hidden',
+    duration: 0.2,
+    ease: 'power2.in',
+    onComplete: done,
+  })
+}
 </script>
 
 <template>
-  <aside
-    v-if="props.open"
-    class="fixed inset-y-0 end-0 z-50 flex w-80 flex-col border-s border-slate-200/90 bg-[#f8fafc] lg:static lg:w-84 dark:border-slate-800/80 dark:bg-[#0b1120]"
-  >
+  <Transition :css="false" @enter="onSecondaryEnter" @leave="onSecondaryLeave">
+    <aside
+      v-if="props.open"
+      class="fixed inset-y-0 end-0 z-50 flex w-80 shrink-0 flex-col border-s border-slate-200/90 bg-[#f8fafc] lg:static lg:w-84 dark:border-slate-800/80 dark:bg-[#0b1120]"
+    >
     <!-- Top Icon-Only Tab Strip -->
     <div class="flex h-14 shrink-0 items-center justify-between border-b border-slate-200/80 px-2.5 dark:border-slate-800/80">
       <div class="flex items-center gap-1">
@@ -452,18 +488,18 @@ onMounted(() => {
 
     <!-- TAB 2: SOURCE CONTROL -->
     <div v-else class="flex min-h-0 flex-1 flex-col">
-      <!-- Loading Skeleton (prevents Changes/Graph flicker on Refresh) -->
+      <!-- Loading Skeleton (GSAP Shimmer, prevents Changes/Graph flicker on Refresh) -->
       <div
         v-if="loadingGit && (!gitStatus || !gitStatus.is_repo)"
-        class="flex-1 space-y-3 p-3"
+        class="flex flex-1 flex-col space-y-3 p-3"
       >
-        <div class="h-4 w-24 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
-        <div class="h-14 w-full animate-pulse rounded-lg bg-slate-200/80 dark:bg-slate-800/80" />
-        <div class="h-8 w-full animate-pulse rounded-lg bg-slate-200/80 dark:bg-slate-800/80" />
-        <div class="space-y-2 pt-2">
-          <div class="h-5 w-full animate-pulse rounded bg-slate-200/70 dark:bg-slate-800/70" />
-          <div class="h-5 w-4/5 animate-pulse rounded bg-slate-200/70 dark:bg-slate-800/70" />
-          <div class="h-5 w-3/4 animate-pulse rounded bg-slate-200/70 dark:bg-slate-800/70" />
+        <SkeletonShimmer class-name="h-4 w-24" />
+        <SkeletonShimmer class-name="h-14 w-full rounded-lg" />
+        <SkeletonShimmer class-name="h-8 w-full rounded-lg" />
+        <div class="flex flex-col space-y-2 pt-2">
+          <SkeletonShimmer class-name="h-5 w-full" />
+          <SkeletonShimmer class-name="h-5 w-4/5" />
+          <SkeletonShimmer class-name="h-5 w-3/4" />
         </div>
       </div>
 
@@ -739,4 +775,5 @@ onMounted(() => {
       </template>
     </div>
   </aside>
+  </Transition>
 </template>

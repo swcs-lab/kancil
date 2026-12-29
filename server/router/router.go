@@ -24,6 +24,7 @@ import (
 	"kancil/server/core/response"
 	"kancil/server/core/vector"
 	embeddingmod "kancil/server/modules/embedding"
+	"kancil/server/modules/chat"
 	"kancil/server/modules/mcp"
 	"kancil/server/modules/memory"
 	"kancil/server/modules/setup"
@@ -115,6 +116,7 @@ func NewApp(db *gorm.DB, embedder embedding.Embedder, vectorStore *vector.SQLite
 	workspace.Routes(v1, db)
 	mcp.Routes(v1, db)
 	memory.Routes(v1, db, embedder, vectorStore)
+	chat.Routes(v1, db)
 
 	// Never fall back to SPA index.html for unknown API routes.
 	app.Use("/api/*", func(c *fiber.Ctx) error {

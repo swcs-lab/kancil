@@ -108,3 +108,19 @@ Table memory_directives {
   created_at datetime
   updated_at datetime
 }
+
+Table chat_sessions {
+  id varchar(64) [pk]
+  title varchar(255) [not null]
+  project_path varchar(512) [not null, default: '']
+  created_at datetime
+  updated_at datetime
+}
+
+Table chat_messages {
+  id integer [pk, increment]
+  session_id varchar(64) [not null, ref: > chat_sessions.id]
+  role varchar(32) [not null] // user | assistant | system
+  content text [not null]
+  created_at datetime
+}

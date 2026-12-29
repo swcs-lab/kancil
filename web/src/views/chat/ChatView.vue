@@ -76,7 +76,7 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
 </script>
 
 <template>
-  <WorkspaceLayout :top-title="chatStore.activeSession?.title">
+  <WorkspaceLayout>
     <!-- STATE 1: Clean Initial Empty Screen -->
     <main
       v-if="!chatStore.hasActiveMessages"
