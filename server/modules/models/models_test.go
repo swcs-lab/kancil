@@ -1,0 +1,247 @@
+package models_test
+
+import (
+	"context"
+	"testing"
+
+	"kancil/server/config"
+	"kancil/server/modules/models/model"
+	"kancil/server/modules/models/service"
+)
+
+func TestModelsProvidersRoutersAndOrchestrator(t *testing.T) {
+	db, err := config.NewDatabase(":memory:")
+	if err != nil {
+		t.Fatalf("open memory db: %v", err)
+	}
+	svc := service.New(db)
+	ctx := context.Background()
+
+	// Save two active providers simultaneously
+	if _, err := svc.SaveProvider(ctx, model.SaveProviderConfigRequest{
+		ProviderType: "openai",
+		Label:        "OpenAI",
+		APIKey:       "sk-test-1",
+		ModelName:    "gpt-4o",
+		IsActive:     true,
+	}); err != nil {
+		t.Fatalf("save openai: %v", err)
+	}
+	if _, err := svc.SaveProvider(ctx, model.SaveProviderConfigRequest{
+		ProviderType: "anthropic",
+		Label:        "Anthropic",
+		APIKey:       "sk-ant-1",
+		ModelName:    "claude-3-7-sonnet",
+		IsActive:     true,
+	}); err != nil {
+		t.Fatalf("save anthropic: %v", err)
+	}
+
+	providers, err := svc.ListProviders(ctx)
+	if err != nil || len(providers) != 2 {
+		t.Fatalf("expected 2 active providers, got %+v (err=%v)", providers, err)
+	}
+
+	// Create router & add ordered entries
+	r, err := svc.CreateRouter(ctx, model.CreateRouterRequest{
+		Name:         "Coding",
+		SystemPrompt: "Focus on clean Go & Vue code.",
+	})
+	if err != nil {
+		t.Fatalf("create router: %v", err)
+	}
+
+	e1, err := svc.AddRouterEntry(ctx, r.ID, model.AddRouterEntryRequest{
+		ProviderType: "openai",
+		ModelName:    "o3-mini",
+		EffortLevel:  "high",
+	})
+	if err != nil {
+		t.Fatalf("add entry 1: %v", err)
+	}
+	e2, err := svc.AddRouterEntry(ctx, r.ID, model.AddRouterEntryRequest{
+		ProviderType: "anthropic",
+		ModelName:    "claude-3-7-sonnet",
+		EffortLevel:  "medium",
+	})
+	if err != nil {
+		t.Fatalf("add entry 2: %v", err)
+	}
+
+	if err := svc.ReorderRouterEntries(ctx, r.ID, model.ReorderRouterEntriesRequest{
+		EntryIDs: []string{e2.ID, e1.ID},
+	}); err != nil {
+		t.Fatalf("reorder entries: %v", err)
+	}
+
+	routers, err := svc.ListRouters(ctx)
+	if err != nil || len(routers) != 1 || len(routers[0].Entries) != 2 || routers[0].Entries[0].ID != e2.ID {
+		t.Fatalf("expected reordered entries, got %+v (err=%v)", routers, err)
+	}
+
+	// Save & read orchestrator setting
+	if _, err := svc.SaveOrchestratorSetting(ctx, model.OrchestratorSettingDTO{
+		ProviderType: "openai",
+		ModelName:    "gpt-4o-mini",
+		EffortLevel:  "low",
+	}); err != nil {
+		t.Fatalf("save orchestrator: %v", err)
+	}
+	orch, err := svc.GetOrchestratorSetting(ctx)
+	if err != nil || orch.ModelName != "gpt-4o-mini" {
+		t.Fatalf("expected orchestrator gpt-4o-mini, got %+v (err=%v)", orch, err)
+	}
+
+	// Verify router fallback strategy persistence
+	rFallback, err := svc.CreateRouter(ctx, model.CreateRouterRequest{
+		Name:         "Research",
+		SystemPrompt: "Deep web research",
+	})
+	if err != nil {
+		t.Fatalf("create fallback target router: %v", err)
+	}
+	updated, err := svc.UpdateRouter(ctx, r.ID, model.UpdateRouterRequest{
+		Name:             r.Name,
+		SystemPrompt:     r.SystemPrompt,
+		FallbackMode:     "router",
+		FallbackRouterID: rFallback.ID,
+	})
+	if err != nil || updated.FallbackMode != "router" || updated.FallbackRouterID != rFallback.ID {
+		t.Fatalf("expected router fallback persistence, got %+v (err=%v)", updated, err)
+	}
+}
+
+func TestOrchestratorFallbackFromOnboardingProvider(t *testing.T) {
+	db, err := config.NewDatabase(":memory:")
+	if err != nil {
+		t.Fatalf("open memory db: %v", err)
+	}
+	svc := service.New(db)
+	ctx := context.Background()
+
+	saved, err := svc.SaveProvider(ctx, model.SaveProviderConfigRequest{
+		ProviderType: "command_code",
+		Label:        "Command Code",
+		APIKey:       "cc-key",
+		ModelName:    "deepseek/deepseek-v4.1-flash",
+		IsActive:     true,
+	})
+	if err != nil {
+		t.Fatalf("save provider: %v", err)
+	}
+
+	listed, err := svc.ListProviders(ctx)
+	if err != nil || len(listed) != 1 || listed[0].Label != "From Onboarding" {
+		t.Fatalf("expected normalized From Onboarding label, got %+v (err=%v)", listed, err)
+	}
+
+	orch, err := svc.GetOrchestratorSetting(ctx)
+	if err != nil {
+		t.Fatalf("get orchestrator: %v", err)
+	}
+	if orch.ProviderID != saved.ID || orch.ModelName != "deepseek/deepseek-v4.1-flash" || orch.EffortLevel != "low" {
+		t.Fatalf("expected orchestrator fallback from onboarding provider, got %+v", orch)
+	}
+}
+
+func TestTestProviderByIDValidation(t *testing.T) {
+	db, err := config.NewDatabase(":memory:")
+	if err != nil {
+		t.Fatalf("open memory db: %v", err)
+	}
+	svc := service.New(db)
+	ctx := context.Background()
+
+	if _, err := svc.TestProvider(ctx, 9999); err == nil {
+		t.Fatalf("expected error for unknown provider id")
+	}
+
+	saved, err := svc.SaveProvider(ctx, model.SaveProviderConfigRequest{
+		ProviderType: "unsupported_provider",
+		Label:        "Invalid Test Account",
+		APIKey:       "bad-key",
+		IsActive:     true,
+	})
+	if err != nil {
+		t.Fatalf("save provider: %v", err)
+	}
+
+	res, err := svc.TestProvider(ctx, saved.ID)
+	if err != nil {
+		t.Fatalf("unexpected error testing provider: %v", err)
+	}
+	if res.Connected || res.Error == "" {
+		t.Fatalf("expected failed connection result for unsupported provider, got %+v", res)
+	}
+
+	draftRes := svc.TestDraftProvider(ctx, model.SaveProviderConfigRequest{
+		ProviderType: "unsupported_provider",
+		APIKey:       "bad-key",
+	})
+	if draftRes.Connected || draftRes.Error == "" {
+		t.Fatalf("expected failed connection result for draft provider, got %+v", draftRes)
+	}
+}
+
+func TestImproveRouterPromptValidationAndModelFallback(t *testing.T) {
+	db, err := config.NewDatabase(":memory:")
+	if err != nil {
+		t.Fatalf("open memory db: %v", err)
+	}
+	svc := service.New(db)
+	ctx := context.Background()
+
+	// Empty name + short prompt must be rejected
+	if _, err := svc.ImproveRouterPrompt(ctx, model.RouterAIRequest{
+		Name:         "  ",
+		SystemPrompt: "short",
+	}); err == nil {
+		t.Fatalf("expected validation error when both name and prompt are insufficient")
+	}
+
+	// Non-empty name + empty prompt must pass validation and attempt provider resolution
+	prov, err := svc.SaveProvider(ctx, model.SaveProviderConfigRequest{
+		ProviderType: "unsupported_provider",
+		Label:        "Test Key",
+		APIKey:       "test-key",
+		IsActive:     true,
+	})
+	if err != nil {
+		t.Fatalf("save provider: %v", err)
+	}
+	router, err := svc.CreateRouter(ctx, model.CreateRouterRequest{
+		Name:         "Search File",
+		SystemPrompt: "",
+	})
+	if err != nil {
+		t.Fatalf("create router: %v", err)
+	}
+	if _, err := svc.AddRouterEntry(ctx, router.ID, model.AddRouterEntryRequest{
+		ProviderID:   prov.ID,
+		ProviderType: prov.ProviderType,
+		ModelName:    "deepseek/deepseek-v4.1-flash",
+		EffortLevel:  "high",
+	}); err != nil {
+		t.Fatalf("add router entry: %v", err)
+	}
+
+	// Both ImproveRouterPrompt (empty prompt + Name) and GenerateRouterName resolve deepseek/deepseek-v4.1-flash
+	// and reach NewLLM ("Unsupported AI provider" rather than "model_name is required").
+	_, err = svc.ImproveRouterPrompt(ctx, model.RouterAIRequest{
+		Name:         "Search File",
+		SystemPrompt: "",
+		Language:     "id",
+	})
+	if err == nil || err.Error() == "please enter a router name or at least 10 characters first" || err.Error() == "model_name is required" {
+		t.Fatalf("expected ImproveRouterPrompt to pass validation and resolve router model entry, got err=%v", err)
+	}
+
+	_, err = svc.GenerateRouterName(ctx, model.RouterAIRequest{
+		Name:         "Coding",
+		SystemPrompt: "untuk hal-hal mengenai kodingan",
+		Language:     "id",
+	})
+	if err == nil || err.Error() == "model_name is required" {
+		t.Fatalf("expected GenerateRouterName to resolve model_name from router entry, got err=%v", err)
+	}
+}
