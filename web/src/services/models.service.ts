@@ -76,8 +76,9 @@ export type ModelRouter = z.infer<typeof modelRouterSchema>
 export type OrchestratorSetting = z.infer<typeof orchestratorSettingSchema>
 
 export const modelsService = {
-  async listProviders(): Promise<ProviderConfig[]> {
-    const res = await parseResponse(http.get('models/providers').json(), providersListResponseSchema)
+  async listProviders(providerType?: string): Promise<ProviderConfig[]> {
+    const qs = providerType ? `?provider_type=${encodeURIComponent(providerType)}` : ''
+    const res = await parseResponse(http.get(`models/providers${qs}`).json(), providersListResponseSchema)
     return res.data
   },
 
