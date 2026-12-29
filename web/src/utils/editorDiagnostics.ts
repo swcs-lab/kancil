@@ -143,14 +143,10 @@ export async function runEditorDiagnostics(
   }
 
   const lower = filePath.toLowerCase()
-  const supportsBackendCheck =
-    lower.endsWith('.go') ||
-    lower.endsWith('.py') ||
-    lower.endsWith('.sh') ||
-    lower.endsWith('.bash') ||
-    lower.endsWith('.php')
+  const skipBackendCheck =
+    lower.endsWith('.md') || lower.endsWith('.markdown') || lower.endsWith('.txt')
 
-  if (supportsBackendCheck && content.trim()) {
+  if (!skipBackendCheck && content.trim()) {
     try {
       const backendItems = await workspaceService.diagnoseCode(rootPath, filePath, content)
       if (backendItems.length > 0) {

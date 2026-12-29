@@ -207,11 +207,9 @@ export function createMultiLanguageCompletionSource(
       options.push(item)
     }
 
-    // 1. Live backend completion for Go, Python, and sibling workspace declarations
+    // 1. Live backend completion across all supported programming, query, and config languages
     const shouldQueryBackend =
-      ext === '.go' ||
-      (ext === '.py' && Boolean(qualifier)) ||
-      (!qualifier && (prefix.length >= 2 || context.explicit))
+      Boolean(qualifier) || prefix.length >= 1 || context.explicit
 
     if (shouldQueryBackend) {
       try {

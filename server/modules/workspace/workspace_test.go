@@ -91,6 +91,24 @@ func TestDiagnoseGoCode(t *testing.T) {
 	if len(typeErrDiags) == 0 || typeErrDiags[0].Source != "go/types" {
 		t.Fatalf("expected go/types undefined fmt.P error, got %+v", typeErrDiags)
 	}
+
+	// JSON syntax error
+	jsonDiags := svc.DiagnoseCode(ctx, tmp, "config.json", "{\n  \"a\": \n}")
+	if len(jsonDiags) == 0 || jsonDiags[0].Source != "json" {
+		t.Fatalf("expected json diagnostic error, got %+v", jsonDiags)
+	}
+
+	// XML well-formedness error
+	xmlDiags := svc.DiagnoseCode(ctx, tmp, "layout.xml", "<root><unclosed></root>")
+	if len(xmlDiags) == 0 || xmlDiags[0].Source != "xml" {
+		t.Fatalf("expected xml diagnostic error, got %+v", xmlDiags)
+	}
+
+	// Rust / TS balanced delimiter error
+	rustDiags := svc.DiagnoseCode(ctx, tmp, "lib.rs", "fn main() {\n    let v = vec![1, 2;\n}")
+	if len(rustDiags) == 0 || rustDiags[0].Severity != "error" {
+		t.Fatalf("expected rust delimiter error, got %+v", rustDiags)
+	}
 }
 
 func TestCompleteGoCode(t *testing.T) {
@@ -115,5 +133,38 @@ func TestCompleteGoCode(t *testing.T) {
 	}
 	if !foundPrintln {
 		t.Fatalf("expected Println completion from fmt., got %+v", items)
+	}
+
+	rustItems := svc.CompleteCode(ctx, model.CompleteCodeRequest{
+		Root:     tmp,
+		FilePath: "main.rs",
+		Content:  "fn main() { Vec::",
+		Line:     1,
+		Column:   18,
+	})
+	if len(rustItems) == 0 {
+		t.Fatalf("expected Rust Vec:: completions")
+	}
+
+	sqlItems := svc.CompleteCode(ctx, model.CompleteCodeRequest{
+		Root:     tmp,
+		FilePath: "query.sql",
+		Content:  "SEL",
+		Line:     1,
+		Column:   4,
+	})
+	if len(sqlItems) == 0 || sqlItems[0].Label != "SELECT" {
+		t.Fatalf("expected SQL SELECT completion, got %+v", sqlItems)
+	}
+
+	tsItems := svc.CompleteCode(ctx, model.CompleteCodeRequest{
+		Root:     tmp,
+		FilePath: "app.ts",
+		Content:  "console.l",
+		Line:     1,
+		Column:   10,
+	})
+	if len(tsItems) == 0 || tsItems[0].Label != "log" {
+		t.Fatalf("expected TS console.log completion, got %+v", tsItems)
 	}
 }
