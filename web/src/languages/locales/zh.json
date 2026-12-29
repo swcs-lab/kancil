@@ -630,7 +630,7 @@
       "delete_account_title": "删除账号",
       "delete_account_message": "确定要删除账号“{name}”吗？",
       "edit_router": "编辑路由",
-      "router_prompt_hint": "{count} 个字符（填写路由名称或至少 10 个字符即可使用 AI 生成/优化）",
+      "router_prompt_hint": "{count}/500 个字符（填写路由名称或至少 10 个字符即可使用 AI 生成/优化）",
       "fallback_title": "回退策略",
       "fallback_mode_label": "回退方式",
       "fallback_target_router_label": "目标路由",

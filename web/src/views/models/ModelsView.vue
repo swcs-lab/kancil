@@ -316,6 +316,10 @@ const routerPromptNonSpaceLen = computed(
   () => routerModalForm.system_prompt.replace(/\s+/g, '').length,
 )
 
+const routerPromptCharLen = computed(
+  () => routerModalForm.system_prompt.length,
+)
+
 const routerHasName = computed(
   () => routerModalForm.name.trim().length > 0,
 )
@@ -400,11 +404,12 @@ const routerModalFields = computed<DynamicFormField[]>(() => [
     label: language('workspace.models.router_prompt_label'),
     type: 'textarea',
     rows: 4,
+    maxLength: 500,
     placeholder: language('workspace.models.router_prompt_placeholder'),
     disabled: isRouterAIBusy.value,
     sparkleLoading: improvingRouterPrompt.value,
     hintText: language('workspace.models.router_prompt_hint', {
-      count: routerPromptNonSpaceLen.value,
+      count: routerPromptCharLen.value,
     }),
     actionButton: {
       label: language('onboarding.persona.button.improve'),

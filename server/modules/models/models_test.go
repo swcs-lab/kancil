@@ -2,7 +2,9 @@ package models_test
 
 import (
 	"context"
+	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"kancil/server/config"
 	"kancil/server/modules/models/model"
@@ -243,5 +245,55 @@ func TestImproveRouterPromptValidationAndModelFallback(t *testing.T) {
 	})
 	if err == nil || err.Error() == "model_name is required" {
 		t.Fatalf("expected GenerateRouterName to resolve model_name from router entry, got err=%v", err)
+	}
+}
+
+func TestRouterPromptMaxLengthAndClamp(t *testing.T) {
+	db, err := config.NewDatabase(":memory:")
+	if err != nil {
+		t.Fatalf("open memory db: %v", err)
+	}
+	svc := service.New(db)
+	ctx := context.Background()
+
+	tooLong := strings.Repeat("a", 501)
+	if _, err := svc.CreateRouter(ctx, model.CreateRouterRequest{
+		Name:         "Too Long",
+		SystemPrompt: tooLong,
+	}); err == nil {
+		t.Fatalf("expected CreateRouter to reject system prompt > 500 characters")
+	}
+
+	exact500 := strings.Repeat("a", 500)
+	created, err := svc.CreateRouter(ctx, model.CreateRouterRequest{
+		Name:         "Exact",
+		SystemPrompt: exact500,
+	})
+	if err != nil {
+		t.Fatalf("expected CreateRouter to allow 500 characters, got %v", err)
+	}
+
+	if _, err := svc.UpdateRouter(ctx, created.ID, model.UpdateRouterRequest{
+		Name:         "Exact",
+		SystemPrompt: tooLong,
+	}); err == nil {
+		t.Fatalf("expected UpdateRouter to reject system prompt > 500 characters")
+	}
+
+	if _, err := svc.UpdateRouter(ctx, created.ID, model.UpdateRouterRequest{
+		Name:         "Exact",
+		SystemPrompt: exact500,
+	}); err != nil {
+		t.Fatalf("expected UpdateRouter to allow 500 characters, got %v", err)
+	}
+
+	longGenerated := strings.Repeat("Route coding, debugging, refactoring, and test authoring tasks here cleanly. ", 12)
+	clamped := service.ClampGeneratedRouterPrompt(longGenerated, 480)
+	clampedLen := utf8.RuneCountInString(clamped)
+	if clampedLen == 0 || clampedLen > 480 {
+		t.Fatalf("expected clamped length in (0, 480], got %d (%q)", clampedLen, clamped)
+	}
+	if !strings.HasSuffix(clamped, ".") {
+		t.Fatalf("expected sentence-boundary clamp ending with '.', got %q", clamped)
 	}
 }

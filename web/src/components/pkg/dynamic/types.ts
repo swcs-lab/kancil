@@ -33,6 +33,7 @@ export interface DynamicFormFieldNormal {
   required?: boolean
   disabled?: boolean
   rows?: number
+  maxLength?: number
   disableAutofill?: boolean
   hintText?: string
   sparkleLoading?: boolean

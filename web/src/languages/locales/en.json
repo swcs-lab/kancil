@@ -630,7 +630,7 @@
       "delete_account_title": "Delete Account",
       "delete_account_message": "Are you sure you want to delete account '{name}'?",
       "edit_router": "Edit Router",
-      "router_prompt_hint": "{count} characters (enter a Router Name or at least 10 characters for AI Improve)",
+      "router_prompt_hint": "{count}/500 characters (enter a Router Name or at least 10 characters for AI Improve)",
       "fallback_title": "Fallback",
       "fallback_mode_label": "Fallback Action",
       "fallback_target_router_label": "Target Router",

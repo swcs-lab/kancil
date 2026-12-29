@@ -630,7 +630,7 @@
       "delete_account_title": "Удалить аккаунт",
       "delete_account_message": "Вы уверены, что хотите удалить аккаунт «{name}»?",
       "edit_router": "Редактировать роутер",
-      "router_prompt_hint": "{count} симв. (укажите название роутера или минимум 10 символов для ИИ)",
+      "router_prompt_hint": "{count}/500 симв. (укажите название роутера или минимум 10 символов для ИИ)",
       "fallback_title": "Резервный переход",
       "fallback_mode_label": "Действие при сбое",
       "fallback_target_router_label": "Целевой роутер",

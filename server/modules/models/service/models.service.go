@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/tmc/langchaingo/llms"
@@ -253,18 +254,68 @@ func normalizeFallbackMode(mode string) string {
 	}
 }
 
+const (
+	maxRouterPromptLen          = 500
+	maxGeneratedRouterPromptLen = 480
+)
+
+func validateRouterPromptLength(raw string) (string, error) {
+	trimmed := strings.TrimSpace(raw)
+	if utf8.RuneCountInString(trimmed) > maxRouterPromptLen {
+		return "", fmt.Errorf("system prompt must not exceed %d characters", maxRouterPromptLen)
+	}
+	return trimmed, nil
+}
+
+// ClampGeneratedRouterPrompt normalizes whitespace and clamps AI-generated router prompts to maxRunes,
+// preferring the nearest sentence or word boundary when truncating.
+func ClampGeneratedRouterPrompt(text string, maxRunes int) string {
+	collapsed := strings.Join(strings.Fields(strings.TrimSpace(text)), " ")
+	if maxRunes <= 0 || utf8.RuneCountInString(collapsed) <= maxRunes {
+		return collapsed
+	}
+	runes := []rune(collapsed)
+	candidate := string(runes[:maxRunes])
+	// Prefer a clean sentence end after at least ~240 runes so we land near the 300-480 target range.
+	minBoundary := maxRunes / 2
+	if minBoundary > 240 {
+		minBoundary = 240
+	}
+	bestEnd := -1
+	for i := len([]rune(candidate)) - 1; i >= minBoundary; i-- {
+		switch runes[i] {
+		case '.', '!', '?', '。', '！', '？':
+			bestEnd = i + 1
+		}
+		if bestEnd > 0 {
+			break
+		}
+	}
+	if bestEnd > 0 {
+		return strings.TrimSpace(string(runes[:bestEnd]))
+	}
+	if idx := strings.LastIndex(candidate, " "); idx > minBoundary {
+		return strings.TrimRight(strings.TrimSpace(candidate[:idx]), ",;:-")
+	}
+	return strings.TrimSpace(candidate)
+}
+
 // CreateRouter creates a new named router profile.
 func (s *Service) CreateRouter(ctx context.Context, req model.CreateRouterRequest) (model.ModelRouter, error) {
 	name := strings.TrimSpace(req.Name)
 	if name == "" {
 		return model.ModelRouter{}, errors.New("router name is required")
 	}
+	systemPrompt, err := validateRouterPromptLength(req.SystemPrompt)
+	if err != nil {
+		return model.ModelRouter{}, err
+	}
 	var count int64
 	_ = s.db.WithContext(ctx).Model(&model.ModelRouter{}).Count(&count).Error
 	r := model.ModelRouter{
 		ID:               newUUIDv7(),
 		Name:             name,
-		SystemPrompt:     strings.TrimSpace(req.SystemPrompt),
+		SystemPrompt:     systemPrompt,
 		FallbackMode:     normalizeFallbackMode(req.FallbackMode),
 		FallbackRouterID: strings.TrimSpace(req.FallbackRouterID),
 		SortOrder:        int(count),
@@ -282,12 +333,16 @@ func (s *Service) UpdateRouter(ctx context.Context, id string, req model.UpdateR
 	if name == "" {
 		return model.ModelRouter{}, errors.New("router name is required")
 	}
+	systemPrompt, err := validateRouterPromptLength(req.SystemPrompt)
+	if err != nil {
+		return model.ModelRouter{}, err
+	}
 	var r model.ModelRouter
 	if err := s.db.WithContext(ctx).First(&r, "id = ?", strings.TrimSpace(id)).Error; err != nil {
 		return model.ModelRouter{}, err
 	}
 	r.Name = name
-	r.SystemPrompt = strings.TrimSpace(req.SystemPrompt)
+	r.SystemPrompt = systemPrompt
 	if strings.TrimSpace(req.FallbackMode) != "" {
 		r.FallbackMode = normalizeFallbackMode(req.FallbackMode)
 		if r.FallbackMode == "router" {
@@ -545,12 +600,12 @@ func (s *Service) ImproveRouterPrompt(ctx context.Context, req model.RouterAIReq
 	var prompt string
 	if rawPrompt == "" {
 		prompt = fmt.Sprintf(
-			"Write a clear, concise, actionable LLM router system prompt in %s specifically tailored to router name %q.\nDefine exactly which user requests should route to %q, what tools or approach the specialist model should prioritize, and how it should respond.\nReply ONLY with the system prompt text in %s, without wrapping quotes or meta-commentary.",
+			"Write a concise LLM router system prompt in %s specifically tailored to router name %q.\nDefine which user requests should route to %q, what approach or tools the specialist should prioritize, and how it should respond.\nConstraints: Write 2-3 crisp sentences, targeting around 300 characters and strictly between 300 and 480 characters total (never exceed 480 characters).\nReply ONLY with the system prompt text in %s, without wrapping quotes or meta-commentary.",
 			langName, routerLabel, routerLabel, langName,
 		)
 	} else {
 		prompt = fmt.Sprintf(
-			"Rewrite and improve this LLM router system prompt in %s for router name %q so it clearly defines which user tasks should route here and how the model should specialize.\nOriginal prompt:\n%s\nReply ONLY with the improved system prompt text in %s, without wrapping quotes or meta-commentary.",
+			"Rewrite and tighten this LLM router system prompt in %s for router name %q so it clearly defines which user tasks should route here and how the specialist model should handle them.\nOriginal prompt:\n%s\nConstraints: Write 2-3 crisp sentences, targeting around 300 characters and strictly between 300 and 480 characters total (never exceed 480 characters).\nReply ONLY with the improved system prompt text in %s, without wrapping quotes or meta-commentary.",
 			langName, routerLabel, rawPrompt, langName,
 		)
 	}
@@ -559,19 +614,19 @@ func (s *Service) ImproveRouterPrompt(ctx context.Context, req model.RouterAIReq
 		llmCtx,
 		llm,
 		prompt,
-		agent.FastCallOptions(1024, llms.WithTemperature(0.35)),
-		[]llms.CallOption{llms.WithMaxTokens(2048), llms.WithTemperature(0.35)},
+		agent.FastCallOptions(512, llms.WithTemperature(0.35)),
+		[]llms.CallOption{llms.WithMaxTokens(768), llms.WithTemperature(0.35)},
 	)
 	if err != nil {
 		return "", err
 	}
 	if clean == "" {
 		if rawPrompt != "" {
-			return rawPrompt, nil
+			return ClampGeneratedRouterPrompt(rawPrompt, maxGeneratedRouterPromptLen), nil
 		}
 		return "", errors.New("model returned an empty system prompt")
 	}
-	return clean, nil
+	return ClampGeneratedRouterPrompt(clean, maxGeneratedRouterPromptLen), nil
 }
 
 func nonEmpty(v, fallback string) string {

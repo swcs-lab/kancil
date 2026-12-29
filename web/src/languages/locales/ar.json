@@ -630,7 +630,7 @@
       "delete_account_title": "حذف الحساب",
       "delete_account_message": "هل أنت متأكد من حذف الحساب '{name}'؟",
       "edit_router": "تعديل الموجه",
-      "router_prompt_hint": "{count} حرفاً (أدخل اسم الموجّه أو 10 أحرف على الأقل للتحسين بالذكاء الاصطناعي)",
+      "router_prompt_hint": "{count}/500 حرفاً (أدخل اسم الموجّه أو 10 أحرف على الأقل للتحسين بالذكاء الاصطناعي)",
       "fallback_title": "الاحتياطي",
       "fallback_mode_label": "إجراء الاحتياطي",
       "fallback_target_router_label": "الموجه المستهدف",
