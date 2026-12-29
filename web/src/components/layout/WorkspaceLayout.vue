@@ -608,7 +608,9 @@ function folderBasename(p?: string): string {
                   v-else
                   class="size-3.5 shrink-0 text-amber-500"
                 />
-                <span class="max-w-[160px] truncate">{{ tab.title }}</span>
+                <span class="max-w-[160px] truncate">{{
+                  tab.title || language('chat.nav.new_chat')
+                }}</span>
                 <span
                   v-if="tab.dirty"
                   class="size-1.5 shrink-0 rounded-full bg-amber-500"

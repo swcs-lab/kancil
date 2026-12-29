@@ -46,7 +46,7 @@ export const useTabStore = defineStore('workspaceTabs', () => {
     {
       id: 'chat-default',
       kind: 'chat',
-      title: 'Chat AI',
+      title: '',
     },
   ])
   const activeTabId = ref<string>('chat-default')
@@ -61,7 +61,7 @@ export const useTabStore = defineStore('workspaceTabs', () => {
     }
   }
 
-  function addChatTab(title = 'Chat AI', sessionId?: string): WorkspaceTab {
+  function addChatTab(title = '', sessionId?: string): WorkspaceTab {
     const id = `chat-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
     const tab: WorkspaceTab = {
       id,
@@ -88,7 +88,7 @@ export const useTabStore = defineStore('workspaceTabs', () => {
       activeTabId.value = existingChat.id
       return
     }
-    addChatTab(title || 'Chat AI', sessionId)
+    addChatTab(title || '', sessionId)
   }
 
   function openFileTab(rootPath: string, filePath: string, fileName?: string): WorkspaceTab {
