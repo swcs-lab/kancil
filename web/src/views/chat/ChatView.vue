@@ -44,6 +44,17 @@ watch(
   { deep: true },
 )
 
+watch(
+  () => chatStore.pendingApproval,
+  async (val) => {
+    if (!val) return
+    await nextTick()
+    if (chatScrollRef.value) {
+      chatScrollRef.value.scrollTop = chatScrollRef.value.scrollHeight
+    }
+  },
+)
+
 function resizeComposer() {
   const el = composerRef.value
   if (!el) return

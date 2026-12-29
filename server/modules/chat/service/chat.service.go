@@ -423,8 +423,8 @@ func (s *Service) generateAssistantTurn(ctx context.Context, projectPath, reqLan
 		return "No active AI provider configured yet. Please configure one in Models.", trace
 	}
 
-	llmCtx, cancel := context.WithTimeout(ctx, 120*time.Second)
-	defer cancel()
+	turnCtx, turnCancel := context.WithTimeout(ctx, 15*time.Minute)
+	defer turnCancel()
 
 	var sysSetting settingsModel.Setting
 	sysPrompt := "You are Kancil AI, a concise and helpful engineering assistant."
@@ -473,7 +473,7 @@ func (s *Service) generateAssistantTurn(ctx context.Context, projectPath, reqLan
 	for _, cand := range candidates {
 		trace.Provider = cand.Provider.ProviderType
 		trace.Model = cand.ModelName
-		llm, err := agent.NewLLM(llmCtx, agent.ProviderConfig{
+		llm, err := agent.NewLLM(turnCtx, agent.ProviderConfig{
 			ProviderType: cand.Provider.ProviderType,
 			APIKey:       cand.Provider.APIKey,
 			BaseURL:      cand.Provider.BaseURL,
@@ -485,7 +485,7 @@ func (s *Service) generateAssistantTurn(ctx context.Context, projectPath, reqLan
 		}
 
 		candFailedAtStart := false
-		const maxToolRounds = 8
+		const maxToolRounds = 16
 		for round := range maxToolRounds {
 			var inThinkTag bool
 			var tagCarry string
@@ -578,7 +578,9 @@ func (s *Service) generateAssistantTurn(ctx context.Context, projectPath, reqLan
 				}),
 			)
 
-			resp, genErr := llm.GenerateContent(llmCtx, msgs, callOpts...)
+			roundCtx, roundCancel := context.WithTimeout(turnCtx, 120*time.Second)
+			resp, genErr := llm.GenerateContent(roundCtx, msgs, callOpts...)
+			roundCancel()
 			if genErr != nil || len(resp.Choices) == 0 {
 				if genErr != nil {
 					lastErr = genErr
@@ -642,7 +644,7 @@ func (s *Service) generateAssistantTurn(ctx context.Context, projectPath, reqLan
 						}
 						select {
 						case approved = <-ch:
-						case <-llmCtx.Done():
+						case <-turnCtx.Done():
 							s.approvals.unregister(approvalID)
 							approved = false
 						}
@@ -651,7 +653,7 @@ func (s *Service) generateAssistantTurn(ctx context.Context, projectPath, reqLan
 						status = "error"
 						out = "Action denied by user."
 					} else {
-						res, execErr := execFn(llmCtx, toolArgs)
+						res, execErr := execFn(turnCtx, toolArgs)
 						if execErr != nil {
 							status = "error"
 							out = fmt.Sprintf("Error: %v", execErr)
