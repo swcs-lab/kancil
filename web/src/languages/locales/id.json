@@ -372,6 +372,26 @@
       "approve": "Setujui",
       "deny": "Tolak"
     },
+    "commands": {
+      "plan_desc": "Analisa kode dan buat Implementation Plan terstruktur",
+      "review_desc": "Review kode mendalam multi-perspektif (gaya egm-review)",
+      "brainstorm_desc": "Analisa kode dan ajukan pertanyaan pilihan interaktif"
+    },
+    "plan": {
+      "revise": "Revisi",
+      "proceed": "Proceed"
+    },
+    "review": {
+      "create_plan": "Buat Plan dari Review"
+    },
+    "brainstorm": {
+      "recommended": "Saran",
+      "custom_placeholder": "Atau ketik jawaban sendiri...",
+      "send_answers": "Kirim Jawaban",
+      "turn_into_plan": "Jadikan Plan",
+      "plan_from_answers": "Buatkan implementation plan berdasarkan jawaban brainstorm berikut:",
+      "answers_header": "Berikut jawaban saya:"
+    },
     "response": {
       "stats": "{tps} tok/s · {duration}"
     }
@@ -433,6 +453,12 @@
       "toggle": "Buka/Tutup Bilah Sisi Sekunder",
       "tab_explorer": "Penjelajah",
       "tab_source_control": "Kontrol Sumber",
+      "tab_artifact": "Artifact",
+      "artifact_plan": "Plan",
+      "artifact_review": "Review",
+      "artifact_empty": "Belum ada artifact",
+      "artifact_delete_title": "Hapus Artifact",
+      "artifact_delete_message": "Hapus \"{name}\"?",
       "filter_placeholder": "Saring...",
       "refresh": "Muat ulang",
       "collapse_all": "Tutup semua folder",
@@ -539,6 +565,9 @@
       "path_placeholder": "contoh: src/utils/helper.ts",
       "delete_title": "Hapus Item",
       "delete_message": "Apakah Anda yakin ingin menghapus \"{name}\"? Tindakan ini tidak dapat dibatalkan."
+    },
+    "editor": {
+      "chat_selection": "Chat"
     },
     "models": {
       "title": "Model",

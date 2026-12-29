@@ -64,11 +64,30 @@ type CreateSessionRequest struct {
 	ProjectPath string `json:"project_path"`
 }
 
+// ChatArtifact persists generated Implementation Plans and Code Reviews in master.db.
+type ChatArtifact struct {
+	ID          string    `gorm:"primaryKey;size:64" json:"id"`
+	SessionID   string    `gorm:"size:64;not null;index" json:"session_id"`
+	ProjectPath string    `gorm:"size:512;not null;default:'';index" json:"project_path"`
+	Kind        string    `gorm:"size:32;not null" json:"kind"` // plan | review
+	Title       string    `gorm:"size:255;not null" json:"title"`
+	Content     string    `gorm:"type:text;not null" json:"content"`
+	Status      string    `gorm:"size:32;not null;default:'pending'" json:"status"` // pending | approved | executed
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+// TableName sets the SQLite table name.
+func (ChatArtifact) TableName() string {
+	return "chat_artifacts"
+}
+
 // SendMessageRequest sends a user prompt to an existing session.
 type SendMessageRequest struct {
 	Content       string `json:"content" validate:"required"`
 	Language      string `json:"language"`
 	ExecutionMode string `json:"execution_mode"` // review | auto | turbo
+	Command       string `json:"command"`        // plan | review | brainstorm
 }
 
 // ToolApprovalRequest submits a user decision for a pending tool approval prompt.

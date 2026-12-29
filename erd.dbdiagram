@@ -96,6 +96,12 @@
         "schemaName": "public",
         "x": 287.16455078125,
         "y": 2296
+      },
+      {
+        "name": "chat_artifacts",
+        "schemaName": "public",
+        "x": 12,
+        "y": 2634
       }
     ],
     "tableGroupCollapseStates": [],
@@ -172,6 +178,21 @@
           "router_id"
         ],
         "secondTableName": "model_router_entries",
+        "secondSchemaName": "public",
+        "secondRelation": "*",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "id"
+        ],
+        "firstTableName": "chat_sessions",
+        "firstSchemaName": "public",
+        "firstRelation": "1",
+        "secondFieldNames": [
+          "session_id"
+        ],
+        "secondTableName": "chat_artifacts",
         "secondSchemaName": "public",
         "secondRelation": "*",
         "checkPoints": []

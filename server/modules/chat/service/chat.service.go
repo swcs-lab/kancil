@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -177,10 +179,12 @@ func (s *Service) SendMessageStream(ctx context.Context, sessionID string, req m
 	}
 
 	sessionLang := s.resolveAndPersistSessionLanguage(ctx, &session, req.Language, content)
+	cmd := detectSlashCommand(req.Command, content)
+	skillContext := s.loadMentionedSkillsContext(ctx, content)
 
 	history, _ := s.ListMessages(ctx, sid)
 	historyWithRecall := s.buildHistoryWithVectorRecall(ctx, sid, content, history)
-	replyText, tracePayload := s.generateAssistantTurn(ctx, session.ProjectPath, sessionLang, req.ExecutionMode, historyWithRecall, onEvent)
+	replyText, tracePayload := s.generateAssistantTurn(ctx, session.ProjectPath, sessionLang, req.ExecutionMode, cmd, skillContext, historyWithRecall, onEvent)
 
 	traceBytes, _ := json.Marshal(tracePayload)
 	assistantMsg := model.ChatMessage{
@@ -193,6 +197,15 @@ func (s *Service) SendMessageStream(ctx context.Context, sessionID string, req m
 		return model.SendMessageResponse{}, err
 	}
 
+	if cmd == "plan" || cmd == "review" {
+		art := s.saveArtifact(ctx, sid, session.ProjectPath, cmd, replyText)
+		if art != nil && onEvent != nil {
+			if rawArt, err := json.Marshal(art); err == nil {
+				onEvent("artifact_created", art.ID, string(rawArt))
+			}
+		}
+	}
+
 	_ = s.db.WithContext(ctx).Model(&session).Update("updated_at", time.Now()).Error
 	s.indexTurnToSessionVector(ctx, sid, assistantMsg.ID, content, replyText)
 
@@ -200,6 +213,175 @@ func (s *Service) SendMessageStream(ctx context.Context, sessionID string, req m
 		UserMessage:      userMsg,
 		AssistantMessage: assistantMsg,
 	}, nil
+}
+
+var skillMentionRegex = regexp.MustCompile(`:skill/([a-zA-Z0-9._-]+)`)
+
+func detectSlashCommand(explicit, content string) string {
+	c := strings.ToLower(strings.TrimSpace(explicit))
+	if c == "brainstrom" {
+		c = "brainstorm"
+	}
+	if c == "plan" || c == "review" || c == "brainstorm" {
+		return c
+	}
+	trimmed := strings.ToLower(strings.TrimSpace(content))
+	switch {
+	case strings.HasPrefix(trimmed, "/plan"):
+		return "plan"
+	case strings.HasPrefix(trimmed, "/review"):
+		return "review"
+	case strings.HasPrefix(trimmed, "/brainstorm"), strings.HasPrefix(trimmed, "/brainstrom"):
+		return "brainstorm"
+	default:
+		return ""
+	}
+}
+
+func buildSlashCommandInstruction(command string) string {
+	switch command {
+	case "plan":
+		return `SLASH COMMAND /plan ACTIVE:
+Inspect the project codebase first (read-only), then output a structured Markdown Implementation Plan with these exact sections:
+# Implementation Plan — <Concise Title>
+## Goal Description
+## Proposed Changes (grouped by component using [NEW], [MODIFY], [DELETE] and file paths; include Mermaid flowchart/sequence diagrams where helpful)
+## Verification Plan (Automated Tests & Manual Verification)
+Do NOT edit any files yet; wait for the user to revise or click Proceed.`
+	case "review":
+		return `SLASH COMMAND /review ACTIVE (egm-review multi-perspective harsh audit):
+Inspect ALL relevant project files (read-only) and deliver an uncompromising, evidence-backed engineering review across these 6 lenses:
+1. Architecture & Design Critic (scalability, failure modes, coupling, security)
+2. Implementation Readiness (ambiguities, missing error handling, edge cases)
+3. Codebase Details & Reuse (duplication, dead code, missed existing helpers)
+4. Zoom-Out / YAGNI (over-engineering, unnecessary complexity)
+5. Style & Clarity (naming, structure, readability)
+6. Comprehension Gaps (undocumented assumptions)
+Rank every finding by severity ([CRITICAL], [HIGH], [MEDIUM], [LOW]) with exact file paths, line references, and concrete fixes.`
+	case "brainstorm":
+		return `SLASH COMMAND /brainstorm ACTIVE:
+First inspect the codebase (read-only), then formulate 2 to 4 focused design/product questions for the user.
+Output a brief intro followed by a fenced JSON block tagged EXACTLY ` + "```kancil-brainstorm" + ` with this schema:
+{
+  "summary": "Brief codebase context...",
+  "questions": [
+    {
+      "id": "q1",
+      "question": "Question text?",
+      "options": [
+        { "label": "Option A", "recommended": true, "pros": "...", "cons": "..." },
+        { "label": "Option B", "recommended": false, "pros": "...", "cons": "..." }
+      ]
+    }
+  ]
+}
+Rules: maximum 5 options per question, exactly 1 marked "recommended": true, and EVERY option MUST include both "pros" and "cons".`
+	default:
+		return ""
+	}
+}
+
+func (s *Service) loadMentionedSkillsContext(ctx context.Context, content string) string {
+	matches := skillMentionRegex.FindAllStringSubmatch(content, -1)
+	if len(matches) == 0 {
+		return ""
+	}
+	seen := make(map[string]bool)
+	var parts []string
+	for _, m := range matches {
+		if len(m) < 2 {
+			continue
+		}
+		slug := strings.TrimSpace(m[1])
+		if slug == "" || seen[slug] {
+			continue
+		}
+		seen[slug] = true
+		var skill setupModel.Skill
+		if err := s.db.WithContext(ctx).Where("slug = ? AND enabled = ?", slug, true).First(&skill).Error; err != nil {
+			continue
+		}
+		raw, rErr := os.ReadFile(skill.EntryFile)
+		if rErr != nil {
+			continue
+		}
+		body := string(raw)
+		if len(body) > 6000 {
+			body = body[:6000] + "\n...[truncated]"
+		}
+		parts = append(parts, fmt.Sprintf("### Skill: %s (`%s`)\n%s", skill.Name, skill.Slug, body))
+	}
+	return strings.Join(parts, "\n\n")
+}
+
+func extractArtifactTitle(content, kind string) string {
+	for _, line := range strings.Split(content, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "#") {
+			title := strings.TrimSpace(strings.TrimLeft(trimmed, "#"))
+			if title != "" {
+				if len(title) > 120 {
+					return title[:120]
+				}
+				return title
+			}
+		}
+	}
+	if kind == "review" {
+		return "Code Review"
+	}
+	return "Implementation Plan"
+}
+
+func (s *Service) saveArtifact(ctx context.Context, sessionID, projectPath, kind, content string) *model.ChatArtifact {
+	id := uuid.NewString()
+	if u, err := uuid.NewV7(); err == nil {
+		id = u.String()
+	}
+	art := model.ChatArtifact{
+		ID:          id,
+		SessionID:   sessionID,
+		ProjectPath: strings.TrimSpace(projectPath),
+		Kind:        kind,
+		Title:       extractArtifactTitle(content, kind),
+		Content:     content,
+		Status:      "pending",
+	}
+	if err := s.db.WithContext(ctx).Create(&art).Error; err != nil {
+		return nil
+	}
+	return &art
+}
+
+// ListArtifacts returns persisted Plan and Review artifacts for a project_path and optional kind.
+func (s *Service) ListArtifacts(ctx context.Context, projectPath, kind string) ([]model.ChatArtifact, error) {
+	q := s.db.WithContext(ctx).Where("project_path = ?", strings.TrimSpace(projectPath))
+	if k := strings.TrimSpace(kind); k != "" {
+		q = q.Where("kind = ?", k)
+	}
+	var rows []model.ChatArtifact
+	if err := q.Order("created_at desc").Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	return rows, nil
+}
+
+// MarkArtifactStatus updates a persisted artifact's status.
+func (s *Service) MarkArtifactStatus(ctx context.Context, id, status string) (model.ChatArtifact, error) {
+	var art model.ChatArtifact
+	if err := s.db.WithContext(ctx).First(&art, "id = ?", strings.TrimSpace(id)).Error; err != nil {
+		return model.ChatArtifact{}, err
+	}
+	art.Status = status
+	if err := s.db.WithContext(ctx).Save(&art).Error; err != nil {
+		return model.ChatArtifact{}, err
+	}
+	return art, nil
+}
+
+// DeleteArtifact removes a persisted artifact by ID.
+func (s *Service) DeleteArtifact(ctx context.Context, id string) error {
+	return s.db.WithContext(ctx).Delete(&model.ChatArtifact{}, "id = ?", strings.TrimSpace(id)).Error
 }
 
 // DetectRequestedLanguage detects explicit in-session language switch requests.
@@ -473,7 +655,7 @@ func (s *Service) resolveExecutionPlan(ctx context.Context, userPrompt string) (
 	return "", []modelCandidate{{Provider: def, ModelName: def.ModelName, EffortLevel: "medium"}}, ""
 }
 
-func (s *Service) generateAssistantTurn(ctx context.Context, projectPath, reqLang, executionMode string, history []model.ChatMessage, onEvent StreamEventFunc) (string, model.ChatTracePayload) {
+func (s *Service) generateAssistantTurn(ctx context.Context, projectPath, reqLang, executionMode, command, skillContext string, history []model.ChatMessage, onEvent StreamEventFunc) (string, model.ChatTracePayload) {
 	started := time.Now()
 	trace := model.ChatTracePayload{
 		ThinkingSteps: []string{},
@@ -516,8 +698,30 @@ func (s *Service) generateAssistantTurn(ctx context.Context, projectPath, reqLan
 	var llmTools []llms.Tool
 	var toolExecutors map[string]tools.WorkspaceToolExecutor
 	if strings.TrimSpace(projectPath) != "" {
-		sysPrompt += fmt.Sprintf("\nActive project folder: %s. You have workspace file, folder, and terminal tools (list_files, read_file, write_file, edit_file, delete_path, rename_or_move, create_folder, search_files, execute_command) sandboxed to this project. Use them directly when asked to inspect, edit, or run commands in the project.", projectPath)
-		llmTools, toolExecutors = tools.BuildWorkspaceTools(projectPath)
+		allTools, allExecs := tools.BuildWorkspaceTools(projectPath)
+		if command == "plan" || command == "review" || command == "brainstorm" {
+			readOnlySet := map[string]bool{"list_files": true, "read_file": true, "search_files": true}
+			toolExecutors = make(map[string]tools.WorkspaceToolExecutor)
+			for _, t := range allTools {
+				if t.Function != nil && readOnlySet[t.Function.Name] {
+					llmTools = append(llmTools, t)
+					if fn, ok := allExecs[t.Function.Name]; ok {
+						toolExecutors[t.Function.Name] = fn
+					}
+				}
+			}
+			sysPrompt += fmt.Sprintf("\nActive project folder: %s. Use read-only tools (list_files, read_file, search_files) to inspect the codebase. Do NOT modify files.", projectPath)
+		} else {
+			llmTools, toolExecutors = allTools, allExecs
+			sysPrompt += fmt.Sprintf("\nActive project folder: %s. You have workspace file, folder, and terminal tools (list_files, read_file, write_file, edit_file, delete_path, rename_or_move, create_folder, search_files, execute_command) sandboxed to this project. Use them directly when asked to inspect, edit, or run commands in the project.", projectPath)
+		}
+	}
+
+	if strings.TrimSpace(skillContext) != "" {
+		sysPrompt += "\n\nActivated Skill Instructions:\n" + skillContext
+	}
+	if cmdInstr := buildSlashCommandInstruction(command); cmdInstr != "" {
+		sysPrompt += "\n\n" + cmdInstr
 	}
 
 	msgs := []llms.MessageContent{

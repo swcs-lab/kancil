@@ -1,30 +1,108 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import {
   HiOutlineCheck as Check,
   HiOutlineCircleStack as Database,
   HiOutlineCommandLine as Terminal,
   HiOutlineDocumentDuplicate as Copy,
   HiOutlineGlobeAlt as Globe,
+  HiOutlinePlay as Play,
   HiOutlinePlus as Plus,
+  HiOutlineSparkles as Sparkles,
+  HiOutlineXMark as X,
 } from 'vue-icons-plus/hi2'
 import { RiRobot2Line as Bot } from 'vue-icons-plus/ri'
 import AgentTraceBlock from '@/components/chat/AgentTraceBlock.vue'
+import BrainstormCard, { type BrainstormPayload } from '@/components/chat/BrainstormCard.vue'
 import ChatMarkdownRenderer from '@/components/chat/ChatMarkdownRenderer.vue'
 import ChatResultListBlock from '@/components/chat/ChatResultListBlock.vue'
 import ComposerControls from '@/components/chat/ComposerControls.vue'
 import WorkspaceLayout from '@/components/layout/WorkspaceLayout.vue'
 import { formatTraceDuration, useChatStore } from '@/stores/chatStore'
 import { useLanguageStore } from '@/stores/languageStore'
+import { useSetupStore } from '@/stores/setupStore'
+import { getMaterialFileIconUrl } from '@/utils/materialIcons'
 
 const chatStore = useChatStore()
+const setupStore = useSetupStore()
 const { language } = useLanguageStore()
+
+const SLASH_COMMANDS = [
+  { id: 'plan', label: '/plan', descKey: 'chat.commands.plan_desc' },
+  { id: 'review', label: '/review', descKey: 'chat.commands.review_desc' },
+  { id: 'brainstorm', label: '/brainstorm', descKey: 'chat.commands.brainstorm_desc' },
+]
 
 const promptInput = ref('')
 const composerRef = ref<HTMLTextAreaElement | null>(null)
 const chatScrollRef = ref<HTMLDivElement | null>(null)
 const isAutoScrollEnabled = ref(true)
 const copiedMessageId = ref<string | null>(null)
+
+const slashMatches = computed(() => {
+  const val = promptInput.value.trimStart()
+  if (!val.startsWith('/') || val.includes(' ')) return []
+  const q = val.slice(1).toLowerCase()
+  return SLASH_COMMANDS.filter((c) => c.id.includes(q))
+})
+
+const skillTokenMatch = computed(() => {
+  const match = promptInput.value.match(/(?:^|\s):([a-zA-Z0-9._/-]*)$/)
+  return match ? match[1] ?? '' : null
+})
+
+const skillMatches = computed(() => {
+  if (skillTokenMatch.value === null) return []
+  const q = skillTokenMatch.value.replace(/^skill\//i, '').toLowerCase()
+  const items = setupStore.status?.imported_items ?? []
+  return items
+    .filter((i) => i.kind === 'skill' && i.enabled !== false && Boolean(i.slug))
+    .filter(
+      (i) =>
+        !q ||
+        (i.slug ?? '').toLowerCase().includes(q) ||
+        i.name.toLowerCase().includes(q),
+    )
+    .slice(0, 8)
+})
+
+function applySlashCommand(cmdLabel: string) {
+  promptInput.value = `${cmdLabel} `
+  void nextTick(() => composerRef.value?.focus())
+}
+
+function applySkillMention(slug: string) {
+  promptInput.value = promptInput.value.replace(/(?:^|\s):([a-zA-Z0-9._/-]*)$/, (full) => {
+    const leading = full.startsWith(' ') ? ' ' : ''
+    return `${leading}:skill/${slug} `
+  })
+  void nextTick(() => composerRef.value?.focus())
+}
+
+function extractBrainstorm(text: string): {
+  cleanText: string
+  brainstorm: BrainstormPayload | null
+} {
+  const match = text.match(/```kancil-brainstorm\s*([\s\S]*?)```/)
+  if (!match) {
+    return { cleanText: text, brainstorm: null }
+  }
+  const cleanText = text.replace(match[0], '').trim()
+  try {
+    const parsed = JSON.parse(match[1] ?? '{}') as BrainstormPayload
+    if (Array.isArray(parsed.questions) && parsed.questions.length > 0) {
+      return { cleanText, brainstorm: parsed }
+    }
+  } catch {
+    // ignore incomplete JSON while streaming
+  }
+  return { cleanText: text, brainstorm: null }
+}
+
+function focusRevisePrompt() {
+  promptInput.value = '/plan Revise the plan above: '
+  void nextTick(() => composerRef.value?.focus())
+}
 
 function handleChatScroll() {
   const el = chatScrollRef.value
@@ -81,7 +159,7 @@ function formatTokPerSec(tokens: number, durationMs: number): string {
 
 function submitPrompt(customPrompt?: string) {
   const text = (customPrompt ?? promptInput.value).trim()
-  if (!text) return
+  if (!text && chatStore.attachedSnippets.length === 0) return
   promptInput.value = ''
   nextTick(resizeComposer)
   isAutoScrollEnabled.value = true
@@ -121,17 +199,63 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
       v-if="!chatStore.hasActiveMessages"
       class="flex flex-1 flex-col items-center justify-center px-4 py-8"
     >
-      <div class="w-full max-w-2xl">
+      <div class="relative w-full max-w-2xl">
         <div class="mb-6 text-center">
           <h1 class="text-2xl font-extrabold tracking-tight text-slate-800 sm:text-3xl dark:text-slate-100">
             {{ language('chat.welcome.title') }}
           </h1>
         </div>
 
+        <!-- Slash & :skill/ Autocomplete Popover -->
+        <div
+          v-if="slashMatches.length || skillMatches.length"
+          class="mb-2 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-lg dark:border-slate-700 dark:bg-slate-900"
+        >
+          <button
+            v-for="cmd in slashMatches"
+            :key="cmd.id"
+            type="button"
+            class="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-start text-xs transition hover:bg-slate-100 dark:hover:bg-slate-800"
+            @click="applySlashCommand(cmd.label)"
+          >
+            <span class="font-mono font-bold text-[#1d63dc] dark:text-sky-400">{{ cmd.label }}</span>
+            <span class="truncate text-slate-500 dark:text-slate-400">{{ language(cmd.descKey) }}</span>
+          </button>
+          <button
+            v-for="sk in skillMatches"
+            :key="sk.slug"
+            type="button"
+            class="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-start text-xs transition hover:bg-slate-100 dark:hover:bg-slate-800"
+            @click="applySkillMention(sk.slug ?? '')"
+          >
+            <span class="font-mono font-bold text-[#1d63dc] dark:text-sky-400">:skill/{{ sk.slug }}</span>
+            <span class="truncate text-slate-500 dark:text-slate-400">{{ sk.name }}</span>
+          </button>
+        </div>
+
         <form
-          class="flex items-end gap-2 rounded-[26px] border border-slate-300/80 bg-[#f8fafc] p-2 shadow-sm transition focus-within:border-[#1d63dc] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#1d63dc]/15 dark:border-slate-700/80 dark:bg-slate-800/90 dark:focus-within:border-sky-500/70 dark:focus-within:bg-slate-800 dark:focus-within:ring-sky-500/20"
+          class="flex flex-col gap-1.5 rounded-[26px] border border-slate-300/80 bg-[#f8fafc] p-2 shadow-sm transition focus-within:border-[#1d63dc] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#1d63dc]/15 dark:border-slate-700/80 dark:bg-slate-800/90 dark:focus-within:border-sky-500/70 dark:focus-within:bg-slate-800 dark:focus-within:ring-sky-500/20"
           @submit.prevent="submitPrompt()"
         >
+          <div v-if="chatStore.attachedSnippets.length" class="flex flex-wrap gap-1.5 px-2 pt-1">
+            <span
+              v-for="snip in chatStore.attachedSnippets"
+              :key="snip.id"
+              class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+            >
+              <img :src="getMaterialFileIconUrl(snip.filePath)" alt="" class="size-3.5" />
+              <span class="font-mono">{{ snip.fileName }} #L{{ snip.startLine }}-{{ snip.endLine }}</span>
+              <button
+                type="button"
+                class="text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                @click="chatStore.removeAttachedSnippet(snip.id)"
+              >
+                <X class="size-3" />
+              </button>
+            </span>
+          </div>
+
+          <div class="flex items-end gap-2">
           <button
             type="button"
             :aria-label="language('chat.aria.add_attachment')"
@@ -151,9 +275,10 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
           />
 
           <ComposerControls
-            :can-send="Boolean(promptInput.trim())"
+            :can-send="Boolean(promptInput.trim() || chatStore.attachedSnippets.length)"
             @transcript="appendTranscript"
           />
+          </div>
         </form>
       </div>
     </main>
@@ -212,7 +337,48 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
                 <h2 v-if="msg.heading" class="text-lg font-extrabold text-slate-800 dark:text-slate-100">
                   {{ msg.heading }}
                 </h2>
-                <ChatMarkdownRenderer v-if="msg.text" :content="msg.text" />
+                <ChatMarkdownRenderer
+                  v-if="extractBrainstorm(msg.text).cleanText"
+                  :content="extractBrainstorm(msg.text).cleanText"
+                />
+                <BrainstormCard
+                  v-if="extractBrainstorm(msg.text).brainstorm"
+                  :payload="extractBrainstorm(msg.text).brainstorm!"
+                  @submit="(txt) => chatStore.sendMessage(txt)"
+                />
+                <div
+                  v-if="msg.artifactKind === 'plan'"
+                  class="mt-2 flex flex-wrap items-center gap-2"
+                >
+                  <button
+                    type="button"
+                    class="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                    @click="focusRevisePrompt"
+                  >
+                    {{ language('chat.plan.revise') }}
+                  </button>
+                  <button
+                    type="button"
+                    class="inline-flex items-center gap-1.5 rounded-xl bg-[#1d63dc] px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-[#1552bc]"
+                    @click="chatStore.proceedPlan(msg.artifactId)"
+                  >
+                    <Play class="size-3.5" />
+                    <span>{{ language('chat.plan.proceed') }}</span>
+                  </button>
+                </div>
+                <div
+                  v-else-if="msg.artifactKind === 'review'"
+                  class="mt-2 flex flex-wrap items-center gap-2"
+                >
+                  <button
+                    type="button"
+                    class="inline-flex items-center gap-1.5 rounded-xl bg-[#1d63dc] px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-[#1552bc]"
+                    @click="chatStore.sendMessage('/plan Create an implementation plan to address the findings from the review above.')"
+                  >
+                    <Sparkles class="size-3.5" />
+                    <span>{{ language('chat.review.create_plan') }}</span>
+                  </button>
+                </div>
               </template>
 
               <ul
@@ -327,10 +493,55 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
 
       <!-- Bottom Sticky Composer -->
       <div class="shrink-0 border-t border-slate-200/90 bg-[#f1f5f9] px-4 pt-3 pb-4 dark:border-slate-800/80 dark:bg-[#0f172a]">
+        <div
+          v-if="slashMatches.length || skillMatches.length"
+          class="mx-auto mb-2 max-w-3xl rounded-2xl border border-slate-200 bg-white p-1.5 shadow-lg dark:border-slate-700 dark:bg-slate-900"
+        >
+          <button
+            v-for="cmd in slashMatches"
+            :key="cmd.id"
+            type="button"
+            class="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-start text-xs transition hover:bg-slate-100 dark:hover:bg-slate-800"
+            @click="applySlashCommand(cmd.label)"
+          >
+            <span class="font-mono font-bold text-[#1d63dc] dark:text-sky-400">{{ cmd.label }}</span>
+            <span class="truncate text-slate-500 dark:text-slate-400">{{ language(cmd.descKey) }}</span>
+          </button>
+          <button
+            v-for="sk in skillMatches"
+            :key="sk.slug"
+            type="button"
+            class="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-start text-xs transition hover:bg-slate-100 dark:hover:bg-slate-800"
+            @click="applySkillMention(sk.slug ?? '')"
+          >
+            <span class="font-mono font-bold text-[#1d63dc] dark:text-sky-400">:skill/{{ sk.slug }}</span>
+            <span class="truncate text-slate-500 dark:text-slate-400">{{ sk.name }}</span>
+          </button>
+        </div>
+
         <form
-          class="mx-auto flex max-w-3xl items-end gap-2 rounded-[26px] border border-slate-300/80 bg-[#f8fafc] p-2 shadow-xs focus-within:border-[#1d63dc] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#1d63dc]/15 dark:border-slate-700/80 dark:bg-slate-800/90 dark:focus-within:border-sky-500/70 dark:focus-within:bg-slate-800 dark:focus-within:ring-sky-500/20"
+          class="mx-auto flex max-w-3xl flex-col gap-1.5 rounded-[26px] border border-slate-300/80 bg-[#f8fafc] p-2 shadow-xs focus-within:border-[#1d63dc] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#1d63dc]/15 dark:border-slate-700/80 dark:bg-slate-800/90 dark:focus-within:border-sky-500/70 dark:focus-within:bg-slate-800 dark:focus-within:ring-sky-500/20"
           @submit.prevent="submitPrompt()"
         >
+          <div v-if="chatStore.attachedSnippets.length" class="flex flex-wrap gap-1.5 px-2 pt-1">
+            <span
+              v-for="snip in chatStore.attachedSnippets"
+              :key="snip.id"
+              class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+            >
+              <img :src="getMaterialFileIconUrl(snip.filePath)" alt="" class="size-3.5" />
+              <span class="font-mono">{{ snip.fileName }} #L{{ snip.startLine }}-{{ snip.endLine }}</span>
+              <button
+                type="button"
+                class="text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                @click="chatStore.removeAttachedSnippet(snip.id)"
+              >
+                <X class="size-3" />
+              </button>
+            </span>
+          </div>
+
+          <div class="flex items-end gap-2">
           <button
             type="button"
             :aria-label="language('chat.aria.add_attachment')"
@@ -350,9 +561,10 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
           />
 
           <ComposerControls
-            :can-send="Boolean(promptInput.trim())"
+            :can-send="Boolean(promptInput.trim() || chatStore.attachedSnippets.length)"
             @transcript="appendTranscript"
           />
+          </div>
         </form>
         <p class="mt-2 text-center text-[11px] text-slate-400 dark:text-slate-500">
           {{ language('chat.composer.disclaimer') }}

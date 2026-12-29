@@ -372,6 +372,26 @@
       "approve": "允许",
       "deny": "拒绝"
     },
+    "commands": {
+      "plan_desc": "分析代码库并生成结构化实施计划",
+      "review_desc": "进行严格的多视角代码审查 (egm-review)",
+      "brainstorm_desc": "分析代码并提出带优缺点的交互式问题"
+    },
+    "plan": {
+      "revise": "修改",
+      "proceed": "执行 (Proceed)"
+    },
+    "review": {
+      "create_plan": "从审查创建计划"
+    },
+    "brainstorm": {
+      "recommended": "推荐",
+      "custom_placeholder": "或输入你的自定义回答...",
+      "send_answers": "发送回答",
+      "turn_into_plan": "转为计划",
+      "plan_from_answers": "根据我的头脑风暴回答生成实施计划：",
+      "answers_header": "以下是我的回答："
+    },
     "response": {
       "stats": "{tps} tok/s · {duration}"
     }
@@ -433,6 +453,12 @@
       "toggle": "切换辅助侧边栏",
       "tab_explorer": "资源管理器",
       "tab_source_control": "源代码管理",
+      "tab_artifact": "产物",
+      "artifact_plan": "计划",
+      "artifact_review": "审查",
+      "artifact_empty": "暂无产物",
+      "artifact_delete_title": "删除产物",
+      "artifact_delete_message": "确定删除“{name}”吗？",
       "filter_placeholder": "筛选...",
       "refresh": "刷新",
       "collapse_all": "全部折叠",
@@ -539,6 +565,9 @@
       "path_placeholder": "例如：src/utils/helper.ts",
       "delete_title": "删除项目",
       "delete_message": "确定要删除“{name}”吗？此操作无法撤销。"
+    },
+    "editor": {
+      "chat_selection": "对话"
     },
     "models": {
       "title": "模型",

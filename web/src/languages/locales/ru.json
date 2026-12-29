@@ -372,6 +372,26 @@
       "approve": "Разрешить",
       "deny": "Отклонить"
     },
+    "commands": {
+      "plan_desc": "Анализ кода и создание плана реализации",
+      "review_desc": "Жёсткое многоаспектное ревью кода (egm-review)",
+      "brainstorm_desc": "Анализ кода и интерактивные вопросы с вариантами"
+    },
+    "plan": {
+      "revise": "Изменить",
+      "proceed": "Выполнить"
+    },
+    "review": {
+      "create_plan": "Создать план из ревью"
+    },
+    "brainstorm": {
+      "recommended": "Рекомендуется",
+      "custom_placeholder": "Или введите свой ответ...",
+      "send_answers": "Отправить ответы",
+      "turn_into_plan": "Превратить в план",
+      "plan_from_answers": "Создай план реализации по моим ответам:",
+      "answers_header": "Мои ответы:"
+    },
     "response": {
       "stats": "{tps} ток/с · {duration}"
     }
@@ -433,6 +453,12 @@
       "toggle": "Переключить дополнительную боковую панель",
       "tab_explorer": "Проводник",
       "tab_source_control": "Система контроля версий",
+      "tab_artifact": "Артефакты",
+      "artifact_plan": "План",
+      "artifact_review": "Ревью",
+      "artifact_empty": "Артефактов пока нет",
+      "artifact_delete_title": "Удалить артефакт",
+      "artifact_delete_message": "Удалить «{name}»?",
       "filter_placeholder": "Фильтр...",
       "refresh": "Обновить",
       "collapse_all": "Свернуть всё",
@@ -539,6 +565,9 @@
       "path_placeholder": "напр. src/utils/helper.ts",
       "delete_title": "Удалить элемент",
       "delete_message": "Вы уверены, что хотите удалить «{name}»? Это действие нельзя отменить."
+    },
+    "editor": {
+      "chat_selection": "Чат"
     },
     "models": {
       "title": "Модели",

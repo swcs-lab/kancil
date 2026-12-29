@@ -70,9 +70,31 @@ const generateTitleResponseSchema = z.object({
   }),
 })
 
+export const chatArtifactSchema = z.object({
+  id: z.string(),
+  session_id: z.string(),
+  project_path: z.string().optional().default(''),
+  kind: z.enum(['plan', 'review']),
+  title: z.string(),
+  content: z.string(),
+  status: z.string().optional().default('pending'),
+  created_at: z.string().optional().default(''),
+})
+
+const artifactsListSchema = z.object({
+  success: z.boolean(),
+  data: z.array(chatArtifactSchema).nullable().optional().transform((v) => v ?? []),
+})
+
+const artifactResponseSchema = z.object({
+  success: z.boolean(),
+  data: chatArtifactSchema,
+})
+
 export type BackendChatSession = z.infer<typeof backendSessionSchema>
 export type BackendChatMessage = z.infer<typeof backendMessageSchema>
 export type ChatTracePayload = z.infer<typeof chatTracePayloadSchema>
+export type ChatArtifact = z.infer<typeof chatArtifactSchema>
 
 export interface StreamDeltaEvent {
   item_type: 'thinking_delta' | 'reasoning_delta' | 'text_delta' | 'tool_call' | 'tool_result' | string
@@ -146,6 +168,7 @@ export const chatService = {
     language: string | undefined,
     callbacks: {
       executionMode?: 'review' | 'auto' | 'turbo'
+      command?: string
       onDelta?: (ev: StreamDeltaEvent) => void
       onTrace?: (ev: StreamDeltaEvent) => void
       onDone?: (res: { user_message: BackendChatMessage; assistant_message: BackendChatMessage }) => void
@@ -159,6 +182,7 @@ export const chatService = {
         content,
         language,
         execution_mode: callbacks.executionMode ?? 'auto',
+        command: callbacks.command ?? '',
       }),
     })
     if (!resp.ok || !resp.body) {
@@ -240,5 +264,29 @@ export const chatService = {
         json: { approval_id: approvalId, approved },
       })
       .json()
+  },
+
+  async listArtifacts(projectPath = '', kind = ''): Promise<ChatArtifact[]> {
+    const params = new URLSearchParams()
+    if (projectPath) params.set('project_path', projectPath)
+    if (kind) params.set('kind', kind)
+    const qs = params.toString()
+    const res = await parseResponse(
+      http.get(`chats/artifacts${qs ? `?${qs}` : ''}`).json(),
+      artifactsListSchema,
+    )
+    return res.data
+  },
+
+  async proceedArtifact(artifactId: string): Promise<ChatArtifact> {
+    const res = await parseResponse(
+      http.post(`chats/artifacts/${encodeURIComponent(artifactId)}/proceed`).json(),
+      artifactResponseSchema,
+    )
+    return res.data
+  },
+
+  async deleteArtifact(artifactId: string): Promise<void> {
+    await http.delete(`chats/artifacts/${encodeURIComponent(artifactId)}`).json()
   },
 }

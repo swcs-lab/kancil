@@ -6,10 +6,11 @@ import (
 	"kancil/server/modules/chat/model"
 )
 
-// Migrate runs GORM auto-migration for chat_sessions and chat_messages in master.db.
+// Migrate runs GORM auto-migration for chat_sessions, chat_messages, and chat_artifacts in master.db.
 func Migrate(db *gorm.DB) error {
 	return db.AutoMigrate(
 		&model.ChatSession{},
 		&model.ChatMessage{},
+		&model.ChatArtifact{},
 	)
 }

@@ -127,6 +127,18 @@ Table chat_messages {
   created_at datetime
 }
 
+Table chat_artifacts {
+  id varchar(64) [pk] // UUIDv7
+  session_id varchar(64) [not null, ref: > chat_sessions.id]
+  project_path varchar(512) [not null, default: '']
+  kind varchar(32) [not null] // plan | review
+  title varchar(255) [not null]
+  content text [not null]
+  status varchar(32) [not null, default: 'pending'] // pending | approved | executed
+  created_at datetime
+  updated_at datetime
+}
+
 Table workspace_tabs {
   id varchar(64) [pk]
   project_path varchar(512) [not null, default: '']

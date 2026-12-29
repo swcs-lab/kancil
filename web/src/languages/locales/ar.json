@@ -372,6 +372,26 @@
       "approve": "موافقة",
       "deny": "رفض"
     },
+    "commands": {
+      "plan_desc": "تحليل الكود وإنشاء خطة تنفيذ منظمة",
+      "review_desc": "مراجعة شاملة وصارمة للكود (بأسلوب egm-review)",
+      "brainstorm_desc": "تحليل الكود وطرح أسئلة تفاعلية متعددة الخيارات"
+    },
+    "plan": {
+      "revise": "تعديل",
+      "proceed": "تنفيذ"
+    },
+    "review": {
+      "create_plan": "إنشاء خطة من المراجعة"
+    },
+    "brainstorm": {
+      "recommended": "موصى به",
+      "custom_placeholder": "أو اكتب إجابتك الخاصة...",
+      "send_answers": "إرسال الإجابات",
+      "turn_into_plan": "تحويل إلى خطة",
+      "plan_from_answers": "أنشئ خطة تنفيذ بناءً على إجابات العصف الذهني:",
+      "answers_header": "إليك إجاباتي:"
+    },
     "response": {
       "stats": "{tps} رمز/ث · {duration}"
     }
@@ -433,6 +453,12 @@
       "toggle": "تبديل الشريط الجانبي الثانوي",
       "tab_explorer": "المستكشف",
       "tab_source_control": "التحكم بالمصدر",
+      "tab_artifact": "المخرجات",
+      "artifact_plan": "الخطة",
+      "artifact_review": "المراجعة",
+      "artifact_empty": "لا توجد مخرجات بعد",
+      "artifact_delete_title": "حذف المخرج",
+      "artifact_delete_message": "حذف \"{name}\"؟",
       "filter_placeholder": "تصفية...",
       "refresh": "تحديث",
       "collapse_all": "طي الكل",
@@ -539,6 +565,9 @@
       "path_placeholder": "مثال: src/utils/helper.ts",
       "delete_title": "حذف العنصر",
       "delete_message": "هل أنت متأكد أنك تريد حذف \"{name}\"؟ لا يمكن التراجع عن هذا الإجراء."
+    },
+    "editor": {
+      "chat_selection": "محادثة"
     },
     "models": {
       "title": "النماذج",

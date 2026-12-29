@@ -372,6 +372,26 @@
       "approve": "承認",
       "deny": "拒否"
     },
+    "commands": {
+      "plan_desc": "コードベースを分析して実装計画を作成",
+      "review_desc": "厳格な多角的コードレビューを実行 (egm-review)",
+      "brainstorm_desc": "コードを分析して選択肢付きの質問を提示"
+    },
+    "plan": {
+      "revise": "修正",
+      "proceed": "実行 (Proceed)"
+    },
+    "review": {
+      "create_plan": "レビューから計画を作成"
+    },
+    "brainstorm": {
+      "recommended": "推奨",
+      "custom_placeholder": "または自由に入力...",
+      "send_answers": "回答を送信",
+      "turn_into_plan": "計画に変換",
+      "plan_from_answers": "以下の回答をもとに実装計画を作成してください:",
+      "answers_header": "回答:"
+    },
     "response": {
       "stats": "{tps} tok/s · {duration}"
     }
@@ -433,6 +453,12 @@
       "toggle": "セカンダリサイドバーを切り替え",
       "tab_explorer": "エクスプローラー",
       "tab_source_control": "ソース管理",
+      "tab_artifact": "アーティファクト",
+      "artifact_plan": "Plan",
+      "artifact_review": "Review",
+      "artifact_empty": "アーティファクトはありません",
+      "artifact_delete_title": "アーティファクトを削除",
+      "artifact_delete_message": "「{name}」を削除しますか？",
       "filter_placeholder": "フィルター...",
       "refresh": "更新",
       "collapse_all": "すべて折りたたむ",
@@ -539,6 +565,9 @@
       "path_placeholder": "例: src/utils/helper.ts",
       "delete_title": "項目を削除",
       "delete_message": "「{name}」を削除してもよろしいですか？この操作は取り消せません。"
+    },
+    "editor": {
+      "chat_selection": "Chat"
     },
     "models": {
       "title": "モデル",

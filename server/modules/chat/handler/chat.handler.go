@@ -152,3 +152,31 @@ func (h *Handler) ResolveToolApproval(c *fiber.Ctx) error {
 	resolved := h.svc.ResolveToolApproval(req.ApprovalID, req.Approved)
 	return response.Success(c, fiber.Map{"resolved": resolved})
 }
+
+// ListArtifacts returns persisted Plan and Review artifacts for a project_path and optional kind.
+func (h *Handler) ListArtifacts(c *fiber.Ctx) error {
+	projectPath := c.Query("project_path", "")
+	kind := c.Query("kind", "")
+	items, err := h.svc.ListArtifacts(c.UserContext(), projectPath, kind)
+	if err != nil {
+		return response.Error(c, fiber.StatusInternalServerError, err.Error(), "chat_artifacts_failed")
+	}
+	return response.Success(c, items)
+}
+
+// ProceedArtifact marks a Plan artifact as approved/executed.
+func (h *Handler) ProceedArtifact(c *fiber.Ctx) error {
+	item, err := h.svc.MarkArtifactStatus(c.UserContext(), c.Params("artifactId"), "approved")
+	if err != nil {
+		return response.Error(c, fiber.StatusUnprocessableEntity, err.Error(), "chat_artifact_proceed_failed")
+	}
+	return response.Success(c, item)
+}
+
+// DeleteArtifact deletes a persisted Plan or Review artifact.
+func (h *Handler) DeleteArtifact(c *fiber.Ctx) error {
+	if err := h.svc.DeleteArtifact(c.UserContext(), c.Params("artifactId")); err != nil {
+		return response.Error(c, fiber.StatusInternalServerError, err.Error(), "chat_artifact_delete_failed")
+	}
+	return response.Success(c, fiber.Map{"deleted": true})
+}

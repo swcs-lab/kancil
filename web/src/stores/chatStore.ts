@@ -3,6 +3,7 @@ import { defineStore } from 'pinia'
 import {
   chatService,
   parseTraceJSON,
+  type ChatArtifact,
   type ChatTracePayload,
 } from '@/services/chat.service'
 import { workspaceService } from '@/services/workspace.service'
@@ -10,6 +11,15 @@ import { useLanguageStore } from '@/stores/languageStore'
 import { useTabStore } from '@/stores/tabStore'
 import type { AgentToolCall, AgentTraceData } from '@/components/chat/AgentTraceBlock.vue'
 import type { AgentResultItem, AssistantBlock } from '@/components/chat/ChatResultListBlock.vue'
+
+export interface CodeSnippetRef {
+  id: string
+  filePath: string
+  fileName: string
+  startLine: number
+  endLine: number
+  code: string
+}
 
 export interface ChatMessage {
   id: string
@@ -21,6 +31,8 @@ export interface ChatMessage {
   trace?: AgentTraceData
   traceMeta?: ChatTracePayload
   blocks?: AssistantBlock[]
+  artifactId?: string
+  artifactKind?: 'plan' | 'review'
   createdAt: string
 }
 
@@ -95,6 +107,43 @@ export const useChatStore = defineStore('chat', () => {
   const isResponding = ref(false)
   const executionMode = ref<ExecutionMode>(loadExecutionMode())
   const pendingApproval = ref<PendingToolApproval | null>(null)
+  const attachedSnippets = ref<CodeSnippetRef[]>([])
+  const artifacts = ref<ChatArtifact[]>([])
+
+  function attachCodeSnippet(snippet: Omit<CodeSnippetRef, 'id'>) {
+    const id = `snip-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+    attachedSnippets.value.push({ id, ...snippet })
+  }
+
+  function removeAttachedSnippet(id: string) {
+    attachedSnippets.value = attachedSnippets.value.filter((s) => s.id !== id)
+  }
+
+  function clearAttachedSnippets() {
+    attachedSnippets.value = []
+  }
+
+  async function loadArtifacts(projectPath = '') {
+    try {
+      artifacts.value = await chatService.listArtifacts(projectPath)
+    } catch {
+      // ignore non-blocking error
+    }
+  }
+
+  async function proceedPlan(artifactId?: string, planTitle?: string) {
+    if (artifactId) {
+      try {
+        const updated = await chatService.proceedArtifact(artifactId)
+        const idx = artifacts.value.findIndex((a) => a.id === updated.id)
+        if (idx >= 0) artifacts.value[idx] = updated
+      } catch {
+        // continue sending execution prompt
+      }
+    }
+    const label = planTitle ? ` "${planTitle}"` : ''
+    await sendMessage(`Proceed with executing the approved plan${label}.`)
+  }
 
   function setExecutionMode(mode: ExecutionMode) {
     executionMode.value = mode
@@ -348,8 +397,19 @@ export const useChatStore = defineStore('chat', () => {
   }
 
   async function sendMessage(rawText: string) {
-    const text = rawText.trim()
-    if (!text) return
+    let text = rawText.trim()
+    if (!text && attachedSnippets.value.length === 0) return
+
+    if (attachedSnippets.value.length > 0) {
+      const refs = attachedSnippets.value
+        .map(
+          (s) =>
+            `[${s.filePath} #L${s.startLine}-${s.endLine}]\n\`\`\`\n${s.code}\n\`\`\``,
+        )
+        .join('\n\n')
+      text = text ? `${refs}\n\n${text}` : refs
+      clearAttachedSnippets()
+    }
 
     const tabStore = useTabStore()
     const { language, languageCode } = useLanguageStore()
@@ -482,6 +542,19 @@ export const useChatStore = defineStore('chat', () => {
         onTrace: (ev) => {
           const current = getMsg()
           if (!current) return
+          if (ev.item_type === 'artifact_created') {
+            try {
+              const art = JSON.parse(ev.content || '{}') as ChatArtifact
+              if (art && art.id) {
+                artifacts.value = [art, ...artifacts.value.filter((a) => a.id !== art.id)]
+                current.artifactId = art.id
+                current.artifactKind = art.kind
+              }
+            } catch {
+              // ignore malformed artifact payload
+            }
+            return
+          }
           if (ev.item_type === 'approval_required') {
             try {
               const info = JSON.parse(ev.content || '{}') as {
@@ -636,6 +709,13 @@ export const useChatStore = defineStore('chat', () => {
     isResponding,
     executionMode,
     pendingApproval,
+    attachedSnippets,
+    artifacts,
+    attachCodeSnippet,
+    removeAttachedSnippet,
+    clearAttachedSnippets,
+    loadArtifacts,
+    proceedPlan,
     setExecutionMode,
     resolvePendingApproval,
     loadProjects,

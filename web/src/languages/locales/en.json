@@ -372,6 +372,26 @@
       "approve": "Approve",
       "deny": "Deny"
     },
+    "commands": {
+      "plan_desc": "Analyze codebase and create a structured Implementation Plan",
+      "review_desc": "Run a harsh multi-lens code review (egm-review style)",
+      "brainstorm_desc": "Analyze code and ask interactive multiple-choice questions"
+    },
+    "plan": {
+      "revise": "Revise",
+      "proceed": "Proceed"
+    },
+    "review": {
+      "create_plan": "Create Plan from Review"
+    },
+    "brainstorm": {
+      "recommended": "Recommended",
+      "custom_placeholder": "Or type your own answer...",
+      "send_answers": "Send Answers",
+      "turn_into_plan": "Turn into Plan",
+      "plan_from_answers": "Create an implementation plan using my brainstorm answers:",
+      "answers_header": "Here are my answers:"
+    },
     "response": {
       "stats": "{tps} tok/s · {duration}"
     }
@@ -433,6 +453,12 @@
       "toggle": "Toggle Secondary Side Bar",
       "tab_explorer": "Explorer",
       "tab_source_control": "Source Control",
+      "tab_artifact": "Artifact",
+      "artifact_plan": "Plan",
+      "artifact_review": "Review",
+      "artifact_empty": "No artifacts yet",
+      "artifact_delete_title": "Delete Artifact",
+      "artifact_delete_message": "Delete \"{name}\"?",
       "filter_placeholder": "Filter...",
       "refresh": "Refresh",
       "collapse_all": "Collapse all",
@@ -539,6 +565,9 @@
       "path_placeholder": "e.g. src/utils/helper.ts",
       "delete_title": "Delete Item",
       "delete_message": "Are you sure you want to delete \"{name}\"? This action cannot be undone."
+    },
+    "editor": {
+      "chat_selection": "Chat"
     },
     "models": {
       "title": "Models",

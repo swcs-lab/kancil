@@ -9,9 +9,11 @@ import { languages } from '@codemirror/language-data'
 import { oneDark } from '@codemirror/theme-one-dark'
 import {
   HiOutlineArrowPath as Loader2,
+  HiOutlineChatBubbleLeftRight as ChatIcon,
   HiOutlineCheck as Check,
 } from 'vue-icons-plus/hi2'
 import { workspaceService } from '@/services/workspace.service'
+import { useChatStore } from '@/stores/chatStore'
 import { useContextMenuStore } from '@/stores/contextMenuStore'
 import { useLanguageStore } from '@/stores/languageStore'
 import { useTabStore } from '@/stores/tabStore'
@@ -27,7 +29,32 @@ const props = defineProps<{
 
 const { language } = useLanguageStore()
 const { showMenu } = useContextMenuStore()
-const { setTabDirty } = useTabStore()
+const chatStore = useChatStore()
+const { setTabDirty, ensureChatTabActive } = useTabStore()
+
+const editorContainerRef = ref<HTMLElement | null>(null)
+const floatingChatBtn = ref<{
+  top: number
+  left: number
+  startLine: number
+  endLine: number
+  code: string
+} | null>(null)
+
+function sendSelectionToChat() {
+  const btn = floatingChatBtn.value
+  if (!btn) return
+  const fileName = props.filePath.split('/').pop() || props.filePath
+  chatStore.attachCodeSnippet({
+    filePath: props.filePath,
+    fileName,
+    startLine: btn.startLine,
+    endLine: btn.endLine,
+    code: btn.code,
+  })
+  floatingChatBtn.value = null
+  ensureChatTabActive('')
+}
 const { showToast } = useToastStore()
 const themeStore = useThemeStore()
 
@@ -250,6 +277,29 @@ async function mountEditor() {
             currentDoc.value = update.state.doc.toString()
             setTabDirty(props.tabId, currentDoc.value !== originalDoc.value)
           }
+          if (update.selectionSet || update.docChanged) {
+            const sel = update.state.selection.main
+            if (!sel.empty && editorContainerRef.value) {
+              const startLine = update.state.doc.lineAt(sel.from).number
+              const endLine = update.state.doc.lineAt(sel.to).number
+              const code = update.state.sliceDoc(sel.from, sel.to)
+              const coords = update.view.coordsAtPos(sel.to)
+              const box = editorContainerRef.value.getBoundingClientRect()
+              if (coords && code.trim()) {
+                floatingChatBtn.value = {
+                  top: Math.max(8, coords.bottom - box.top + 6),
+                  left: Math.max(12, Math.min(box.width - 110, coords.left - box.left)),
+                  startLine,
+                  endLine,
+                  code,
+                }
+              } else {
+                floatingChatBtn.value = null
+              }
+            } else {
+              floatingChatBtn.value = null
+            }
+          }
         }),
       ],
     })
@@ -353,9 +403,25 @@ onBeforeUnmount(() => {
     </div>
 
     <div
-      ref="editorHost"
-      class="min-h-0 flex-1 overflow-auto"
-      @contextmenu.prevent.stop="openEditorContextMenu"
-    />
+      ref="editorContainerRef"
+      class="relative min-h-0 flex-1 overflow-hidden"
+    >
+      <div
+        ref="editorHost"
+        class="h-full w-full overflow-auto"
+        @contextmenu.prevent.stop="openEditorContextMenu"
+      />
+      <button
+        v-if="floatingChatBtn"
+        type="button"
+        :style="{ top: `${floatingChatBtn.top}px`, left: `${floatingChatBtn.left}px` }"
+        class="absolute z-30 inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-xs font-semibold text-white shadow-lg transition hover:bg-slate-800"
+        @mousedown.prevent
+        @click="sendSelectionToChat"
+      >
+        <ChatIcon class="size-3.5 text-sky-400" />
+        <span>{{ language('workspace.editor.chat_selection') }}</span>
+      </button>
+    </div>
   </div>
 </template>
