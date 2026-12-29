@@ -108,6 +108,7 @@ export const useChatStore = defineStore('chat', () => {
   const activeSessionId = ref<string | null>(null)
   const activeTargetFolder = ref<string | null>(null)
   const isResponding = ref(false)
+  const isLoadingHistory = ref(false)
   const executionMode = ref<ExecutionMode>(loadExecutionMode())
   const pendingApproval = ref<PendingToolApproval | null>(null)
   const attachedSnippets = ref<CodeSnippetRef[]>([])
@@ -388,12 +389,18 @@ export const useChatStore = defineStore('chat', () => {
     const found = sessions.value.find((s) => s.id === id)
     activeTargetFolder.value = found?.targetFolder ?? null
     if (found && found.messages.length === 0) {
+      isLoadingHistory.value = true
       try {
-        const page = await chatService.listMessagesPage(id, { limit: 30 })
+        const [page] = await Promise.all([
+          chatService.listMessagesPage(id, { limit: 30 }),
+          new Promise<void>((resolve) => setTimeout(resolve, 1000)),
+        ])
         found.messages = mapBackendMessages(page.items)
         found.hasMore = page.hasMore
       } catch {
         // ignore non-blocking load error
+      } finally {
+        isLoadingHistory.value = false
       }
     }
   }
@@ -745,6 +752,7 @@ export const useChatStore = defineStore('chat', () => {
     currentFolder,
     hasActiveMessages,
     isResponding,
+    isLoadingHistory,
     executionMode,
     pendingApproval,
     attachedSnippets,

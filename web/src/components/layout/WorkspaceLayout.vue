@@ -301,7 +301,7 @@ async function handleNewChat() {
   switchScope(null)
   await loadTabsForScope(null)
   await chatStore.loadSessions('')
-  addChatTab('')
+  ensureChatTabActive('')
   chatStore.activeSessionId = null
   mobileDrawerOpen.value = false
   if (route.path !== '/') {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   HiOutlineCheck as Check,
   HiOutlineCircleStack as Database,
@@ -17,6 +17,7 @@ import BrainstormCard, { type BrainstormPayload } from '@/components/chat/Brains
 import ChatMarkdownRenderer from '@/components/chat/ChatMarkdownRenderer.vue'
 import ChatResultListBlock from '@/components/chat/ChatResultListBlock.vue'
 import ComposerControls from '@/components/chat/ComposerControls.vue'
+import SkeletonShimmer from '@/components/common/SkeletonShimmer.vue'
 import WorkspaceLayout from '@/components/layout/WorkspaceLayout.vue'
 import { formatTraceDuration, useChatStore } from '@/stores/chatStore'
 import { useLanguageStore } from '@/stores/languageStore'
@@ -69,7 +70,6 @@ const skillMatches = computed(() => {
         (i.slug ?? '').toLowerCase().includes(q) ||
         i.name.toLowerCase().includes(q),
     )
-    .slice(0, 8)
 })
 
 function applySlashCommand(cmdId: 'plan' | 'review' | 'brainstorm') {
@@ -121,6 +121,19 @@ function focusRevisePrompt() {
 }
 
 let isProgrammaticScroll = false
+let scrollResizeObserver: ResizeObserver | null = null
+let scrollObserveTimer: ReturnType<typeof setTimeout> | null = null
+
+function stopScrollObserver() {
+  if (scrollResizeObserver) {
+    scrollResizeObserver.disconnect()
+    scrollResizeObserver = null
+  }
+  if (scrollObserveTimer) {
+    clearTimeout(scrollObserveTimer)
+    scrollObserveTimer = null
+  }
+}
 
 async function scrollToBottom(force = false) {
   if (force) {
@@ -141,10 +154,25 @@ async function scrollToBottom(force = false) {
     applyScroll()
     setTimeout(applyScroll, 60)
   })
+  if (force) {
+    stopScrollObserver()
+    const el = chatScrollRef.value
+    const contentEl = el?.firstElementChild
+    if (el && contentEl && typeof ResizeObserver !== 'undefined') {
+      scrollResizeObserver = new ResizeObserver(() => {
+        if (isAutoScrollEnabled.value) {
+          applyScroll()
+        }
+      })
+      scrollResizeObserver.observe(contentEl)
+      scrollObserveTimer = setTimeout(stopScrollObserver, 450)
+    }
+  }
 }
 
 async function handleChatScroll() {
   if (isProgrammaticScroll) return
+  stopScrollObserver()
   const el = chatScrollRef.value
   if (!el) return
   isAutoScrollEnabled.value = el.scrollHeight - el.scrollTop - el.clientHeight <= 24
@@ -176,9 +204,18 @@ watch(
 )
 
 watch(
+  () => chatStore.isLoadingHistory,
+  (loading) => {
+    if (!loading && chatStore.hasActiveMessages) {
+      void scrollToBottom(true)
+    }
+  },
+)
+
+watch(
   () => chatStore.hasActiveMessages,
   (has) => {
-    if (has) {
+    if (has && !chatStore.isLoadingHistory) {
       void scrollToBottom(true)
     }
   },
@@ -189,9 +226,13 @@ onMounted(() => {
   if (setupStore.installedSkills.length === 0) {
     void setupStore.loadInstalledSkills()
   }
-  if (chatStore.hasActiveMessages) {
+  if (chatStore.hasActiveMessages && !chatStore.isLoadingHistory) {
     void scrollToBottom(true)
   }
+})
+
+onBeforeUnmount(() => {
+  stopScrollObserver()
 })
 
 watch(
@@ -285,9 +326,30 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
 
 <template>
   <WorkspaceLayout>
+    <!-- STATE 0: 1s Chat History Skeleton -->
+    <div v-if="chatStore.isLoadingHistory" class="flex-1 overflow-y-auto px-4 py-6">
+      <div class="mx-auto max-w-3xl space-y-6">
+        <div class="flex justify-end">
+          <SkeletonShimmer class-name="h-10 w-44 rounded-2xl" />
+        </div>
+        <div class="space-y-2.5">
+          <SkeletonShimmer class-name="h-4 w-3/4 rounded-lg" />
+          <SkeletonShimmer class-name="h-4 w-2/3 rounded-lg" />
+          <SkeletonShimmer class-name="h-24 w-full rounded-xl" />
+        </div>
+        <div class="flex justify-end">
+          <SkeletonShimmer class-name="h-10 w-56 rounded-2xl" />
+        </div>
+        <div class="space-y-2.5">
+          <SkeletonShimmer class-name="h-4 w-5/6 rounded-lg" />
+          <SkeletonShimmer class-name="h-4 w-1/2 rounded-lg" />
+        </div>
+      </div>
+    </div>
+
     <!-- STATE 1: Clean Initial Empty Screen -->
     <main
-      v-if="!chatStore.hasActiveMessages"
+      v-else-if="!chatStore.hasActiveMessages"
       class="flex flex-1 flex-col items-center justify-center px-4 py-8"
     >
       <div class="relative w-full max-w-2xl">
@@ -300,7 +362,7 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
         <!-- Slash & :skill/ Autocomplete Popover -->
         <div
           v-if="slashMatches.length || skillMatches.length"
-          class="mb-2 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-lg dark:border-slate-700 dark:bg-slate-900"
+          class="mb-2 max-h-64 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-lg dark:border-slate-700 dark:bg-slate-900"
         >
           <button
             v-for="cmd in slashMatches"
@@ -616,7 +678,7 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
       <div class="shrink-0 border-t border-slate-200/90 bg-[#f1f5f9] px-4 pt-3 pb-4 dark:border-slate-800/80 dark:bg-[#0f172a]">
         <div
           v-if="slashMatches.length || skillMatches.length"
-          class="mx-auto mb-2 max-w-3xl rounded-2xl border border-slate-200 bg-white p-1.5 shadow-lg dark:border-slate-700 dark:bg-slate-900"
+          class="mx-auto mb-2 max-h-64 max-w-3xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-lg dark:border-slate-700 dark:bg-slate-900"
         >
           <button
             v-for="cmd in slashMatches"

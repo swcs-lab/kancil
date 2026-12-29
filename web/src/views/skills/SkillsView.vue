@@ -32,6 +32,7 @@ const loadingExplore = ref(false)
 const exploreError = ref('')
 const busySkillId = ref('')
 const togglingSlug = ref('')
+const skillErrors = ref<Record<string, string>>({})
 
 const pendingDeleteTarget = ref<{ slug: string; name: string; source: 'explorer' | 'installed' } | null>(
   null,
@@ -75,6 +76,7 @@ async function searchSkillsSh() {
 async function handleInstallRemote(skill: ExploreSkill) {
   busySkillId.value = skill.id
   exploreError.value = ''
+  delete skillErrors.value[skill.id]
   try {
     await setupService.installRemoteSkill({
       source: skill.source,
@@ -84,7 +86,8 @@ async function handleInstallRemote(skill: ExploreSkill) {
     await loadInstalledSkills()
     skill.installed = true
   } catch (err) {
-    exploreError.value = err instanceof Error ? err.message : language('common.status.error')
+    const msg = err instanceof Error ? err.message : language('common.status.error')
+    skillErrors.value[skill.id] = msg
   } finally {
     busySkillId.value = ''
   }
@@ -251,6 +254,12 @@ onMounted(() => {
                   </div>
                   <p class="font-mono text-[10px] text-slate-400 dark:text-slate-500">
                     {{ language('workspace.skills.installs_count', { count: sk.installs }) }}
+                  </p>
+                  <p
+                    v-if="skillErrors[sk.id]"
+                    class="pt-0.5 text-[11px] font-medium text-red-600 dark:text-red-400"
+                  >
+                    {{ skillErrors[sk.id] }}
                   </p>
                 </div>
 

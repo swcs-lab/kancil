@@ -386,9 +386,24 @@ export const setupService = {
     skill_id: string
     name: string
   }): Promise<void> {
-    await http
-      .post('setup/skills/install', { json: payload, timeout: 30000 })
-      .json()
+    const resp = await fetch('/api/v1/setup/skills/install', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(30000),
+    })
+    if (!resp.ok) {
+      let errMsg = `Failed to install skill (${resp.status})`
+      try {
+        const json: unknown = await resp.json()
+        if (typeof json === 'object' && json !== null && 'message' in json) {
+          errMsg = String((json as { message: unknown }).message)
+        }
+      } catch {
+        // fallback to status error
+      }
+      throw new Error(errMsg)
+    }
   },
 
   async toggleSkill(slug: string, enabled: boolean): Promise<void> {
