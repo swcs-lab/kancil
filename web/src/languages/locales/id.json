@@ -305,7 +305,8 @@
       "no_projects": "Belum ada proyek",
       "memories": "Memori",
       "no_folder": "No Folder",
-      "no_folder_empty": "Belum ada sesi obrolan bebas"
+      "no_folder_empty": "Belum ada sesi obrolan bebas",
+      "no_sessions": "Belum ada sesi"
     },
     "welcome": {
       "title": "Apa yang ingin dikerjakan hari ini?"
@@ -606,7 +607,15 @@
       "delete_router_title": "Hapus Router",
       "delete_router_message": "Hapus router \"{name}\" beserta semua daftar modelnya?",
       "delete_entry_title": "Hapus Model",
-      "delete_entry_message": "Hapus \"{name}\" dari router ini?"
+      "delete_entry_message": "Hapus \"{name}\" dari router ini?",
+      "add_account": "Tambah Akun",
+      "edit_account": "Edit Akun",
+      "account_name_label": "Nama Akun",
+      "account_name_placeholder": "misal: Akun Kerja, Akun Pribadi",
+      "api_key_missing": "API key belum disimpan",
+      "no_accounts": "Belum ada akun untuk provider ini. Klik Tambah Akun untuk membuat.",
+      "delete_account_title": "Hapus Akun",
+      "delete_account_message": "Apakah Anda yakin ingin menghapus akun '{name}'?"
     }
   }
 }

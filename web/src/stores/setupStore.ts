@@ -1,10 +1,11 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { setupService, type SetupStatus } from '@/services/setup.service'
+import { setupService, type ImportedItem, type SetupStatus } from '@/services/setup.service'
 import { SUPPORTED_LANGUAGES, useLanguageStore, type LanguageCode } from '@/stores/languageStore'
 
 export const useSetupStore = defineStore('setup', () => {
   const status = ref<SetupStatus | null>(null)
+  const installedSkills = ref<ImportedItem[]>([])
   const loading = ref(true)
   const showSplash = ref(true)
   const exitingSplash = ref(false)
@@ -90,8 +91,17 @@ export const useSetupStore = defineStore('setup', () => {
     }
   }
 
+  async function loadInstalledSkills() {
+    try {
+      installedSkills.value = await setupService.listInstalledSkills()
+    } catch {
+      installedSkills.value = status.value?.imported_items ?? []
+    }
+  }
+
   return {
     status,
+    installedSkills,
     loading,
     showSplash,
     exitingSplash,
@@ -104,5 +114,6 @@ export const useSetupStore = defineStore('setup', () => {
     finishSplashExit,
     markCompleted,
     submitUnlock,
+    loadInstalledSkills,
   }
 })

@@ -305,7 +305,8 @@
       "no_projects": "لا توجد مشاريع مضافة بعد",
       "memories": "الذكريات",
       "no_folder": "بدون مجلد",
-      "no_folder_empty": "لا توجد جلسات محادثة حرة بعد"
+      "no_folder_empty": "لا توجد جلسات محادثة حرة بعد",
+      "no_sessions": "لا توجد جلسات بعد"
     },
     "welcome": {
       "title": "بماذا تود أن نبدأ اليوم؟"
@@ -606,7 +607,15 @@
       "delete_router_title": "حذف الموجه",
       "delete_router_message": "هل تريد حذف الموجه \"{name}\"؟",
       "delete_entry_title": "إزالة النموذج",
-      "delete_entry_message": "هل تريد إزالة \"{name}\" من هذا الموجه؟"
+      "delete_entry_message": "هل تريد إزالة \"{name}\" من هذا الموجه؟",
+      "add_account": "إضافة حساب",
+      "edit_account": "تعديل الحساب",
+      "account_name_label": "اسم الحساب",
+      "account_name_placeholder": "مثال: حساب العمل، حساب شخصي",
+      "api_key_missing": "لم يتم حفظ مفتاح API",
+      "no_accounts": "لا توجد حسابات لهذا المزود بعد. انقر فوق إضافة حساب.",
+      "delete_account_title": "حذف الحساب",
+      "delete_account_message": "هل أنت متأكد من حذف الحساب '{name}'؟"
     }
   }
 }

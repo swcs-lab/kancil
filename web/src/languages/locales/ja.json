@@ -305,7 +305,8 @@
       "no_projects": "プロジェクトがまだありません",
       "memories": "メモリ",
       "no_folder": "フォルダなし",
-      "no_folder_empty": "フリーチャット履歴はありません"
+      "no_folder_empty": "フリーチャット履歴はありません",
+      "no_sessions": "セッションはまだありません"
     },
     "welcome": {
       "title": "今日は何を進めますか？"
@@ -606,7 +607,15 @@
       "delete_router_title": "ルーターを削除",
       "delete_router_message": "ルーター「{name}」を削除しますか？",
       "delete_entry_title": "モデルを削除",
-      "delete_entry_message": "「{name}」をこのルーターから削除しますか？"
+      "delete_entry_message": "「{name}」をこのルーターから削除しますか？",
+      "add_account": "アカウントを追加",
+      "edit_account": "アカウントを編集",
+      "account_name_label": "アカウント名",
+      "account_name_placeholder": "例: 仕事用キー、個人アカウント",
+      "api_key_missing": "APIキー未保存",
+      "no_accounts": "このプロバイダーのアカウントはまだありません。「アカウントを追加」をクリックしてください。",
+      "delete_account_title": "アカウントを削除",
+      "delete_account_message": "アカウント「{name}」を削除してもよろしいですか？"
     }
   }
 }

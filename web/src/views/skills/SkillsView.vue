@@ -10,7 +10,7 @@ import {
 } from 'vue-icons-plus/hi2'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import WorkspaceLayout from '@/components/layout/WorkspaceLayout.vue'
-import { setupService, type ExploreSkill } from '@/services/setup.service'
+import { setupService, type ExploreSkill, type ImportedItem } from '@/services/setup.service'
 import { useLanguageStore } from '@/stores/languageStore'
 import { useSetupStore } from '@/stores/setupStore'
 
@@ -37,7 +37,16 @@ const pendingDeleteTarget = ref<{ slug: string; name: string; source: 'explorer'
   null,
 )
 
-const installedItems = computed(() => setupStore.status?.imported_items ?? [])
+const installedItems = ref<ImportedItem[]>([])
+
+async function loadInstalledSkills() {
+  try {
+    installedItems.value = await setupService.listInstalledSkills()
+  } catch {
+    // fallback to setupStore status if available
+    installedItems.value = setupStore.status?.imported_items ?? []
+  }
+}
 
 const filteredInstalled = computed(() => {
   const q = searchQuery.value.trim().toLowerCase()
@@ -72,7 +81,7 @@ async function handleInstallRemote(skill: ExploreSkill) {
       skill_id: skill.skill_id,
       name: skill.name,
     })
-    setupStore.status = await setupService.getStatus()
+    await loadInstalledSkills()
     skill.installed = true
   } catch (err) {
     exploreError.value = err instanceof Error ? err.message : language('common.status.error')
@@ -89,7 +98,7 @@ async function handleFileSelect(event: Event) {
   importError.value = ''
   try {
     await setupService.importFiles(files)
-    setupStore.status = await setupService.getStatus()
+    await loadInstalledSkills()
   } catch (err) {
     importError.value = err instanceof Error ? err.message : language('common.status.error')
   } finally {
@@ -102,7 +111,7 @@ async function handleToggle(slug: string, currentEnabled: boolean) {
   togglingSlug.value = slug
   try {
     await setupService.toggleSkill(slug, !currentEnabled)
-    setupStore.status = await setupService.getStatus()
+    await loadInstalledSkills()
   } catch {
     // ignore non-blocking error
   } finally {
@@ -116,7 +125,7 @@ async function confirmDeleteSkill() {
   pendingDeleteTarget.value = null
   try {
     await setupService.deleteImport(target.slug)
-    setupStore.status = await setupService.getStatus()
+    await loadInstalledSkills()
     for (const r of exploreResults.value) {
       if (r.slug === target.slug) {
         r.installed = false
@@ -128,6 +137,7 @@ async function confirmDeleteSkill() {
 }
 
 onMounted(() => {
+  void loadInstalledSkills()
   void searchSkillsSh()
 })
 </script>

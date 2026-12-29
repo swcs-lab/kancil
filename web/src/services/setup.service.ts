@@ -39,6 +39,11 @@ export const exploreSkillsResponseSchema = z.object({
   data: z.array(exploreSkillSchema).nullable().optional().transform((v) => v ?? []),
 })
 
+export const installedSkillsResponseSchema = z.object({
+  success: z.boolean(),
+  data: z.array(importedItemSchema).nullable().optional().transform((v) => v ?? []),
+})
+
 export const setupStatusSchema = z.object({
   success: z.boolean(),
   data: z.object({
@@ -364,6 +369,14 @@ export const setupService = {
     const res = await parseResponse(
       http.get(`setup/skills/explore${qs}`, { timeout: 15000 }).json(),
       exploreSkillsResponseSchema,
+    )
+    return res.data
+  },
+
+  async listInstalledSkills(): Promise<ImportedItem[]> {
+    const res = await parseResponse(
+      http.get('setup/skills/installed').json(),
+      installedSkillsResponseSchema,
     )
     return res.data
   },

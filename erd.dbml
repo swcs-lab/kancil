@@ -172,6 +172,7 @@ Table model_routers {
 Table model_router_entries {
   id varchar(64) [pk] // UUIDv7
   router_id varchar(64) [not null, ref: > model_routers.id]
+  provider_id integer [not null, default: 0]
   provider_type varchar(64) [not null]
   model_name varchar(128) [not null]
   effort_level varchar(32) [not null, default: 'medium']

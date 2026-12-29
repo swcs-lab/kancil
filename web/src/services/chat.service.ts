@@ -55,6 +55,14 @@ const messagesListSchema = z.object({
   data: z.array(backendMessageSchema).nullable().optional().transform((v) => v ?? []),
 })
 
+const paginatedMessagesSchema = z.object({
+  success: z.boolean(),
+  data: z.object({
+    items: z.array(backendMessageSchema).nullable().optional().transform((v) => v ?? []),
+    has_more: z.boolean().optional().default(false),
+  }),
+})
+
 const sendMessageResponseSchema = z.object({
   success: z.boolean(),
   data: z.object({
@@ -142,6 +150,25 @@ export const chatService = {
       messagesListSchema,
     )
     return res.data
+  },
+
+  async listMessagesPage(
+    sessionId: string,
+    opts: { limit?: number; beforeId?: number } = {},
+  ): Promise<{ items: BackendChatMessage[]; hasMore: boolean }> {
+    const params = new URLSearchParams()
+    params.set('limit', String(opts.limit ?? 30))
+    if (opts.beforeId && opts.beforeId > 0) {
+      params.set('before_id', String(opts.beforeId))
+    }
+    const res = await parseResponse(
+      http.get(`chats/${encodeURIComponent(sessionId)}/messages?${params.toString()}`).json(),
+      paginatedMessagesSchema,
+    )
+    return {
+      items: res.data.items,
+      hasMore: res.data.has_more,
+    }
   },
 
   async sendMessage(

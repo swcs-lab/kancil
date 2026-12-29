@@ -14,6 +14,7 @@ export const providerConfigSchema = z.object({
 export const routerEntrySchema = z.object({
   id: z.string(),
   router_id: z.string(),
+  provider_id: z.number().optional().default(0),
   provider_type: z.string(),
   model_name: z.string(),
   effort_level: z.string(),
@@ -33,6 +34,7 @@ export const modelRouterSchema = z.object({
 })
 
 export const orchestratorSettingSchema = z.object({
+  provider_id: z.number().optional().default(0),
   provider_type: z.string().optional().default(''),
   model_name: z.string().optional().default(''),
   effort_level: z.string().optional().default('low'),
@@ -80,6 +82,7 @@ export const modelsService = {
   },
 
   async saveProvider(payload: {
+    id?: number
     provider_type: string
     label?: string
     api_key?: string
@@ -92,6 +95,10 @@ export const modelsService = {
       providerResponseSchema,
     )
     return res.data
+  },
+
+  async deleteProvider(id: number): Promise<void> {
+    await http.delete(`models/providers/${id}`).json()
   },
 
   async listRouters(): Promise<ModelRouter[]> {
@@ -124,7 +131,7 @@ export const modelsService = {
 
   async addRouterEntry(
     routerId: string,
-    payload: { provider_type: string; model_name: string; effort_level: string },
+    payload: { provider_id?: number; provider_type: string; model_name: string; effort_level: string },
   ): Promise<ModelRouterEntry> {
     const res = await parseResponse(
       http.post(`models/routers/${encodeURIComponent(routerId)}/entries`, { json: payload }).json(),

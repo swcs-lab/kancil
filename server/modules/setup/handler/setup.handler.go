@@ -234,3 +234,12 @@ func (h *Handler) Unlock(c *fiber.Ctx) error {
 	}
 	return response.Success(c, fiber.Map{"unlocked": true})
 }
+
+// ListInstalledSkills returns all installed skill items from master.db.
+func (h *Handler) ListInstalledSkills(c *fiber.Ctx) error {
+	items, err := h.svc.ListInstalledSkills(c.UserContext())
+	if err != nil {
+		return response.Error(c, fiber.StatusInternalServerError, err.Error(), "skills_list_failed")
+	}
+	return response.Success(c, items)
+}

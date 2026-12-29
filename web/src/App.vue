@@ -2,6 +2,7 @@
 import { onBeforeUnmount, onMounted } from 'vue'
 import { RouterView } from 'vue-router'
 import ContextMenu from '@/components/common/ContextMenu.vue'
+import TooltipOverlay from '@/components/common/TooltipOverlay.vue'
 import { useHotReload } from '@/composables/useHotReload'
 import { useContextMenuStore } from '@/stores/contextMenuStore'
 import { useThemeStore } from '@/stores/themeStore'
@@ -28,4 +29,5 @@ onBeforeUnmount(() => {
 <template>
   <RouterView />
   <ContextMenu />
+  <TooltipOverlay />
 </template>

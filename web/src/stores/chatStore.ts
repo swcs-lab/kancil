@@ -3,6 +3,7 @@ import { defineStore } from 'pinia'
 import {
   chatService,
   parseTraceJSON,
+  type BackendChatMessage,
   type ChatArtifact,
   type ChatTracePayload,
 } from '@/services/chat.service'
@@ -41,6 +42,8 @@ export interface ChatSession {
   title: string
   targetFolder?: string
   messages: ChatMessage[]
+  hasMore?: boolean
+  loadingMore?: boolean
 }
 
 const INITIAL_SESSIONS: ChatSession[] = []
@@ -170,6 +173,10 @@ export const useChatStore = defineStore('chat', () => {
   const noProjectSessions = computed(() =>
     sessions.value.filter((s) => !s.targetFolder),
   )
+
+  function sessionsForProject(projectPath: string): ChatSession[] {
+    return sessions.value.filter((s) => s.targetFolder === projectPath)
+  }
 
   const sessionMetrics = computed(() => {
     const msgs = activeSession.value?.messages ?? []
@@ -333,56 +340,86 @@ export const useChatStore = defineStore('chat', () => {
     }
   }
 
+  function mapBackendMessages(msgs: BackendChatMessage[]): ChatMessage[] {
+    const { language } = useLanguageStore()
+    return msgs.map((m) => {
+      const parsedMeta = parseTraceJSON(m.trace_json)
+      let trace: AgentTraceData | undefined
+      if (
+        parsedMeta &&
+        (parsedMeta.thinking_steps.length > 0 ||
+          parsedMeta.tool_calls.length > 0 ||
+          parsedMeta.duration_ms > 0)
+      ) {
+        const mappedTools: AgentToolCall[] = parsedMeta.tool_calls.map((tc) => ({
+          id: tc.id,
+          name: tc.name,
+          status:
+            tc.status === 'failed'
+              ? 'failed'
+              : tc.status === 'running'
+                ? 'running'
+                : 'completed',
+          input: tc.input,
+          output: tc.output,
+        }))
+        trace = {
+          thinkingStatus: 'completed',
+          reasoningSummary: language('chat.trace.finished_in', {
+            duration: formatTraceDuration(parsedMeta.duration_ms),
+          }),
+          reasoningSteps: parsedMeta.thinking_steps,
+          toolCalls: mappedTools,
+        }
+      }
+      return {
+        id: String(m.id),
+        role: m.role === 'assistant' ? 'assistant' : 'user',
+        text: m.content,
+        trace,
+        traceMeta: parsedMeta ?? undefined,
+        createdAt: m.created_at || '',
+      }
+    })
+  }
+
   async function selectSession(id: string) {
     activeSessionId.value = id
     const found = sessions.value.find((s) => s.id === id)
     activeTargetFolder.value = found?.targetFolder ?? null
     if (found && found.messages.length === 0) {
       try {
-        const { language } = useLanguageStore()
-        const msgs = await chatService.listMessages(id)
-        found.messages = msgs.map((m) => {
-          const parsedMeta = parseTraceJSON(m.trace_json)
-          let trace: AgentTraceData | undefined
-          if (
-            parsedMeta &&
-            (parsedMeta.thinking_steps.length > 0 ||
-              parsedMeta.tool_calls.length > 0 ||
-              parsedMeta.duration_ms > 0)
-          ) {
-            const mappedTools: AgentToolCall[] = parsedMeta.tool_calls.map((tc) => ({
-              id: tc.id,
-              name: tc.name,
-              status:
-                tc.status === 'failed'
-                  ? 'failed'
-                  : tc.status === 'running'
-                    ? 'running'
-                    : 'completed',
-              input: tc.input,
-              output: tc.output,
-            }))
-            trace = {
-              thinkingStatus: 'completed',
-              reasoningSummary: language('chat.trace.finished_in', {
-                duration: formatTraceDuration(parsedMeta.duration_ms),
-              }),
-              reasoningSteps: parsedMeta.thinking_steps,
-              toolCalls: mappedTools,
-            }
-          }
-          return {
-            id: String(m.id),
-            role: m.role === 'assistant' ? 'assistant' : 'user',
-            text: m.content,
-            trace,
-            traceMeta: parsedMeta ?? undefined,
-            createdAt: m.created_at || '',
-          }
-        })
+        const page = await chatService.listMessagesPage(id, { limit: 30 })
+        found.messages = mapBackendMessages(page.items)
+        found.hasMore = page.hasMore
       } catch {
         // ignore non-blocking load error
       }
+    }
+  }
+
+  async function loadOlderMessages(id: string): Promise<boolean> {
+    const found = sessions.value.find((s) => s.id === id)
+    if (!found || !found.hasMore || found.loadingMore) return false
+    const firstMsg = found.messages[0]
+    const beforeId = firstMsg ? Number(firstMsg.id) : 0
+    if (!Number.isFinite(beforeId) || beforeId <= 0) {
+      found.hasMore = false
+      return false
+    }
+    found.loadingMore = true
+    try {
+      const page = await chatService.listMessagesPage(id, { limit: 30, beforeId })
+      if (page.items.length > 0) {
+        const mapped = mapBackendMessages(page.items)
+        found.messages = [...mapped, ...found.messages]
+      }
+      found.hasMore = page.hasMore
+      return page.items.length > 0
+    } catch {
+      return false
+    } finally {
+      found.loadingMore = false
     }
   }
 
@@ -700,6 +737,7 @@ export const useChatStore = defineStore('chat', () => {
     sessions,
     projects,
     noProjectSessions,
+    sessionsForProject,
     sessionMetrics,
     activeSessionId,
     activeTargetFolder,
@@ -724,6 +762,7 @@ export const useChatStore = defineStore('chat', () => {
     removeProject,
     selectProject,
     loadSessions,
+    loadOlderMessages,
     deleteSession,
     startNewChat,
     startFolderChat,

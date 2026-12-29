@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -149,6 +150,30 @@ func (s *Service) ListMessages(ctx context.Context, sessionID string) ([]model.C
 		return nil, err
 	}
 	return rows, nil
+}
+
+// ListMessagesPaginated returns up to limit messages before beforeID (or the latest limit messages if beforeID <= 0), ordered ascending by id.
+func (s *Service) ListMessagesPaginated(ctx context.Context, sessionID string, limit, beforeID int) ([]model.ChatMessage, bool, error) {
+	if limit <= 0 {
+		limit = 30
+	}
+	q := s.db.WithContext(ctx).Where("session_id = ?", strings.TrimSpace(sessionID))
+	if beforeID > 0 {
+		q = q.Where("id < ?", beforeID)
+	}
+	var descRows []model.ChatMessage
+	if err := q.Order("id desc").Limit(limit + 1).Find(&descRows).Error; err != nil {
+		return nil, false, err
+	}
+	hasMore := len(descRows) > limit
+	if hasMore {
+		descRows = descRows[:limit]
+	}
+	// Reverse to ascending order
+	for i, j := 0, len(descRows)-1; i < j; i, j = i+1, j-1 {
+		descRows[i], descRows[j] = descRows[j], descRows[i]
+	}
+	return descRows, hasMore, nil
 }
 
 // SendMessage persists the user message, calls the active LLM provider, and persists the assistant reply.
@@ -579,8 +604,10 @@ func (s *Service) resolveExecutionPlan(ctx context.Context, userPrompt string) (
 		return "", nil, ""
 	}
 	provByType := make(map[string]setupModel.AIProvider, len(activeProviders))
+	provByID := make(map[uint]setupModel.AIProvider, len(activeProviders))
 	for _, p := range activeProviders {
 		provByType[p.ProviderType] = p
+		provByID[p.ID] = p
 	}
 
 	var routers []modelsModel.ModelRouter
@@ -601,10 +628,16 @@ func (s *Service) resolveExecutionPlan(ctx context.Context, userPrompt string) (
 	if len(validRouters) > 0 {
 		selected := validRouters[0]
 		if len(validRouters) > 1 {
-			var orchType, orchModel settingsModel.Setting
+			var orchIDSetting, orchType, orchModel settingsModel.Setting
+			_ = s.db.WithContext(ctx).First(&orchIDSetting, "key = ?", "orchestrator_provider_id").Error
 			_ = s.db.WithContext(ctx).First(&orchType, "key = ?", "orchestrator_provider_type").Error
 			_ = s.db.WithContext(ctx).First(&orchModel, "key = ?", "orchestrator_model_name").Error
-			if orchProv, ok := provByType[strings.TrimSpace(orchType.Value)]; ok {
+			orchPID, _ := strconv.ParseUint(strings.TrimSpace(orchIDSetting.Value), 10, 64)
+			orchProv, ok := provByID[uint(orchPID)]
+			if !ok {
+				orchProv, ok = provByType[strings.TrimSpace(orchType.Value)]
+			}
+			if ok {
 				orchCtx, cancel := context.WithTimeout(ctx, 12*time.Second)
 				defer cancel()
 				mName := strings.TrimSpace(orchModel.Value)
@@ -638,7 +671,11 @@ func (s *Service) resolveExecutionPlan(ctx context.Context, userPrompt string) (
 
 		var cands []modelCandidate
 		for _, e := range selected.Entries {
-			if p, ok := provByType[e.ProviderType]; ok {
+			p, ok := provByID[e.ProviderID]
+			if !ok {
+				p, ok = provByType[e.ProviderType]
+			}
+			if ok {
 				cands = append(cands, modelCandidate{
 					Provider:    p,
 					ModelName:   e.ModelName,

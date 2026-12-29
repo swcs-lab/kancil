@@ -5,7 +5,10 @@ import { storeToRefs } from 'pinia'
 import { useRoute, useRouter } from 'vue-router'
 import {
   HiOutlineBars3 as Menu,
+  HiOutlineChatBubbleLeft as MessageSquare,
   HiOutlineChatBubbleLeftRight as MessageSquarePlus,
+  HiOutlineChevronDown as ChevronDown,
+  HiOutlineChevronRight as ChevronRight,
   HiOutlineCog6Tooth as Settings,
   HiOutlineCpuChip as Cpu,
   HiOutlineFolder as Folder,
@@ -271,16 +274,30 @@ async function syncRouteWorkspace() {
   }
 }
 
-watch(
-  () => setupStore.initialized && !setupStore.needsUnlock,
-  async (ready) => {
-    if (ready) {
-      await Promise.all([chatStore.loadProjects(), chatStore.loadSessions('')])
-      await syncRouteWorkspace()
-    }
-  },
-  { immediate: true },
-)
+  watch(
+    () => setupStore.initialized && !setupStore.needsUnlock,
+    async (ready) => {
+      if (ready) {
+        await Promise.all([
+          chatStore.loadProjects(),
+          chatStore.loadSessions(''),
+          setupStore.loadInstalledSkills(),
+        ])
+        await syncRouteWorkspace()
+      }
+    },
+    { immediate: true },
+  )
+
+  watch(
+    () => route.name,
+    (name) => {
+      if (name !== 'project') {
+        secondaryOpen.value = false
+      }
+    },
+    { immediate: true },
+  )
 
 watch(
   () => [route.name, route.params.projectId] as const,
@@ -366,12 +383,33 @@ async function handleSelectProject(folderPath: string) {
   const proj = await chatStore.selectProject(folderPath)
   mobileDrawerOpen.value = false
   if (proj?.id) {
+    expandedProjectIds.value.add(proj.id)
     if (route.path !== `/project/${proj.id}`) {
       await router.push(`/project/${proj.id}`)
       return
     }
     await syncRouteWorkspace()
   }
+}
+
+const expandedProjectIds = ref<Set<string>>(new Set())
+
+async function toggleProjectAccordion(proj: ProjectEntry) {
+  if (expandedProjectIds.value.has(proj.id)) {
+    expandedProjectIds.value.delete(proj.id)
+    return
+  }
+  expandedProjectIds.value.add(proj.id)
+  await chatStore.loadSessions(proj.path)
+}
+
+async function handleOpenProjectSession(proj: ProjectEntry, sessionId: string, title: string) {
+  if (route.path !== `/project/${proj.id}`) {
+    await router.push(`/project/${proj.id}`)
+  }
+  openOrFocusChatSessionTab(sessionId, title)
+  await chatStore.selectSession(sessionId)
+  mobileDrawerOpen.value = false
 }
 
 function confirmRemoveProject() {
@@ -693,34 +731,71 @@ async function navigateTo(path: string) {
             </button>
           </div>
           <div v-if="chatStore.projects.length" class="space-y-0.5">
-            <div
-              v-for="proj in chatStore.projects"
-              :key="proj.path"
-              class="group flex items-center justify-between gap-1 rounded-xl px-3 py-2 text-xs transition"
-              :class="
-                route.path === '/' && chatStore.currentFolder === proj.path
-                  ? activeNavClass
-                  : inactiveNavClass
-              "
-              @contextmenu.prevent.stop="openProjectContextMenu($event, proj)"
-            >
-              <button
-                type="button"
-                class="flex min-w-0 flex-1 items-center gap-2 text-left"
-                :title="proj.path"
-                @click="handleSelectProject(proj.path)"
+            <div v-for="proj in chatStore.projects" :key="proj.path" class="space-y-0.5">
+              <div
+                class="group flex items-center justify-between gap-1 rounded-xl px-2 py-2 text-xs transition"
+                :class="
+                  route.name === 'project' && chatStore.currentFolder === proj.path
+                    ? activeNavClass
+                    : inactiveNavClass
+                "
+                @contextmenu.prevent.stop="openProjectContextMenu($event, proj)"
               >
-                <Folder class="size-3.5 shrink-0 text-[#1d63dc] dark:text-sky-400" />
-                <span class="truncate font-medium">{{ proj.name }}</span>
-              </button>
-              <button
-                type="button"
-                :aria-label="language('common.action.delete')"
-                class="shrink-0 rounded p-0.5 text-slate-400 opacity-0 transition group-hover:opacity-100 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
-                @click.stop="pendingRemoveProject = proj"
+                <button
+                  type="button"
+                  class="shrink-0 rounded p-0.5 text-slate-400 transition hover:bg-slate-200/70 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                  @click.stop="toggleProjectAccordion(proj)"
+                >
+                  <ChevronDown
+                    v-if="expandedProjectIds.has(proj.id)"
+                    class="size-3.5"
+                  />
+                  <ChevronRight v-else class="size-3.5" />
+                </button>
+                <button
+                  type="button"
+                  class="flex min-w-0 flex-1 items-center gap-2 text-left"
+                  :title="proj.path"
+                  @click="handleSelectProject(proj.path)"
+                >
+                  <Folder class="size-3.5 shrink-0 text-[#1d63dc] dark:text-sky-400" />
+                  <span class="truncate font-medium">{{ proj.name }}</span>
+                </button>
+                <button
+                  type="button"
+                  :aria-label="language('common.action.delete')"
+                  class="shrink-0 rounded p-0.5 text-slate-400 opacity-0 transition group-hover:opacity-100 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                  @click.stop="pendingRemoveProject = proj"
+                >
+                  <Trash2 class="size-3" />
+                </button>
+              </div>
+              <div
+                v-if="expandedProjectIds.has(proj.id)"
+                class="ms-5 space-y-0.5 border-s border-slate-200/80 ps-2 dark:border-slate-800"
               >
-                <Trash2 class="size-3" />
-              </button>
+                <button
+                  v-for="sess in chatStore.sessionsForProject(proj.path)"
+                  :key="sess.id"
+                  type="button"
+                  class="flex w-full items-center gap-1.5 rounded-lg px-2 py-1.5 text-left text-[11px] transition"
+                  :class="
+                    chatStore.activeSessionId === sess.id && route.name === 'project'
+                      ? 'bg-sky-100/70 font-semibold text-[#1d63dc] dark:bg-slate-800 dark:text-sky-300'
+                      : 'text-slate-500 hover:bg-slate-200/50 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-200'
+                  "
+                  @click="handleOpenProjectSession(proj, sess.id, sess.title)"
+                >
+                  <MessageSquare class="size-3 shrink-0 opacity-70" />
+                  <span class="truncate">{{ sess.title }}</span>
+                </button>
+                <p
+                  v-if="!chatStore.sessionsForProject(proj.path).length"
+                  class="px-2 py-1 text-[10px] text-slate-400 dark:text-slate-500"
+                >
+                  {{ language('chat.nav.no_sessions') }}
+                </p>
+              </div>
             </div>
           </div>
           <p v-else class="px-3 py-2 text-[11px] text-slate-400 dark:text-slate-500">

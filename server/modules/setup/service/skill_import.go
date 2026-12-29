@@ -160,6 +160,21 @@ func BuildSkillVectorDoc(
 	return docText, string(metaBytes)
 }
 
+// ListInstalledSkills returns all installed skill items from master.db.
+func (s *Service) ListInstalledSkills(ctx context.Context) ([]model.ImportedItemDTO, error) {
+	items, err := s.loadImportedItems(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]model.ImportedItemDTO, 0, len(items))
+	for _, item := range items {
+		if item.Kind == "skill" {
+			out = append(out, item)
+		}
+	}
+	return out, nil
+}
+
 func (s *Service) loadImportedItems(ctx context.Context) ([]model.ImportedItemDTO, error) {
 	var skillRows []model.Skill
 	if err := s.db.WithContext(ctx).Order("id asc").Find(&skillRows).Error; err != nil {

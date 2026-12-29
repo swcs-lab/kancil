@@ -305,7 +305,8 @@
       "no_projects": "No projects added yet",
       "memories": "Memories",
       "no_folder": "No Folder",
-      "no_folder_empty": "No free chat sessions yet"
+      "no_folder_empty": "No free chat sessions yet",
+      "no_sessions": "No sessions yet"
     },
     "welcome": {
       "title": "What would you like to work on?"
@@ -606,7 +607,15 @@
       "delete_router_title": "Delete Router",
       "delete_router_message": "Delete router \"{name}\" and all its model entries?",
       "delete_entry_title": "Remove Model",
-      "delete_entry_message": "Remove \"{name}\" from this router?"
+      "delete_entry_message": "Remove \"{name}\" from this router?",
+      "add_account": "Add Account",
+      "edit_account": "Edit Account",
+      "account_name_label": "Account Name",
+      "account_name_placeholder": "e.g. Work Key, Personal Account",
+      "api_key_missing": "No API key saved",
+      "no_accounts": "No accounts configured for this provider yet. Click Add Account to create one.",
+      "delete_account_title": "Delete Account",
+      "delete_account_message": "Are you sure you want to delete account '{name}'?"
     }
   }
 }

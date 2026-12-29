@@ -47,8 +47,20 @@ func (h *Handler) CreateSession(c *fiber.Ctx) error {
 	return response.Created(c, session, "Created")
 }
 
-// ListMessages returns messages for a chat session.
+// ListMessages returns messages for a chat session (with optional ?limit=30&before_id= cursor pagination).
 func (h *Handler) ListMessages(c *fiber.Ctx) error {
+	limit := c.QueryInt("limit", 0)
+	beforeID := c.QueryInt("before_id", 0)
+	if limit > 0 {
+		items, hasMore, err := h.svc.ListMessagesPaginated(c.UserContext(), c.Params("id"), limit, beforeID)
+		if err != nil {
+			return response.Error(c, fiber.StatusInternalServerError, err.Error(), "chat_messages_failed")
+		}
+		return response.Success(c, fiber.Map{
+			"items":    items,
+			"has_more": hasMore,
+		})
+	}
 	items, err := h.svc.ListMessages(c.UserContext(), c.Params("id"))
 	if err != nil {
 		return response.Error(c, fiber.StatusInternalServerError, err.Error(), "chat_messages_failed")

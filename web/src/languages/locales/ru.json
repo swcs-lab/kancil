@@ -305,7 +305,8 @@
       "no_projects": "Проекты ещё не добавлены",
       "memories": "Память",
       "no_folder": "Без папки",
-      "no_folder_empty": "Пока нет свободных сессий"
+      "no_folder_empty": "Пока нет свободных сессий",
+      "no_sessions": "Сессий пока нет"
     },
     "welcome": {
       "title": "Над чем поработаем сегодня?"
@@ -606,7 +607,15 @@
       "delete_router_title": "Удалить роутер",
       "delete_router_message": "Удалить роутер «{name}»?",
       "delete_entry_title": "Удалить модель",
-      "delete_entry_message": "Удалить «{name}» из этого роутера?"
+      "delete_entry_message": "Удалить «{name}» из этого роутера?",
+      "add_account": "Добавить аккаунт",
+      "edit_account": "Редактировать аккаунт",
+      "account_name_label": "Имя аккаунта",
+      "account_name_placeholder": "напр. Рабочий ключ, Личный",
+      "api_key_missing": "API-ключ не сохранён",
+      "no_accounts": "Для этого провайдера ещё нет аккаунтов. Нажмите Добавить аккаунт.",
+      "delete_account_title": "Удалить аккаунт",
+      "delete_account_message": "Вы уверены, что хотите удалить аккаунт «{name}»?"
     }
   }
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import {
   HiOutlineCheck as Check,
   HiOutlineCircleStack as Database,
@@ -38,6 +38,8 @@ const composerRef = ref<HTMLTextAreaElement | null>(null)
 const chatScrollRef = ref<HTMLDivElement | null>(null)
 const isAutoScrollEnabled = ref(true)
 const copiedMessageId = ref<string | null>(null)
+const activeCommandChip = ref<'plan' | 'review' | 'brainstorm' | null>(null)
+const attachedSkillChips = ref<Array<{ slug: string; name: string }>>([])
 
 const slashMatches = computed(() => {
   const val = promptInput.value.trimStart()
@@ -55,7 +57,10 @@ const skillMatches = computed(() => {
   if (skillTokenMatch.value === null) return []
   const raw = skillTokenMatch.value.toLowerCase()
   const q = 'skill/'.startsWith(raw) ? '' : raw.replace(/^skill\//i, '')
-  const items = setupStore.status?.imported_items ?? []
+  const items =
+    setupStore.installedSkills.length > 0
+      ? setupStore.installedSkills
+      : (setupStore.status?.imported_items ?? [])
   return items
     .filter((i) => i.kind === 'skill' && i.enabled !== false && Boolean(i.slug || i.name))
     .filter(
@@ -67,17 +72,27 @@ const skillMatches = computed(() => {
     .slice(0, 8)
 })
 
-function applySlashCommand(cmdLabel: string) {
-  promptInput.value = `${cmdLabel} `
-  void nextTick(() => composerRef.value?.focus())
+function applySlashCommand(cmdId: 'plan' | 'review' | 'brainstorm') {
+  activeCommandChip.value = cmdId
+  promptInput.value = ''
+  void nextTick(() => {
+    resizeComposer()
+    composerRef.value?.focus()
+  })
 }
 
-function applySkillMention(slug: string) {
-  promptInput.value = promptInput.value.replace(/(?:^|\s):([a-zA-Z0-9._/-]*)$/, (full) => {
-    const leading = full.startsWith(' ') ? ' ' : ''
-    return `${leading}:skill/${slug} `
+function applySkillMention(slug: string, name: string) {
+  if (!attachedSkillChips.value.some((s) => s.slug === slug)) {
+    attachedSkillChips.value.push({ slug, name })
+  }
+  promptInput.value = promptInput.value.replace(/(?:^|\s):([a-zA-Z0-9._/-]*)$/, '').trimEnd()
+  if (promptInput.value && !promptInput.value.endsWith(' ')) {
+    promptInput.value += ' '
+  }
+  void nextTick(() => {
+    resizeComposer()
+    composerRef.value?.focus()
   })
-  void nextTick(() => composerRef.value?.focus())
 }
 
 function extractBrainstorm(text: string): {
@@ -105,11 +120,48 @@ function focusRevisePrompt() {
   void nextTick(() => composerRef.value?.focus())
 }
 
-function handleChatScroll() {
+function scrollToBottom() {
+  void nextTick(() => {
+    if (chatScrollRef.value) {
+      chatScrollRef.value.scrollTop = chatScrollRef.value.scrollHeight
+    }
+  })
+}
+
+async function handleChatScroll() {
   const el = chatScrollRef.value
   if (!el) return
   isAutoScrollEnabled.value = el.scrollHeight - el.scrollTop - el.clientHeight <= 24
+  if (
+    el.scrollTop <= 60 &&
+    chatStore.activeSessionId &&
+    chatStore.activeSession?.hasMore &&
+    !chatStore.activeSession?.loadingMore
+  ) {
+    const prevHeight = el.scrollHeight
+    const loaded = await chatStore.loadOlderMessages(chatStore.activeSessionId)
+    if (loaded) {
+      await nextTick()
+      el.scrollTop = el.scrollHeight - prevHeight + el.scrollTop
+    }
+  }
 }
+
+watch(
+  () => chatStore.activeSessionId,
+  () => {
+    isAutoScrollEnabled.value = true
+    scrollToBottom()
+  },
+  { immediate: true },
+)
+
+onMounted(() => {
+  if (setupStore.installedSkills.length === 0) {
+    void setupStore.loadInstalledSkills()
+  }
+  scrollToBottom()
+})
 
 watch(
   () => chatStore.activeSession?.messages,
@@ -159,9 +211,19 @@ function formatTokPerSec(tokens: number, durationMs: number): string {
 }
 
 function submitPrompt(customPrompt?: string) {
-  const text = (customPrompt ?? promptInput.value).trim()
+  let text = (customPrompt ?? promptInput.value).trim()
+  if (!customPrompt) {
+    const skillPrefix = attachedSkillChips.value.map((s) => `:skill/${s.slug}`).join(' ')
+    const cmdPrefix = activeCommandChip.value ? `/${activeCommandChip.value}` : ''
+    const parts = [cmdPrefix, skillPrefix, text].filter(Boolean)
+    text = parts.join(' ').trim()
+  }
   if (!text && chatStore.attachedSnippets.length === 0) return
   promptInput.value = ''
+  if (!customPrompt) {
+    activeCommandChip.value = null
+    attachedSkillChips.value = []
+  }
   nextTick(resizeComposer)
   isAutoScrollEnabled.value = true
   chatStore.sendMessage(text)
@@ -217,7 +279,7 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
             :key="cmd.id"
             type="button"
             class="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-start text-xs transition hover:bg-slate-100 dark:hover:bg-slate-800"
-            @click="applySlashCommand(cmd.label)"
+            @click="applySlashCommand(cmd.id as 'plan' | 'review' | 'brainstorm')"
           >
             <span class="font-mono font-bold text-[#1d63dc] dark:text-sky-400">{{ cmd.label }}</span>
             <span class="truncate text-slate-500 dark:text-slate-400">{{ language(cmd.descKey) }}</span>
@@ -227,7 +289,7 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
             :key="sk.slug"
             type="button"
             class="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-start text-xs transition hover:bg-slate-100 dark:hover:bg-slate-800"
-            @click="applySkillMention(sk.slug ?? '')"
+            @click="applySkillMention(sk.slug ?? '', sk.name)"
           >
             <span class="font-mono font-bold text-[#1d63dc] dark:text-sky-400">:skill/{{ sk.slug }}</span>
             <span class="truncate text-slate-500 dark:text-slate-400">{{ sk.name }}</span>
@@ -238,7 +300,37 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
           class="flex flex-col gap-1.5 rounded-[26px] border border-slate-300/80 bg-[#f8fafc] p-2 shadow-sm transition focus-within:border-[#1d63dc] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#1d63dc]/15 dark:border-slate-700/80 dark:bg-slate-800/90 dark:focus-within:border-sky-500/70 dark:focus-within:bg-slate-800 dark:focus-within:ring-sky-500/20"
           @submit.prevent="submitPrompt()"
         >
-          <div v-if="chatStore.attachedSnippets.length" class="flex flex-wrap gap-1.5 px-2 pt-1">
+          <div
+            v-if="activeCommandChip || attachedSkillChips.length || chatStore.attachedSnippets.length"
+            class="flex flex-wrap gap-1.5 px-2 pt-1"
+          >
+            <span
+              v-if="activeCommandChip"
+              class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 font-mono text-[11px] font-bold text-[#1d63dc] dark:border-slate-700 dark:bg-slate-900 dark:text-sky-400"
+            >
+              <span>/{{ activeCommandChip }}</span>
+              <button
+                type="button"
+                class="text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                @click="activeCommandChip = null"
+              >
+                <X class="size-3" />
+              </button>
+            </span>
+            <span
+              v-for="sk in attachedSkillChips"
+              :key="sk.slug"
+              class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 font-mono text-[11px] font-semibold text-emerald-700 dark:border-slate-700 dark:bg-slate-900 dark:text-emerald-400"
+            >
+              <span>:skill/{{ sk.slug }}</span>
+              <button
+                type="button"
+                class="text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                @click="attachedSkillChips = attachedSkillChips.filter((c) => c.slug !== sk.slug)"
+              >
+                <X class="size-3" />
+              </button>
+            </span>
             <span
               v-for="snip in chatStore.attachedSnippets"
               :key="snip.id"
@@ -503,7 +595,7 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
             :key="cmd.id"
             type="button"
             class="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-start text-xs transition hover:bg-slate-100 dark:hover:bg-slate-800"
-            @click="applySlashCommand(cmd.label)"
+            @click="applySlashCommand(cmd.id as 'plan' | 'review' | 'brainstorm')"
           >
             <span class="font-mono font-bold text-[#1d63dc] dark:text-sky-400">{{ cmd.label }}</span>
             <span class="truncate text-slate-500 dark:text-slate-400">{{ language(cmd.descKey) }}</span>
@@ -513,7 +605,7 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
             :key="sk.slug"
             type="button"
             class="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-start text-xs transition hover:bg-slate-100 dark:hover:bg-slate-800"
-            @click="applySkillMention(sk.slug ?? '')"
+            @click="applySkillMention(sk.slug ?? '', sk.name)"
           >
             <span class="font-mono font-bold text-[#1d63dc] dark:text-sky-400">:skill/{{ sk.slug }}</span>
             <span class="truncate text-slate-500 dark:text-slate-400">{{ sk.name }}</span>
@@ -524,7 +616,37 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
           class="mx-auto flex max-w-3xl flex-col gap-1.5 rounded-[26px] border border-slate-300/80 bg-[#f8fafc] p-2 shadow-xs focus-within:border-[#1d63dc] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#1d63dc]/15 dark:border-slate-700/80 dark:bg-slate-800/90 dark:focus-within:border-sky-500/70 dark:focus-within:bg-slate-800 dark:focus-within:ring-sky-500/20"
           @submit.prevent="submitPrompt()"
         >
-          <div v-if="chatStore.attachedSnippets.length" class="flex flex-wrap gap-1.5 px-2 pt-1">
+          <div
+            v-if="activeCommandChip || attachedSkillChips.length || chatStore.attachedSnippets.length"
+            class="flex flex-wrap gap-1.5 px-2 pt-1"
+          >
+            <span
+              v-if="activeCommandChip"
+              class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 font-mono text-[11px] font-bold text-[#1d63dc] dark:border-slate-700 dark:bg-slate-900 dark:text-sky-400"
+            >
+              <span>/{{ activeCommandChip }}</span>
+              <button
+                type="button"
+                class="text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                @click="activeCommandChip = null"
+              >
+                <X class="size-3" />
+              </button>
+            </span>
+            <span
+              v-for="sk in attachedSkillChips"
+              :key="sk.slug"
+              class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 font-mono text-[11px] font-semibold text-emerald-700 dark:border-slate-700 dark:bg-slate-900 dark:text-emerald-400"
+            >
+              <span>:skill/{{ sk.slug }}</span>
+              <button
+                type="button"
+                class="text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                @click="attachedSkillChips = attachedSkillChips.filter((c) => c.slug !== sk.slug)"
+              >
+                <X class="size-3" />
+              </button>
+            </span>
             <span
               v-for="snip in chatStore.attachedSnippets"
               :key="snip.id"

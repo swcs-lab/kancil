@@ -305,7 +305,8 @@
       "no_projects": "暂未添加项目",
       "memories": "记忆",
       "no_folder": "无文件夹",
-      "no_folder_empty": "暂无自由对话会话"
+      "no_folder_empty": "暂无自由对话会话",
+      "no_sessions": "暂无会话"
     },
     "welcome": {
       "title": "今天想处理什么任务？"
@@ -606,7 +607,15 @@
       "delete_router_title": "删除路由器",
       "delete_router_message": "确定要删除路由器“{name}”吗？",
       "delete_entry_title": "移除模型",
-      "delete_entry_message": "确定从此路由器移除“{name}”吗？"
+      "delete_entry_message": "确定从此路由器移除“{name}”吗？",
+      "add_account": "添加账号",
+      "edit_account": "编辑账号",
+      "account_name_label": "账号名称",
+      "account_name_placeholder": "例如：工作密钥、个人账号",
+      "api_key_missing": "未保存 API 密钥",
+      "no_accounts": "此提供商暂无账号。点击“添加账号”创建一个。",
+      "delete_account_title": "删除账号",
+      "delete_account_message": "确定要删除账号“{name}”吗？"
     }
   }
 }
