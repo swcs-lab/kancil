@@ -81,6 +81,31 @@ func (s *Service) ReorderTabs(ctx context.Context, req model.ReorderTabsRequest)
 				return err
 			}
 		}
+		if len(req.Tabs) > 0 {
+			for idx, item := range req.Tabs {
+				id := strings.TrimSpace(item.ID)
+				if id == "" {
+					continue
+				}
+				tab := model.WorkspaceTab{
+					ID:          id,
+					ProjectPath: cleanScope,
+					Kind:        strings.TrimSpace(item.Kind),
+					Title:       strings.TrimSpace(item.Title),
+					FilePath:    strings.TrimSpace(item.FilePath),
+					SessionID:   strings.TrimSpace(item.SessionID),
+					SortOrder:   idx,
+					IsActive:    req.ActiveTabID != "" && id == req.ActiveTabID,
+				}
+				if err := tx.Clauses(clause.OnConflict{
+					Columns:   []clause.Column{{Name: "id"}},
+					DoUpdates: clause.AssignmentColumns([]string{"project_path", "kind", "title", "file_path", "session_id", "sort_order", "is_active", "updated_at"}),
+				}).Create(&tab).Error; err != nil {
+					return err
+				}
+			}
+			return nil
+		}
 		for idx, id := range req.TabIDs {
 			updates := map[string]any{"sort_order": idx}
 			if req.ActiveTabID != "" {

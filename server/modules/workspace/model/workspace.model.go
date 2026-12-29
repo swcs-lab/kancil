@@ -56,9 +56,10 @@ type UpsertTabRequest struct {
 
 // ReorderTabsRequest updates sort_order and active tab for a project_path scope.
 type ReorderTabsRequest struct {
-	ProjectPath string   `json:"project_path"`
-	TabIDs      []string `json:"tab_ids"`
-	ActiveTabID string   `json:"active_tab_id"`
+	ProjectPath string             `json:"project_path"`
+	TabIDs      []string           `json:"tab_ids"`
+	ActiveTabID string             `json:"active_tab_id"`
+	Tabs        []UpsertTabRequest `json:"tabs"`
 }
 
 // TreeEntryDTO represents a file or directory entry inside the workspace explorer.

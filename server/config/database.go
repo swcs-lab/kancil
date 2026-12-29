@@ -15,6 +15,7 @@ import (
 	"kancil/server/modules/chat"
 	"kancil/server/modules/mcp"
 	"kancil/server/modules/memory"
+	"kancil/server/modules/models"
 	"kancil/server/modules/settings"
 	"kancil/server/modules/setup"
 	"kancil/server/modules/workspace"
@@ -92,6 +93,9 @@ func NewDatabase(dbPath string) (*gorm.DB, error) {
 	}
 	if err := memory.Migrate(db); err != nil {
 		return nil, fmt.Errorf("auto-migrate memory: %w", err)
+	}
+	if err := models.Migrate(db); err != nil {
+		return nil, fmt.Errorf("auto-migrate models: %w", err)
 	}
 	if err := chat.Migrate(db); err != nil {
 		return nil, fmt.Errorf("auto-migrate chat: %w", err)

@@ -84,6 +84,18 @@
         "schemaName": "public",
         "x": 12,
         "y": 2054
+      },
+      {
+        "name": "model_routers",
+        "schemaName": "public",
+        "x": 12,
+        "y": 2296
+      },
+      {
+        "name": "model_router_entries",
+        "schemaName": "public",
+        "x": 287.16455078125,
+        "y": 2296
       }
     ],
     "tableGroupCollapseStates": [],
@@ -145,6 +157,21 @@
           "session_id"
         ],
         "secondTableName": "chat_messages",
+        "secondSchemaName": "public",
+        "secondRelation": "*",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "id"
+        ],
+        "firstTableName": "model_routers",
+        "firstSchemaName": "public",
+        "firstRelation": "1",
+        "secondFieldNames": [
+          "router_id"
+        ],
+        "secondTableName": "model_router_entries",
         "secondSchemaName": "public",
         "secondRelation": "*",
         "checkPoints": []

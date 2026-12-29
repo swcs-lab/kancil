@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { storeToRefs } from 'pinia'
 import gsap from 'gsap'
 import {
   HiOutlineArrowLeft as ArrowLeft,
@@ -27,6 +28,7 @@ import {
 } from '@/services/workspace.service'
 import { useContextMenuStore } from '@/stores/contextMenuStore'
 import { useLanguageStore } from '@/stores/languageStore'
+import { useSidebarStore } from '@/stores/sidebarStore'
 import { useToastStore } from '@/stores/toastStore'
 
 export type SecondaryTab = 'explorer' | 'source-control'
@@ -54,6 +56,54 @@ const emit = defineEmits<{
 const { language } = useLanguageStore()
 const { showMenu } = useContextMenuStore()
 const { showToast } = useToastStore()
+const sidebarStore = useSidebarStore()
+const { secondarySidebarWidth } = storeToRefs(sidebarStore)
+const { setSecondarySidebarWidth, resetSecondarySidebarWidth } = sidebarStore
+const isResizingSecondary = ref(false)
+const isDesktop = ref(typeof window !== 'undefined' ? window.innerWidth >= 1024 : true)
+
+function updateDesktopFlag() {
+  if (typeof window !== 'undefined') {
+    isDesktop.value = window.innerWidth >= 1024
+  }
+}
+
+function onSecondaryMouseMove(e: MouseEvent) {
+  if (!isResizingSecondary.value || typeof window === 'undefined') return
+  const nextWidth = window.innerWidth - e.clientX
+  if (nextWidth < 160) {
+    emit('close')
+    stopSecondaryResize()
+    return
+  }
+  setSecondarySidebarWidth(nextWidth)
+}
+
+function stopSecondaryResize() {
+  if (!isResizingSecondary.value) return
+  isResizingSecondary.value = false
+  if (typeof document !== 'undefined') {
+    document.body.style.cursor = ''
+    document.body.style.userSelect = ''
+  }
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('mousemove', onSecondaryMouseMove)
+    window.removeEventListener('mouseup', stopSecondaryResize)
+  }
+}
+
+function startSecondaryResize(e: MouseEvent) {
+  e.preventDefault()
+  isResizingSecondary.value = true
+  if (typeof document !== 'undefined') {
+    document.body.style.cursor = 'col-resize'
+    document.body.style.userSelect = 'none'
+  }
+  if (typeof window !== 'undefined') {
+    window.addEventListener('mousemove', onSecondaryMouseMove)
+    window.addEventListener('mouseup', stopSecondaryResize)
+  }
+}
 
 // Explorer state
 const rootName = ref('workspace')
@@ -518,6 +568,8 @@ watch(
 )
 
 onMounted(() => {
+  updateDesktopFlag()
+  window.addEventListener('resize', updateDesktopFlag)
   syncWorkspaceSocket()
   if (props.open && props.rootPath) {
     void loadDir('')
@@ -526,11 +578,13 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  window.removeEventListener('resize', updateDesktopFlag)
+  stopSecondaryResize()
   closeWorkspaceSocket()
 })
 function onSecondaryEnter(el: Element, done: () => void) {
   const target = el as HTMLElement
-  const targetWidth = window.innerWidth >= 1024 ? 336 : 320
+  const targetWidth = window.innerWidth >= 1024 ? secondarySidebarWidth.value : 320
   gsap.fromTo(
     target,
     { width: 0, x: 24, opacity: 0, overflow: 'hidden' },
@@ -541,7 +595,7 @@ function onSecondaryEnter(el: Element, done: () => void) {
       duration: 0.24,
       ease: 'power2.out',
       onComplete: () => {
-        target.style.width = ''
+        target.style.width = isDesktop.value ? `${secondarySidebarWidth.value}px` : ''
         target.style.overflow = ''
         done()
       },
@@ -567,10 +621,35 @@ function onSecondaryLeave(el: Element, done: () => void) {
   <Transition :css="false" @enter="onSecondaryEnter" @leave="onSecondaryLeave">
     <aside
       v-if="props.open"
-      class="fixed inset-y-0 end-0 z-50 flex w-80 shrink-0 flex-col border-s border-slate-200/90 bg-[#f8fafc] lg:static lg:w-84 dark:border-slate-800/80 dark:bg-[#0b1120]"
+      :style="isDesktop ? { width: `${secondarySidebarWidth}px` } : undefined"
+      class="fixed inset-y-0 end-0 z-50 flex w-80 shrink-0 flex-col border-s border-slate-200/90 bg-[#f8fafc] lg:relative lg:inset-auto dark:border-slate-800/80 dark:bg-[#0b1120]"
     >
+      <!-- Left-edge Resize Handle (Desktop) -->
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        :aria-label="language('workspace.sidebar.resize_hint')"
+        :title="language('workspace.sidebar.resize_hint')"
+        class="group absolute top-0 -left-1.5 bottom-0 z-40 hidden w-3 cursor-col-resize items-center justify-center transition-colors select-none lg:flex"
+        :class="isResizingSecondary ? 'bg-[#1d63dc]/15' : 'hover:bg-[#1d63dc]/10'"
+        @mousedown="startSecondaryResize"
+        @dblclick="resetSecondarySidebarWidth"
+      >
+        <div
+          class="h-full w-[2px] transition-colors"
+          :class="isResizingSecondary ? 'bg-[#1d63dc] dark:bg-sky-400' : 'bg-transparent group-hover:bg-[#1d63dc]/60 dark:group-hover:bg-sky-400/60'"
+        />
+        <div
+          class="absolute top-1/2 flex h-6 w-2.5 -translate-y-1/2 flex-col items-center justify-center gap-0.5 rounded-full border border-slate-300 bg-white opacity-0 shadow-xs transition-opacity group-hover:opacity-100 dark:border-slate-700 dark:bg-slate-800"
+          :class="isResizingSecondary ? 'border-[#1d63dc] opacity-100 dark:border-sky-400' : ''"
+        >
+          <span class="h-0.5 w-1 rounded-full bg-slate-400" />
+          <span class="h-0.5 w-1 rounded-full bg-slate-400" />
+        </div>
+      </div>
+
     <!-- Top Icon-Only Tab Strip -->
-    <div class="flex h-14 shrink-0 items-center justify-between border-b border-slate-200/80 px-2.5 dark:border-slate-800/80">
+    <div class="flex h-12 shrink-0 items-center justify-between border-b border-slate-200/80 px-2.5 dark:border-slate-800/80">
       <div class="flex items-center gap-1">
         <button
           type="button"

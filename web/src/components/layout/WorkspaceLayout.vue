@@ -275,7 +275,7 @@ watch(
   () => setupStore.initialized && !setupStore.needsUnlock,
   async (ready) => {
     if (ready) {
-      await chatStore.loadProjects()
+      await Promise.all([chatStore.loadProjects(), chatStore.loadSessions('')])
       await syncRouteWorkspace()
     }
   },
@@ -655,11 +655,11 @@ async function navigateTo(path: string) {
           <button
             type="button"
             class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold transition"
-            :class="route.path === '/providers' ? activeNavClass : inactiveNavClass"
-            @click="navigateTo('/providers')"
+            :class="route.path === '/models' ? activeNavClass : inactiveNavClass"
+            @click="navigateTo('/models')"
           >
             <Cpu class="size-4" />
-            <span>{{ language('chat.nav.providers') }}</span>
+            <span>{{ language('chat.nav.models') }}</span>
           </button>
 
           <button

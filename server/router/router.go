@@ -27,6 +27,7 @@ import (
 	"kancil/server/modules/chat"
 	"kancil/server/modules/mcp"
 	"kancil/server/modules/memory"
+	"kancil/server/modules/models"
 	"kancil/server/modules/setup"
 	"kancil/server/modules/workspace"
 )
@@ -117,6 +118,7 @@ func NewApp(db *gorm.DB, embedder embedding.Embedder, vectorStore *vector.SQLite
 	workspace.Routes(v1, db)
 	mcp.Routes(v1, db)
 	memory.Routes(v1, db, embedder, vectorStore)
+	models.Routes(v1, db)
 	chat.Routes(v1, db, embedder, sessionVectorStore)
 
 	// Never fall back to SPA index.html for unknown API routes.

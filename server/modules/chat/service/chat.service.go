@@ -18,6 +18,7 @@ import (
 	"kancil/server/core/tools"
 	"kancil/server/core/vector"
 	"kancil/server/modules/chat/model"
+	modelsModel "kancil/server/modules/models/model"
 	settingsModel "kancil/server/modules/settings/model"
 	setupModel "kancil/server/modules/setup/model"
 )
@@ -316,6 +317,95 @@ func (s *Service) DeleteSession(ctx context.Context, sessionID string) error {
 	})
 }
 
+type modelCandidate struct {
+	Provider    setupModel.AIProvider
+	ModelName   string
+	EffortLevel string
+}
+
+func (s *Service) resolveExecutionPlan(ctx context.Context, userPrompt string) (string, []modelCandidate, string) {
+	var activeProviders []setupModel.AIProvider
+	_ = s.db.WithContext(ctx).Where("is_active = ?", true).Order("id asc").Find(&activeProviders).Error
+	if len(activeProviders) == 0 {
+		return "", nil, ""
+	}
+	provByType := make(map[string]setupModel.AIProvider, len(activeProviders))
+	for _, p := range activeProviders {
+		provByType[p.ProviderType] = p
+	}
+
+	var routers []modelsModel.ModelRouter
+	_ = s.db.WithContext(ctx).
+		Preload("Entries", func(db *gorm.DB) *gorm.DB {
+			return db.Order("sort_order asc, created_at asc")
+		}).
+		Order("sort_order asc, created_at asc").
+		Find(&routers).Error
+
+	var validRouters []modelsModel.ModelRouter
+	for _, r := range routers {
+		if len(r.Entries) > 0 {
+			validRouters = append(validRouters, r)
+		}
+	}
+
+	if len(validRouters) > 0 {
+		selected := validRouters[0]
+		if len(validRouters) > 1 {
+			var orchType, orchModel settingsModel.Setting
+			_ = s.db.WithContext(ctx).First(&orchType, "key = ?", "orchestrator_provider_type").Error
+			_ = s.db.WithContext(ctx).First(&orchModel, "key = ?", "orchestrator_model_name").Error
+			if orchProv, ok := provByType[strings.TrimSpace(orchType.Value)]; ok {
+				orchCtx, cancel := context.WithTimeout(ctx, 12*time.Second)
+				defer cancel()
+				mName := strings.TrimSpace(orchModel.Value)
+				if mName == "" {
+					mName = orchProv.ModelName
+				}
+				if orchLLM, err := agent.NewLLM(orchCtx, agent.ProviderConfig{
+					ProviderType: orchProv.ProviderType,
+					APIKey:       orchProv.APIKey,
+					BaseURL:      orchProv.BaseURL,
+					ModelName:    mName,
+				}); err == nil {
+					var sb strings.Builder
+					sb.WriteString("Available routers:\n")
+					for _, r := range validRouters {
+						fmt.Fprintf(&sb, "- %s: %s\n", r.Name, r.SystemPrompt)
+					}
+					sb.WriteString("\nUser prompt:\n" + userPrompt + "\n\nReply with ONLY the exact router name that best matches this request.")
+					if resp, gErr := llms.GenerateFromSinglePrompt(orchCtx, orchLLM, sb.String(), llms.WithMaxTokens(32), llms.WithTemperature(0)); gErr == nil {
+						pick := strings.ToLower(strings.TrimSpace(resp))
+						for _, r := range validRouters {
+							if strings.Contains(pick, strings.ToLower(r.Name)) {
+								selected = r
+								break
+							}
+						}
+					}
+				}
+			}
+		}
+
+		var cands []modelCandidate
+		for _, e := range selected.Entries {
+			if p, ok := provByType[e.ProviderType]; ok {
+				cands = append(cands, modelCandidate{
+					Provider:    p,
+					ModelName:   e.ModelName,
+					EffortLevel: e.EffortLevel,
+				})
+			}
+		}
+		if len(cands) > 0 {
+			return selected.SystemPrompt, cands, selected.Name
+		}
+	}
+
+	def := activeProviders[0]
+	return "", []modelCandidate{{Provider: def, ModelName: def.ModelName, EffortLevel: "medium"}}, ""
+}
+
 func (s *Service) generateAssistantTurn(ctx context.Context, projectPath, reqLang, executionMode string, history []model.ChatMessage, onEvent StreamEventFunc) (string, model.ChatTracePayload) {
 	started := time.Now()
 	trace := model.ChatTracePayload{
@@ -323,32 +413,26 @@ func (s *Service) generateAssistantTurn(ctx context.Context, projectPath, reqLan
 		ToolCalls:     []model.ChatToolRecord{},
 	}
 
-	var provider setupModel.AIProvider
-	if err := s.db.WithContext(ctx).Where("is_active = ?", true).First(&provider).Error; err != nil {
-		trace.DurationMs = time.Since(started).Milliseconds()
-		return "No active AI provider configured yet. Please configure one in Providers.", trace
+	lastPrompt := ""
+	if len(history) > 0 {
+		lastPrompt = history[len(history)-1].Content
 	}
-	trace.Provider = provider.ProviderType
-	trace.Model = provider.ModelName
+	routerPrompt, candidates, routerName := s.resolveExecutionPlan(ctx, lastPrompt)
+	if len(candidates) == 0 {
+		trace.DurationMs = time.Since(started).Milliseconds()
+		return "No active AI provider configured yet. Please configure one in Models.", trace
+	}
 
 	llmCtx, cancel := context.WithTimeout(ctx, 120*time.Second)
 	defer cancel()
-
-	llm, err := agent.NewLLM(llmCtx, agent.ProviderConfig{
-		ProviderType: provider.ProviderType,
-		APIKey:       provider.APIKey,
-		BaseURL:      provider.BaseURL,
-		ModelName:    provider.ModelName,
-	})
-	if err != nil {
-		trace.DurationMs = time.Since(started).Milliseconds()
-		return fmt.Sprintf("Failed to initialize AI provider: %v", err), trace
-	}
 
 	var sysSetting settingsModel.Setting
 	sysPrompt := "You are Kancil AI, a concise and helpful engineering assistant."
 	if err := s.db.WithContext(ctx).First(&sysSetting, "key = ?", "persona_prompt").Error; err == nil && strings.TrimSpace(sysSetting.Value) != "" {
 		sysPrompt = strings.TrimSpace(sysSetting.Value)
+	}
+	if strings.TrimSpace(routerPrompt) != "" {
+		sysPrompt += fmt.Sprintf("\n\nRouter (%s) Instructions:\n%s", routerName, strings.TrimSpace(routerPrompt))
 	}
 
 	activeLang := strings.TrimSpace(reqLang)
@@ -383,54 +467,100 @@ func (s *Service) generateAssistantTurn(ctx context.Context, projectPath, reqLan
 	var reasoningBuf strings.Builder
 	var thinkingBuf strings.Builder
 	var finalContent strings.Builder
+	var lastErr error
+	succeeded := false
 
-	const maxToolRounds = 8
-	for round := range maxToolRounds {
-		var inThinkTag bool
-		var tagCarry string
-		var roundText strings.Builder
-
-		callOpts := []llms.CallOption{}
-		if len(llmTools) > 0 {
-			callOpts = append(callOpts, llms.WithTools(llmTools))
+	for _, cand := range candidates {
+		trace.Provider = cand.Provider.ProviderType
+		trace.Model = cand.ModelName
+		llm, err := agent.NewLLM(llmCtx, agent.ProviderConfig{
+			ProviderType: cand.Provider.ProviderType,
+			APIKey:       cand.Provider.APIKey,
+			BaseURL:      cand.Provider.BaseURL,
+			ModelName:    cand.ModelName,
+		})
+		if err != nil {
+			lastErr = err
+			continue
 		}
-		callOpts = append(callOpts,
-			llms.WithStreamingReasoningFunc(func(_ context.Context, reasoningChunk, _ []byte) error {
-				if len(reasoningChunk) > 0 {
-					chunkStr := string(reasoningChunk)
-					reasoningBuf.WriteString(chunkStr)
-					if onEvent != nil {
-						onEvent("reasoning_delta", "Reasoning", chunkStr)
+
+		candFailedAtStart := false
+		const maxToolRounds = 8
+		for round := range maxToolRounds {
+			var inThinkTag bool
+			var tagCarry string
+			var roundText strings.Builder
+
+			callOpts := []llms.CallOption{}
+			if len(llmTools) > 0 {
+				callOpts = append(callOpts, llms.WithTools(llmTools))
+			}
+			callOpts = append(callOpts,
+				llms.WithStreamingReasoningFunc(func(_ context.Context, reasoningChunk, _ []byte) error {
+					if len(reasoningChunk) > 0 {
+						chunkStr := string(reasoningChunk)
+						reasoningBuf.WriteString(chunkStr)
+						if onEvent != nil {
+							onEvent("reasoning_delta", "Reasoning", chunkStr)
+						}
 					}
-				}
-				return nil
-			}),
-			llms.WithStreamingFunc(func(_ context.Context, chunk []byte) error {
-				if len(chunk) == 0 || isToolCallStreamChunk(chunk) {
 					return nil
-				}
-				str := tagCarry + string(chunk)
-				tagCarry = ""
-				for str != "" {
-					if inThinkTag {
-						if idx := strings.Index(str, "</think>"); idx >= 0 {
+				}),
+				llms.WithStreamingFunc(func(_ context.Context, chunk []byte) error {
+					if len(chunk) == 0 || isToolCallStreamChunk(chunk) {
+						return nil
+					}
+					str := tagCarry + string(chunk)
+					tagCarry = ""
+					for str != "" {
+						if inThinkTag {
+							if idx := strings.Index(str, "</think>"); idx >= 0 {
+								if idx > 0 {
+									part := str[:idx]
+									thinkingBuf.WriteString(part)
+									if onEvent != nil {
+										onEvent("thinking_delta", "Thinking", part)
+									}
+								}
+								inThinkTag = false
+								str = str[idx+len("</think>"):]
+								continue
+							}
+							if strings.HasSuffix(str, "<") || strings.HasSuffix(str, "</") || strings.HasSuffix(str, "</think") {
+								if cut := strings.LastIndex(str, "<"); cut > 0 {
+									part := str[:cut]
+									thinkingBuf.WriteString(part)
+									if onEvent != nil {
+										onEvent("thinking_delta", "Thinking", part)
+									}
+									tagCarry = str[cut:]
+								} else {
+									tagCarry = str
+								}
+								break
+							}
+							thinkingBuf.WriteString(str)
+							if onEvent != nil {
+								onEvent("thinking_delta", "Thinking", str)
+							}
+							break
+						}
+						if idx := strings.Index(str, "<think>"); idx >= 0 {
 							if idx > 0 {
-								part := str[:idx]
-								thinkingBuf.WriteString(part)
+								roundText.WriteString(str[:idx])
 								if onEvent != nil {
-									onEvent("thinking_delta", "Thinking", part)
+									onEvent("text_delta", "", str[:idx])
 								}
 							}
-							inThinkTag = false
-							str = str[idx+len("</think>"):]
+							inThinkTag = true
+							str = str[idx+len("<think>"):]
 							continue
 						}
-						if strings.HasSuffix(str, "<") || strings.HasSuffix(str, "</") || strings.HasSuffix(str, "</think") {
+						if strings.HasSuffix(str, "<") || strings.HasSuffix(str, "<think") {
 							if cut := strings.LastIndex(str, "<"); cut > 0 {
-								part := str[:cut]
-								thinkingBuf.WriteString(part)
+								roundText.WriteString(str[:cut])
 								if onEvent != nil {
-									onEvent("thinking_delta", "Thinking", part)
+									onEvent("text_delta", "", str[:cut])
 								}
 								tagCarry = str[cut:]
 							} else {
@@ -438,144 +568,135 @@ func (s *Service) generateAssistantTurn(ctx context.Context, projectPath, reqLan
 							}
 							break
 						}
-						thinkingBuf.WriteString(str)
+						roundText.WriteString(str)
 						if onEvent != nil {
-							onEvent("thinking_delta", "Thinking", str)
+							onEvent("text_delta", "", str)
 						}
 						break
 					}
-					if idx := strings.Index(str, "<think>"); idx >= 0 {
-						if idx > 0 {
-							roundText.WriteString(str[:idx])
-							if onEvent != nil {
-								onEvent("text_delta", "", str[:idx])
-							}
-						}
-						inThinkTag = true
-						str = str[idx+len("<think>"):]
-						continue
-					}
-					if strings.HasSuffix(str, "<") || strings.HasSuffix(str, "<think") {
-						if cut := strings.LastIndex(str, "<"); cut > 0 {
-							roundText.WriteString(str[:cut])
-							if onEvent != nil {
-								onEvent("text_delta", "", str[:cut])
-							}
-							tagCarry = str[cut:]
-						} else {
-							tagCarry = str
-						}
-						break
-					}
-					roundText.WriteString(str)
-					if onEvent != nil {
-						onEvent("text_delta", "", str)
-					}
+					return nil
+				}),
+			)
+
+			resp, genErr := llm.GenerateContent(llmCtx, msgs, callOpts...)
+			if genErr != nil || len(resp.Choices) == 0 {
+				if genErr != nil {
+					lastErr = genErr
+				} else {
+					lastErr = errors.New("empty response from provider")
+				}
+				if round == 0 && roundText.Len() == 0 {
+					candFailedAtStart = true
 					break
 				}
-				return nil
-			}),
-		)
-
-		resp, genErr := llm.GenerateContent(llmCtx, msgs, callOpts...)
-		if genErr != nil || len(resp.Choices) == 0 {
-			trace.DurationMs = time.Since(started).Milliseconds()
-			if genErr != nil {
-				return fmt.Sprintf("Provider error: %v", genErr), trace
+				trace.DurationMs = time.Since(started).Milliseconds()
+				return fmt.Sprintf("Provider error: %v", lastErr), trace
 			}
-			return "Empty response from provider.", trace
+
+			choice := resp.Choices[0]
+			extractUsageIntoTrace(choice.GenerationInfo, &trace)
+
+			cleanContent, extractedThink := extractThinkBlocks(choice.Content)
+			for _, th := range extractedThink {
+				trace.ThinkingChars += len(th)
+				trace.ThinkingSteps = append(trace.ThinkingSteps, th)
+			}
+
+			if len(choice.ToolCalls) == 0 || round == maxToolRounds-1 {
+				finalContent.WriteString(cleanContent)
+				succeeded = true
+				break
+			}
+
+			aiMsg := llms.MessageContent{Role: llms.ChatMessageTypeAI}
+			for _, tc := range choice.ToolCalls {
+				aiMsg.Parts = append(aiMsg.Parts, tc)
+			}
+			msgs = append(msgs, aiMsg)
+
+			for _, tc := range choice.ToolCalls {
+				toolName := ""
+				toolArgs := ""
+				if tc.FunctionCall != nil {
+					toolName = tc.FunctionCall.Name
+					toolArgs = tc.FunctionCall.Arguments
+				}
+				if onEvent != nil {
+					onEvent("tool_call", toolName, toolArgs)
+				}
+				var out string
+				status := "completed"
+				if execFn, ok := toolExecutors[toolName]; ok {
+					approved := true
+					if needsApproval, reason := tools.RequiresApproval(executionMode, toolName, toolArgs); needsApproval && s.approvals != nil {
+						approvalID := uuid.NewString()
+						ch := s.approvals.register(approvalID)
+						payloadBytes, _ := json.Marshal(map[string]string{
+							"approval_id": approvalID,
+							"tool_name":   toolName,
+							"tool_input":  toolArgs,
+							"reason":      reason,
+						})
+						if onEvent != nil {
+							onEvent("approval_required", approvalID, string(payloadBytes))
+						}
+						select {
+						case approved = <-ch:
+						case <-llmCtx.Done():
+							s.approvals.unregister(approvalID)
+							approved = false
+						}
+					}
+					if !approved {
+						status = "error"
+						out = "Action denied by user."
+					} else {
+						res, execErr := execFn(llmCtx, toolArgs)
+						if execErr != nil {
+							status = "error"
+							out = fmt.Sprintf("Error: %v", execErr)
+						} else {
+							out = res
+						}
+					}
+				} else {
+					status = "error"
+					out = fmt.Sprintf("Unknown tool: %s", toolName)
+				}
+				if onEvent != nil {
+					onEvent("tool_result", toolName, out)
+				}
+				trace.ToolCalls = append(trace.ToolCalls, model.ChatToolRecord{
+					ID:     tc.ID,
+					Name:   toolName,
+					Input:  toolArgs,
+					Output: out,
+					Status: status,
+				})
+				msgs = append(msgs, llms.MessageContent{
+					Role: llms.ChatMessageTypeTool,
+					Parts: []llms.ContentPart{
+						llms.ToolCallResponse{
+							ToolCallID: tc.ID,
+							Name:       toolName,
+							Content:    out,
+						},
+					},
+				})
+			}
 		}
 
-		choice := resp.Choices[0]
-		extractUsageIntoTrace(choice.GenerationInfo, &trace)
-
-		cleanContent, extractedThink := extractThinkBlocks(choice.Content)
-		for _, th := range extractedThink {
-			trace.ThinkingChars += len(th)
-			trace.ThinkingSteps = append(trace.ThinkingSteps, th)
-		}
-
-		if len(choice.ToolCalls) == 0 || round == maxToolRounds-1 {
-			finalContent.WriteString(cleanContent)
+		if succeeded {
 			break
 		}
-
-		aiMsg := llms.MessageContent{Role: llms.ChatMessageTypeAI}
-		for _, tc := range choice.ToolCalls {
-			aiMsg.Parts = append(aiMsg.Parts, tc)
+		if !candFailedAtStart {
+			break
 		}
-		msgs = append(msgs, aiMsg)
+	}
 
-		for _, tc := range choice.ToolCalls {
-			toolName := ""
-			toolArgs := ""
-			if tc.FunctionCall != nil {
-				toolName = tc.FunctionCall.Name
-				toolArgs = tc.FunctionCall.Arguments
-			}
-			if onEvent != nil {
-				onEvent("tool_call", toolName, toolArgs)
-			}
-			var out string
-			status := "completed"
-			if execFn, ok := toolExecutors[toolName]; ok {
-				approved := true
-				if needsApproval, reason := tools.RequiresApproval(executionMode, toolName, toolArgs); needsApproval && s.approvals != nil {
-					approvalID := uuid.NewString()
-					ch := s.approvals.register(approvalID)
-					payloadBytes, _ := json.Marshal(map[string]string{
-						"approval_id": approvalID,
-						"tool_name":   toolName,
-						"tool_input":  toolArgs,
-						"reason":      reason,
-					})
-					if onEvent != nil {
-						onEvent("approval_required", approvalID, string(payloadBytes))
-					}
-					select {
-					case approved = <-ch:
-					case <-llmCtx.Done():
-						s.approvals.unregister(approvalID)
-						approved = false
-					}
-				}
-				if !approved {
-					status = "error"
-					out = "Action denied by user."
-				} else {
-					res, execErr := execFn(llmCtx, toolArgs)
-					if execErr != nil {
-						status = "error"
-						out = fmt.Sprintf("Error: %v", execErr)
-					} else {
-						out = res
-					}
-				}
-			} else {
-				status = "error"
-				out = fmt.Sprintf("Unknown tool: %s", toolName)
-			}
-			if onEvent != nil {
-				onEvent("tool_result", toolName, out)
-			}
-			trace.ToolCalls = append(trace.ToolCalls, model.ChatToolRecord{
-				ID:     tc.ID,
-				Name:   toolName,
-				Input:  toolArgs,
-				Output: out,
-				Status: status,
-			})
-			msgs = append(msgs, llms.MessageContent{
-				Role: llms.ChatMessageTypeTool,
-				Parts: []llms.ContentPart{
-					llms.ToolCallResponse{
-						ToolCallID: tc.ID,
-						Name:       toolName,
-						Content:    out,
-					},
-				},
-			})
-		}
+	if !succeeded {
+		trace.DurationMs = time.Since(started).Milliseconds()
+		return fmt.Sprintf("All router models failed. Last error: %v", lastErr), trace
 	}
 
 	trace.DurationMs = time.Since(started).Milliseconds()

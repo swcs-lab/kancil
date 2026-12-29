@@ -6,6 +6,10 @@ export const MIN_SIDEBAR_WIDTH = 200
 export const MAX_SIDEBAR_WIDTH = 480
 export const SIDEBAR_COLLAPSE_THRESHOLD = 140
 
+export const DEFAULT_SECONDARY_WIDTH = 336
+export const MIN_SECONDARY_WIDTH = 240
+export const MAX_SECONDARY_WIDTH = 520
+
 function getInitialSidebarWidth(): number {
   if (typeof localStorage === 'undefined') return DEFAULT_SIDEBAR_WIDTH
   const raw = Number(localStorage.getItem('kancil-sidebar-width'))
@@ -15,8 +19,18 @@ function getInitialSidebarWidth(): number {
   return raw
 }
 
+function getInitialSecondaryWidth(): number {
+  if (typeof localStorage === 'undefined') return DEFAULT_SECONDARY_WIDTH
+  const raw = Number(localStorage.getItem('kancil-secondary-width'))
+  if (!Number.isFinite(raw) || raw < MIN_SECONDARY_WIDTH || raw > MAX_SECONDARY_WIDTH) {
+    return DEFAULT_SECONDARY_WIDTH
+  }
+  return raw
+}
+
 export const useSidebarStore = defineStore('sidebar', () => {
   const sidebarWidth = ref<number>(getInitialSidebarWidth())
+  const secondarySidebarWidth = ref<number>(getInitialSecondaryWidth())
 
   function setSidebarWidth(width: number) {
     const clamped = Math.max(MIN_SIDEBAR_WIDTH, Math.min(MAX_SIDEBAR_WIDTH, Math.round(width)))
@@ -30,9 +44,24 @@ export const useSidebarStore = defineStore('sidebar', () => {
     setSidebarWidth(DEFAULT_SIDEBAR_WIDTH)
   }
 
+  function setSecondarySidebarWidth(width: number) {
+    const clamped = Math.max(MIN_SECONDARY_WIDTH, Math.min(MAX_SECONDARY_WIDTH, Math.round(width)))
+    secondarySidebarWidth.value = clamped
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('kancil-secondary-width', String(clamped))
+    }
+  }
+
+  function resetSecondarySidebarWidth() {
+    setSecondarySidebarWidth(DEFAULT_SECONDARY_WIDTH)
+  }
+
   return {
     sidebarWidth,
+    secondarySidebarWidth,
     setSidebarWidth,
     resetSidebarWidth,
+    setSecondarySidebarWidth,
+    resetSecondarySidebarWidth,
   }
 })

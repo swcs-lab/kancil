@@ -92,15 +92,22 @@ export const useTabStore = defineStore('workspaceTabs', () => {
 
   function persistReorder(scopeKey: string) {
     const list = tabsByScope.value[scopeKey] ?? []
-    const persistedIds = list
-      .filter((t) => t.kind !== 'chat' || Boolean(t.sessionId))
-      .map((t) => t.id)
-    if (!persistedIds.length) return
+    const proj = projectPathFromScope(scopeKey)
+    const persistable = list.filter((t) => t.kind !== 'chat' || Boolean(t.sessionId))
+    if (!persistable.length) return
     void workspaceService
       .reorderTabs({
-        project_path: projectPathFromScope(scopeKey),
-        tab_ids: persistedIds,
+        project_path: proj,
+        tab_ids: persistable.map((t) => t.id),
         active_tab_id: activeTabIdByScope.value[scopeKey] ?? '',
+        tabs: persistable.map((t) => ({
+          id: t.id,
+          project_path: proj,
+          kind: t.kind,
+          title: t.title || 'New Chat',
+          file_path: t.filePath || '',
+          session_id: t.sessionId || '',
+        })),
       })
       .catch(() => {})
   }
@@ -203,6 +210,13 @@ export const useTabStore = defineStore('workspaceTabs', () => {
           sessionId: s.id,
         }
         list.push(newTab)
+        const idx = list.length - 1
+        const isAct =
+          !activeTabIdByScope.value[key] || activeTabIdByScope.value[key] === newTab.id
+        if (isAct) {
+          activeTabIdByScope.value[key] = newTab.id
+        }
+        persistSingleTab(key, newTab, idx, isAct)
       }
     }
 

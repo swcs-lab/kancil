@@ -287,6 +287,14 @@ export const workspaceService = {
     project_path: string
     tab_ids: string[]
     active_tab_id: string
+    tabs?: Array<{
+      id: string
+      project_path: string
+      kind: 'chat' | 'code' | 'image' | 'markdown'
+      title: string
+      file_path?: string
+      session_id?: string
+    }>
   }): Promise<void> {
     await http.put('workspace/tabs/reorder', { json: payload }).json()
   },

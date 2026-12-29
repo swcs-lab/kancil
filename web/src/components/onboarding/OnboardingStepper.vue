@@ -31,6 +31,7 @@ import {
   type ImportedItem,
   type SetupStatus,
 } from '@/services/setup.service'
+import { PROVIDERS, type ProviderOption } from '@/utils/providersCatalog'
 import kancilLogoUrl from '@/assets/kancil-logo.svg'
 
 const props = withDefaults(
@@ -45,88 +46,6 @@ const props = withDefaults(
 const emit = defineEmits<{
   completed: [status: SetupStatus]
 }>()
-
-interface ProviderOption {
-  id: string
-  label: string
-  description: string
-  needsBaseUrl: boolean
-}
-
-const PROVIDERS: ProviderOption[] = [
-  {
-    id: 'openai',
-    label: 'OpenAI',
-    description: 'GPT-4o, GPT-4.1, and o3 reasoning models',
-    needsBaseUrl: false,
-  },
-  {
-    id: 'anthropic',
-    label: 'Anthropic',
-    description: 'Claude 3.5 & 3.7 Sonnet and Haiku models',
-    needsBaseUrl: false,
-  },
-  {
-    id: 'gemini',
-    label: 'Gemini',
-    description: 'Google Gemini 2.0 & 2.5 Flash / Pro models',
-    needsBaseUrl: false,
-  },
-  {
-    id: 'deepseek',
-    label: 'DeepSeek',
-    description: 'DeepSeek Chat & Reasoner models',
-    needsBaseUrl: false,
-  },
-  {
-    id: 'command_code',
-    label: 'Command Code',
-    description: 'Unified coding & agent gateway (commandcode.ai)',
-    needsBaseUrl: false,
-  },
-  {
-    id: 'groq',
-    label: 'Groq',
-    description: 'Ultra-fast LPU inference for Llama & Mixtral',
-    needsBaseUrl: false,
-  },
-  {
-    id: 'mistral',
-    label: 'Mistral',
-    description: 'Mistral Large, Small & Codestral models',
-    needsBaseUrl: false,
-  },
-  {
-    id: 'xai',
-    label: 'xAI (Grok)',
-    description: 'Grok 2 & Grok reasoning models',
-    needsBaseUrl: false,
-  },
-  {
-    id: 'openrouter',
-    label: 'OpenRouter',
-    description: 'Unified router across 100+ hosted models',
-    needsBaseUrl: false,
-  },
-  {
-    id: 'together',
-    label: 'Together AI',
-    description: 'Open-weights Llama & Qwen inference cloud',
-    needsBaseUrl: false,
-  },
-  {
-    id: 'perplexity',
-    label: 'Perplexity',
-    description: 'Sonar search-grounded reasoning models',
-    needsBaseUrl: false,
-  },
-  {
-    id: 'openai_compatible',
-    label: 'OpenAI Compatible',
-    description: 'Custom Ollama, vLLM, LM Studio, or proxy endpoint',
-    needsBaseUrl: true,
-  },
-]
 
 const languageStore = useLanguageStore()
 const { language } = languageStore
