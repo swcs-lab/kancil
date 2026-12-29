@@ -29,6 +29,9 @@
     "theme": {
       "to_light": "Switch to light mode",
       "to_dark": "Switch to dark mode"
+    },
+    "validation": {
+      "required": "This field is required."
     }
   },
   "onboarding": {
@@ -288,7 +291,9 @@
       "providers": "Providers",
       "settings": "Settings",
       "recent_chats": "Recent Chats",
-      "no_conversations": "No conversations yet"
+      "no_conversations": "No conversations yet",
+      "skills": "Skills",
+      "tools": "Tools"
     },
     "welcome": {
       "title": "What would you like to work on?"
@@ -342,7 +347,22 @@
       "title": "Tools & Skills",
       "subtitle": "Installed skills, workflows, and rules stored locally and indexed in vector DB.",
       "empty": "No skills or rules imported yet.",
-      "upload_hint": "Upload .zip or .md packages"
+      "upload_hint": "Upload .zip or .md packages",
+      "mcp_title": "MCP Tools",
+      "mcp_subtitle": "Configure Model Context Protocol (MCP) servers stored in master.db.",
+      "add_mcp": "Add MCP",
+      "edit_mcp": "Edit MCP",
+      "test_mcp": "Test",
+      "connected": "Connected",
+      "tools_count": "{count} tools",
+      "mcp_empty": "No MCP servers configured yet.",
+      "field_name": "Server Name",
+      "field_transport": "Transport",
+      "field_command": "Command",
+      "field_args": "Arguments (space-separated)",
+      "field_env": "Environment Variables (KEY=VALUE per line)",
+      "field_url": "Server URL",
+      "field_headers": "Headers (Key=Value per line)"
     },
     "providers": {
       "title": "Providers",
@@ -386,7 +406,9 @@
       "subtab_changes": "Changes",
       "subtab_graph": "Graph",
       "graph_empty": "No commits found",
-      "files_changed_summary": "{files} changed, +{add}, -{del}"
+      "files_changed_summary": "{files} changed, +{add}, -{del}",
+      "no_git_repo": "No Git repository initialized in this folder yet.",
+      "binary_notice": "Binary file cannot be displayed in the text editor."
     },
     "folder_picker": {
       "title": "Select Project Folder",
@@ -394,6 +416,25 @@
       "up": "Parent folder",
       "empty": "No subfolders found",
       "add_folder_chat": "New chat with folder"
+    },
+    "tabs": {
+      "new_chat_tab": "New Chat Tab",
+      "preview": "Preview",
+      "source": "Source"
+    },
+    "sidebar": {
+      "resize_hint": "Drag to resize sidebar (Double-click to reset)"
+    },
+    "skills": {
+      "title": "Skills",
+      "nav_explorer": "Explorer",
+      "nav_installed": "Installed",
+      "explorer_title": "Skills Explorer",
+      "explorer_subtitle": "Import .zip or .md skill packages into your local workspace.",
+      "installed_title": "Installed Skills",
+      "installed_subtitle": "Skills stored locally in storage/skills and indexed in vector.db.",
+      "package_drop_title": "Import Skill Packages",
+      "package_drop_desc": "Upload .zip bundles or standalone .md skill/rule files. Duplicate slugs are updated cleanly."
     }
   }
 }

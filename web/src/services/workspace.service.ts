@@ -57,7 +57,11 @@ export const gitStatusSchema = z.object({
     branch: z.string(),
     ahead: z.number(),
     behind: z.number(),
-    changes: z.array(gitChangeSchema).default([]),
+    changes: z
+      .array(gitChangeSchema)
+      .nullable()
+      .optional()
+      .transform((v) => v ?? []),
   }),
 })
 
@@ -80,7 +84,27 @@ export const gitGraphSchema = z.object({
   success: z.boolean(),
   data: z.object({
     is_repo: z.boolean(),
-    commits: z.array(gitGraphCommitSchema).default([]),
+    commits: z
+      .array(gitGraphCommitSchema)
+      .nullable()
+      .optional()
+      .transform((v) => v ?? []),
+  }),
+})
+
+export const pickFolderSchema = z.object({
+  success: z.boolean(),
+  data: z.object({
+    path: z.string(),
+    cancelled: z.boolean(),
+    unsupported: z.boolean(),
+  }),
+})
+
+export const saveFileSchema = z.object({
+  success: z.boolean(),
+  data: z.object({
+    path: z.string(),
   }),
 })
 
@@ -98,8 +122,17 @@ export type GitChange = z.infer<typeof gitChangeSchema>
 export type GitStatus = z.infer<typeof gitStatusSchema>['data']
 export type GitGraphCommit = z.infer<typeof gitGraphCommitSchema>
 export type GitGraph = z.infer<typeof gitGraphSchema>['data']
+export type PickFolderResult = z.infer<typeof pickFolderSchema>['data']
 
 export const workspaceService = {
+  async pickNativeFolder(): Promise<PickFolderResult> {
+    const res = await parseResponse(
+      http.post('workspace/pick-folder', { timeout: 125000 }).json(),
+      pickFolderSchema,
+    )
+    return res.data
+  },
+
   async browseDirs(path = ''): Promise<BrowseDir> {
     const query = path ? `?path=${encodeURIComponent(path)}` : ''
     const res = await parseResponse(http.get(`workspace/browse${query}`).json(), browseDirSchema)
@@ -129,6 +162,19 @@ export const workspaceService = {
       fileContentSchema,
     )
     return res.data
+  },
+
+  getRawFileUrl(root: string, path: string): string {
+    const params = new URLSearchParams({ path })
+    if (root) params.set('root', root)
+    return `/api/v1/workspace/file-raw?${params.toString()}`
+  },
+
+  async saveFile(root: string, path: string, content: string): Promise<void> {
+    await parseResponse(
+      http.put('workspace/file', { json: { root, path, content } }).json(),
+      saveFileSchema,
+    )
   },
 
   async getGitStatus(root = ''): Promise<GitStatus> {

@@ -29,6 +29,9 @@
     "theme": {
       "to_light": "切换到浅色模式",
       "to_dark": "切换到深色模式"
+    },
+    "validation": {
+      "required": "此字段为必填项。"
     }
   },
   "onboarding": {
@@ -288,7 +291,9 @@
       "providers": "模型提供商",
       "settings": "设置",
       "recent_chats": "最近对话",
-      "no_conversations": "暂无对话记录"
+      "no_conversations": "暂无对话记录",
+      "skills": "技能",
+      "tools": "工具与 MCP"
     },
     "welcome": {
       "title": "今天想处理什么任务？"
@@ -342,7 +347,22 @@
       "title": "工具与技能",
       "subtitle": "已本地保存并写入向量数据库的技能、工作流与规则。",
       "empty": "尚未导入任何技能或规则。",
-      "upload_hint": "上传 .zip 或 .md 包"
+      "upload_hint": "上传 .zip 或 .md 包",
+      "mcp_title": "MCP 工具",
+      "mcp_subtitle": "管理保存在 master.db 中的 Model Context Protocol (MCP) 服务器。",
+      "add_mcp": "添加 MCP",
+      "edit_mcp": "编辑 MCP",
+      "test_mcp": "测试",
+      "connected": "已连接",
+      "tools_count": "{count} 个工具",
+      "mcp_empty": "尚未配置 MCP 服务器。",
+      "field_name": "服务器名称",
+      "field_transport": "传输方式",
+      "field_command": "命令",
+      "field_args": "参数（空格分隔）",
+      "field_env": "环境变量（每行一个 KEY=VALUE）",
+      "field_url": "服务器 URL",
+      "field_headers": "请求头（每行一个 Key=Value）"
     },
     "providers": {
       "title": "模型提供商",
@@ -386,7 +406,9 @@
       "subtab_changes": "Changes",
       "subtab_graph": "Graph",
       "graph_empty": "暂无提交记录",
-      "files_changed_summary": "{files} 个文件更改，+{add}，-{del}"
+      "files_changed_summary": "{files} 个文件更改，+{add}，-{del}",
+      "no_git_repo": "此文件夹尚未初始化 Git 仓库。",
+      "binary_notice": "二进制文件无法在文本编辑器中显示。"
     },
     "folder_picker": {
       "title": "选择项目文件夹",
@@ -394,6 +416,25 @@
       "up": "上级文件夹",
       "empty": "没有子文件夹",
       "add_folder_chat": "选择文件夹新建对话"
+    },
+    "tabs": {
+      "new_chat_tab": "新建对话标签页",
+      "preview": "预览",
+      "source": "源码"
+    },
+    "sidebar": {
+      "resize_hint": "拖动调整侧边栏宽度（双击重置）"
+    },
+    "skills": {
+      "title": "技能",
+      "nav_explorer": "浏览器",
+      "nav_installed": "已安装",
+      "explorer_title": "技能浏览器",
+      "explorer_subtitle": "将 .zip 或 .md 技能包导入本地工作区。",
+      "installed_title": "已安装技能",
+      "installed_subtitle": "保存在 storage/skills 并在 vector.db 中建立索引的技能。",
+      "package_drop_title": "导入技能包",
+      "package_drop_desc": "上传 .zip 压缩包或 .md 技能文件。重复的 slug 会自动更新。"
     }
   }
 }

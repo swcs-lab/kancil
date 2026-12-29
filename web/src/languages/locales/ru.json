@@ -29,6 +29,9 @@
     "theme": {
       "to_light": "Переключить на светлую тему",
       "to_dark": "Переключить на тёмную тему"
+    },
+    "validation": {
+      "required": "Это поле обязательно для заполнения."
     }
   },
   "onboarding": {
@@ -288,7 +291,9 @@
       "providers": "Провайдеры",
       "settings": "Настройки",
       "recent_chats": "Недавние чаты",
-      "no_conversations": "Диалогов пока нет"
+      "no_conversations": "Диалогов пока нет",
+      "skills": "Навыки",
+      "tools": "Инструменты и MCP"
     },
     "welcome": {
       "title": "Над чем поработаем сегодня?"
@@ -342,7 +347,22 @@
       "title": "Инструменты и навыки",
       "subtitle": "Навыки, сценарии и правила, сохранённые локально и проиндексированные в векторной БД.",
       "empty": "Навыки и правила пока не импортированы.",
-      "upload_hint": "Загрузить пакеты .zip или .md"
+      "upload_hint": "Загрузить пакеты .zip или .md",
+      "mcp_title": "Инструменты MCP",
+      "mcp_subtitle": "Управление серверами Model Context Protocol (MCP) в master.db.",
+      "add_mcp": "Добавить MCP",
+      "edit_mcp": "Изменить MCP",
+      "test_mcp": "Проверить",
+      "connected": "Подключено",
+      "tools_count": "{count} инстр.",
+      "mcp_empty": "Серверы MCP ещё не настроены.",
+      "field_name": "Имя сервера",
+      "field_transport": "Транспорт",
+      "field_command": "Команда",
+      "field_args": "Аргументы (через пробел)",
+      "field_env": "Переменные среды (KEY=VALUE на строку)",
+      "field_url": "URL сервера",
+      "field_headers": "Заголовки (Key=Value на строку)"
     },
     "providers": {
       "title": "Провайдеры",
@@ -386,7 +406,9 @@
       "subtab_changes": "Changes",
       "subtab_graph": "Graph",
       "graph_empty": "Коммиты не найдены",
-      "files_changed_summary": "Файлов: {files}, +{add}, -{del}"
+      "files_changed_summary": "Файлов: {files}, +{add}, -{del}",
+      "no_git_repo": "В этой папке ещё не инициализирован Git-репозиторий.",
+      "binary_notice": "Бинарный файл нельзя открыть в текстовом редакторе."
     },
     "folder_picker": {
       "title": "Выберите папку проекта",
@@ -394,6 +416,25 @@
       "up": "Родительская папка",
       "empty": "Подпапки не найдены",
       "add_folder_chat": "Новый чат с папкой"
+    },
+    "tabs": {
+      "new_chat_tab": "Новая вкладка чата",
+      "preview": "Просмотр",
+      "source": "Исходник"
+    },
+    "sidebar": {
+      "resize_hint": "Потяните для изменения ширины (двойной клик для сброса)"
+    },
+    "skills": {
+      "title": "Навыки",
+      "nav_explorer": "Проводник",
+      "nav_installed": "Установленные",
+      "explorer_title": "Проводник навыков",
+      "explorer_subtitle": "Импорт пакетов навыков .zip или .md в локальное пространство.",
+      "installed_title": "Установленные навыки",
+      "installed_subtitle": "Навыки в storage/skills, проиндексированные в vector.db.",
+      "package_drop_title": "Импорт пакетов навыков",
+      "package_drop_desc": "Загрузите архивы .zip или файлы .md. Существующие slug обновляются автоматически."
     }
   }
 }

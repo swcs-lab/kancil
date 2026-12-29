@@ -14,9 +14,12 @@ func Routes(v1 fiber.Router, db *gorm.DB) {
 	h := handler.New(svc)
 
 	grp := v1.Group("/workspace")
+	grp.Post("/pick-folder", h.PickFolder)
 	grp.Get("/browse", h.Browse)
 	grp.Get("/tree", h.Tree)
 	grp.Get("/file", h.File)
+	grp.Get("/file-raw", h.FileRaw)
+	grp.Put("/file", h.SaveFile)
 	grp.Get("/git", h.GitStatus)
 	grp.Get("/git/graph", h.GitGraph)
 	grp.Post("/git/commit", h.GitCommit)

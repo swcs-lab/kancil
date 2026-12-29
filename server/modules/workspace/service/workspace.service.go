@@ -265,19 +265,58 @@ func (s *Service) ReadFile(root, relPath string) (model.FileContentDTO, error) {
 	}, nil
 }
 
+// ResolveFilePath validates and returns the absolute path of a file inside root for raw streaming (e.g. images).
+func (s *Service) ResolveFilePath(root, relPath string) (string, error) {
+	baseRoot, err := s.resolveRoot(root)
+	if err != nil {
+		return "", err
+	}
+	absFile, cleanRel, err := resolveSafePath(baseRoot, relPath)
+	if err != nil {
+		return "", err
+	}
+	if cleanRel == "" {
+		return "", errors.New("file path is required")
+	}
+	info, err := os.Stat(absFile)
+	if err != nil {
+		return "", err
+	}
+	if info.IsDir() {
+		return "", errors.New("path is a directory")
+	}
+	return absFile, nil
+}
+
+// SaveFile writes text content back to an existing or new file inside root.
+func (s *Service) SaveFile(root, relPath, content string) error {
+	baseRoot, err := s.resolveRoot(root)
+	if err != nil {
+		return err
+	}
+	absFile, cleanRel, err := resolveSafePath(baseRoot, relPath)
+	if err != nil {
+		return err
+	}
+	if cleanRel == "" {
+		return errors.New("file path is required")
+	}
+	return os.WriteFile(absFile, []byte(content), 0o600)
+}
+
 // GitStatus returns branch, ahead/behind, and changed file stats for the selected root.
 func (s *Service) GitStatus(ctx context.Context, root string) (model.GitStatusDTO, error) {
 	baseRoot, err := s.resolveRoot(root)
 	if err != nil {
-		return model.GitStatusDTO{IsRepo: false}, nil
+		return model.GitStatusDTO{IsRepo: false, Changes: []model.GitChangeDTO{}}, nil
 	}
 	if _, err := os.Stat(filepath.Join(baseRoot, ".git")); err != nil {
-		return model.GitStatusDTO{IsRepo: false}, nil
+		return model.GitStatusDTO{IsRepo: false, Changes: []model.GitChangeDTO{}}, nil
 	}
 
 	statusOut, err := s.runGit(ctx, baseRoot, "status", "--porcelain=v1", "-b")
 	if err != nil {
-		return model.GitStatusDTO{IsRepo: false}, nil
+		return model.GitStatusDTO{IsRepo: false, Changes: []model.GitChangeDTO{}}, nil
 	}
 
 	unstagedStats, _ := s.runGit(ctx, baseRoot, "diff", "--numstat")
@@ -298,10 +337,10 @@ func (s *Service) GitStatus(ctx context.Context, root string) (model.GitStatusDT
 func (s *Service) GitGraph(ctx context.Context, root string) (model.GitGraphDTO, error) {
 	baseRoot, err := s.resolveRoot(root)
 	if err != nil {
-		return model.GitGraphDTO{IsRepo: false}, nil
+		return model.GitGraphDTO{IsRepo: false, Commits: []model.GitGraphCommitDTO{}}, nil
 	}
 	if _, err := os.Stat(filepath.Join(baseRoot, ".git")); err != nil {
-		return model.GitGraphDTO{IsRepo: false}, nil
+		return model.GitGraphDTO{IsRepo: false, Commits: []model.GitGraphCommitDTO{}}, nil
 	}
 
 	raw, err := s.runGit(

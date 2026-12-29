@@ -29,6 +29,9 @@
     "theme": {
       "to_light": "ライトモードに切り替え",
       "to_dark": "ダークモードに切り替え"
+    },
+    "validation": {
+      "required": "この項目は必須です。"
     }
   },
   "onboarding": {
@@ -288,7 +291,9 @@
       "providers": "プロバイダー",
       "settings": "設定",
       "recent_chats": "最近のチャット",
-      "no_conversations": "会話はまだありません"
+      "no_conversations": "会話はまだありません",
+      "skills": "スキル",
+      "tools": "ツール・MCP"
     },
     "welcome": {
       "title": "今日は何を進めますか？"
@@ -342,7 +347,22 @@
       "title": "ツール & スキル",
       "subtitle": "ローカル保存およびベクトル DB 登録済みのスキル・ワークフロー・ルール。",
       "empty": "スキルやルールはまだインポートされていません。",
-      "upload_hint": ".zip または .md パッケージをアップロード"
+      "upload_hint": ".zip または .md パッケージをアップロード",
+      "mcp_title": "MCP ツール",
+      "mcp_subtitle": "master.db に保存された Model Context Protocol (MCP) サーバーを管理します。",
+      "add_mcp": "MCP を追加",
+      "edit_mcp": "MCP を編集",
+      "test_mcp": "テスト",
+      "connected": "接続済み",
+      "tools_count": "{count} ツール",
+      "mcp_empty": "MCP サーバーがまだ設定されていません。",
+      "field_name": "サーバー名",
+      "field_transport": "トランスポート",
+      "field_command": "コマンド",
+      "field_args": "引数（スペース区切り）",
+      "field_env": "環境変数（1行ごとに KEY=VALUE）",
+      "field_url": "サーバー URL",
+      "field_headers": "ヘッダー（1行ごとに Key=Value）"
     },
     "providers": {
       "title": "プロバイダー",
@@ -386,7 +406,9 @@
       "subtab_changes": "Changes",
       "subtab_graph": "Graph",
       "graph_empty": "コミット履歴がありません",
-      "files_changed_summary": "{files} 件変更、+{add}、-{del}"
+      "files_changed_summary": "{files} 件変更、+{add}、-{del}",
+      "no_git_repo": "このフォルダにはまだ Git リポジトリが初期化されていません。",
+      "binary_notice": "バイナリファイルはテキストエディタで表示できません。"
     },
     "folder_picker": {
       "title": "プロジェクトフォルダーを選択",
@@ -394,6 +416,25 @@
       "up": "親フォルダー",
       "empty": "サブフォルダーがありません",
       "add_folder_chat": "フォルダーを指定して新規チャット"
+    },
+    "tabs": {
+      "new_chat_tab": "新しいチャットタブ",
+      "preview": "プレビュー",
+      "source": "ソース"
+    },
+    "sidebar": {
+      "resize_hint": "ドラッグしてサイドバー幅を調整（ダブルクリックでリセット）"
+    },
+    "skills": {
+      "title": "スキル",
+      "nav_explorer": "エクスプローラー",
+      "nav_installed": "インストール済み",
+      "explorer_title": "スキルエクスプローラー",
+      "explorer_subtitle": ".zip または .md スキルパッケージをローカルにインポートします。",
+      "installed_title": "インストール済みスキル",
+      "installed_subtitle": "storage/skills に保存され vector.db にインデックスされたスキル。",
+      "package_drop_title": "スキルパッケージのインポート",
+      "package_drop_desc": ".zip または .md ファイルをアップロードします。重複するスラッグは上書き更新されます。"
     }
   }
 }

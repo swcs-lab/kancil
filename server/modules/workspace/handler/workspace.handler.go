@@ -18,6 +18,15 @@ func New(svc *service.Service) *Handler {
 	return &Handler{svc: svc}
 }
 
+// PickFolder triggers the host OS native folder picker dialog.
+func (h *Handler) PickFolder(c *fiber.Ctx) error {
+	res, err := service.PickNativeFolder(c.UserContext())
+	if err != nil {
+		return response.Error(c, fiber.StatusInternalServerError, err.Error(), "workspace_pick_failed")
+	}
+	return response.Success(c, res)
+}
+
 // Browse lists host subdirectories for selecting a project folder.
 func (h *Handler) Browse(c *fiber.Ctx) error {
 	dirPath := c.Query("path", "")
@@ -52,6 +61,32 @@ func (h *Handler) File(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusBadRequest, err.Error(), "workspace_file_failed")
 	}
 	return response.Success(c, fileDTO)
+}
+
+// FileRaw streams a workspace file (such as images) directly.
+func (h *Handler) FileRaw(c *fiber.Ctx) error {
+	root := c.Query("root", "")
+	relPath := c.Query("path", "")
+	absPath, err := h.svc.ResolveFilePath(root, relPath)
+	if err != nil {
+		return response.Error(c, fiber.StatusBadRequest, err.Error(), "workspace_file_failed")
+	}
+	return c.SendFile(absPath, false)
+}
+
+// SaveFile writes edited text/code content back to a workspace file.
+func (h *Handler) SaveFile(c *fiber.Ctx) error {
+	var req model.SaveFileRequest
+	if err := c.BodyParser(&req); err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "invalid request body", "invalid_body")
+	}
+	if req.Path == "" {
+		return response.Error(c, fiber.StatusBadRequest, "file path is required", "workspace_file_failed")
+	}
+	if err := h.svc.SaveFile(req.Root, req.Path, req.Content); err != nil {
+		return response.Error(c, fiber.StatusUnprocessableEntity, err.Error(), "workspace_save_failed")
+	}
+	return response.Success(c, fiber.Map{"path": req.Path}, "Saved")
 }
 
 // GitStatus returns current branch and changed files for the target root.

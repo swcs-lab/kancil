@@ -29,6 +29,9 @@
     "theme": {
       "to_light": "التبديل إلى الوضع الفاتح",
       "to_dark": "التبديل إلى الوضع الداكن"
+    },
+    "validation": {
+      "required": "هذا الحقل مطلوب."
     }
   },
   "onboarding": {
@@ -288,7 +291,9 @@
       "providers": "المزودون",
       "settings": "الإعدادات",
       "recent_chats": "المحادثات الأخيرة",
-      "no_conversations": "لا توجد محادثات بعد"
+      "no_conversations": "لا توجد محادثات بعد",
+      "skills": "المهارات",
+      "tools": "الأدوات و MCP"
     },
     "welcome": {
       "title": "بماذا تود أن نبدأ اليوم؟"
@@ -342,7 +347,22 @@
       "title": "الأدوات والمهارات",
       "subtitle": "المهارات وسير العمل والقواعد المحفوظة محلياً والمفهرسة في قاعدة المتجهات.",
       "empty": "لم يتم استيراد أي مهارات أو قواعد بعد.",
-      "upload_hint": "ارفع حزم .zip أو .md"
+      "upload_hint": "ارفع حزم .zip أو .md",
+      "mcp_title": "أدوات MCP",
+      "mcp_subtitle": "إدارة خوادم Model Context Protocol (MCP) المحفوظة في master.db.",
+      "add_mcp": "إضافة MCP",
+      "edit_mcp": "تعديل MCP",
+      "test_mcp": "اختبار",
+      "connected": "متصل",
+      "tools_count": "{count} أدوات",
+      "mcp_empty": "لا توجد خوادم MCP مهيأة بعد.",
+      "field_name": "اسم الخادم",
+      "field_transport": "النقل",
+      "field_command": "الأمر",
+      "field_args": "المعاملات (مفصولة بمسافة)",
+      "field_env": "متغيرات البيئة (KEY=VALUE في كل سطر)",
+      "field_url": "رابط الخادم",
+      "field_headers": "الترويسات (Key=Value في كل سطر)"
     },
     "providers": {
       "title": "المزودون",
@@ -386,7 +406,9 @@
       "subtab_changes": "Changes",
       "subtab_graph": "Graph",
       "graph_empty": "لا توجد التزامات",
-      "files_changed_summary": "{files} ملفات متغيرة، +{add}، -{del}"
+      "files_changed_summary": "{files} ملفات متغيرة، +{add}، -{del}",
+      "no_git_repo": "لم تتم تهيئة مستودع Git في هذا المجلد بعد.",
+      "binary_notice": "لا يمكن عرض الملف الثنائي في محرر النصوص."
     },
     "folder_picker": {
       "title": "اختر مجلد المشروع",
@@ -394,6 +416,25 @@
       "up": "المجلد الأعلى",
       "empty": "لا توجد مجلدات فرعية",
       "add_folder_chat": "محادثة جديدة مع مجلد"
+    },
+    "tabs": {
+      "new_chat_tab": "تبويب محادثة جديد",
+      "preview": "معاينة",
+      "source": "المصدر"
+    },
+    "sidebar": {
+      "resize_hint": "اسحب لتغيير عرض الشريط الجانبي (نقر مزدوج لإعادة التعيين)"
+    },
+    "skills": {
+      "title": "المهارات",
+      "nav_explorer": "المستكشف",
+      "nav_installed": "المثبتة",
+      "explorer_title": "مستكشف المهارات",
+      "explorer_subtitle": "استيراد حزم المهارات .zip أو .md إلى مساحة العمل المحلية.",
+      "installed_title": "المهارات المثبتة",
+      "installed_subtitle": "المهارات المحفوظة محلياً في storage/skills والمفهرسة في vector.db.",
+      "package_drop_title": "استيراد حزم المهارات",
+      "package_drop_desc": "ارفع ملفات .zip أو .md. يتم تحديث العناصر المكررة تلقائياً."
     }
   }
 }

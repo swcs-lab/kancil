@@ -1,20 +1,24 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useRoute, useRouter } from 'vue-router'
 import {
   HiOutlineBars3 as Menu,
   HiOutlineChatBubbleLeftRight as MessageSquarePlus,
+  HiOutlineCodeBracket as CodeBracket,
   HiOutlineCog6Tooth as Settings,
   HiOutlineCpuChip as Cpu,
+  HiOutlineDocumentText as DocumentText,
   HiOutlineFolder as Folder,
   HiOutlineLockClosed as Lock,
+  HiOutlinePhoto as Photo,
   HiOutlinePlus as Plus,
+  HiOutlineSparkles as Sparkles,
   HiOutlineWrenchScrewdriver as Wrench,
   HiOutlineXMark as X,
 } from 'vue-icons-plus/hi2'
 import {
   RiLayoutRightLine as PanelRight,
-  RiRobot2Line as Bot,
   RiSidebarFoldLine as PanelLeftClose,
   RiSidebarUnfoldLine as PanelLeftOpen,
 } from 'vue-icons-plus/ri'
@@ -25,9 +29,19 @@ import OnboardingStepper from '@/components/onboarding/OnboardingStepper.vue'
 import SplashScreen from '@/components/onboarding/SplashScreen.vue'
 import DynamicForm from '@/components/pkg/DynamicForm.vue'
 import type { DynamicFormField } from '@/components/pkg/dynamic/types'
+import CodeEditorTab from '@/components/workspace/CodeEditorTab.vue'
+import ImageViewerTab from '@/components/workspace/ImageViewerTab.vue'
+import MarkdownMermaidTab from '@/components/workspace/MarkdownMermaidTab.vue'
+import { workspaceService } from '@/services/workspace.service'
 import { useChatStore } from '@/stores/chatStore'
 import { useLanguageStore } from '@/stores/languageStore'
 import { useSetupStore } from '@/stores/setupStore'
+import {
+  MIN_SIDEBAR_WIDTH,
+  SIDEBAR_COLLAPSE_THRESHOLD,
+  useSidebarStore,
+} from '@/stores/sidebarStore'
+import { useTabStore, type WorkspaceTab } from '@/stores/tabStore'
 import kancilLogoUrl from '@/assets/kancil-logo.svg'
 
 const props = defineProps<{
@@ -38,6 +52,12 @@ const route = useRoute()
 const router = useRouter()
 const chatStore = useChatStore()
 const setupStore = useSetupStore()
+const sidebarStore = useSidebarStore()
+const { sidebarWidth } = storeToRefs(sidebarStore)
+const { setSidebarWidth, resetSidebarWidth } = sidebarStore
+const tabStore = useTabStore()
+const { tabs, activeTabId, activeTab } = storeToRefs(tabStore)
+const { setActiveTab, addChatTab, ensureChatTabActive, openFileTab, closeTab } = tabStore
 const { language } = useLanguageStore()
 
 const unlockFormData = reactive<Record<string, unknown>>({ password: '' })
@@ -54,8 +74,11 @@ const unlocking = ref(false)
 const sidebarOpen = ref(true)
 const mobileDrawerOpen = ref(false)
 const folderPickerOpen = ref(false)
+const pickingFolder = ref(false)
+const isResizing = ref(false)
 
 const hasTargetFolder = computed(() => Boolean(chatStore.currentFolder))
+const showWorkspaceTabs = computed(() => route.path === '/' && !props.topTitle)
 
 const secondaryOpen = ref(
   typeof localStorage !== 'undefined' && localStorage.getItem('kancil-secondary-open') === '1',
@@ -71,6 +94,54 @@ const activeNavClass =
   'border-s-2 border-[#1d63dc] bg-sky-100/80 text-[#1d63dc] dark:border-sky-400 dark:bg-slate-800/90 dark:text-sky-300'
 const inactiveNavClass =
   'border-s-2 border-transparent text-slate-600 hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/70 dark:hover:text-slate-100'
+
+function onMouseMove(e: MouseEvent) {
+  if (!isResizing.value) return
+  const newWidth = e.clientX
+  if (newWidth < SIDEBAR_COLLAPSE_THRESHOLD) {
+    if (sidebarOpen.value) {
+      sidebarOpen.value = false
+    }
+    return
+  }
+  if (!sidebarOpen.value && newWidth >= MIN_SIDEBAR_WIDTH) {
+    sidebarOpen.value = true
+  }
+  setSidebarWidth(newWidth)
+}
+
+function stopResize() {
+  if (!isResizing.value) return
+  isResizing.value = false
+  if (typeof document !== 'undefined') {
+    document.body.style.cursor = ''
+    document.body.style.userSelect = ''
+  }
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('mousemove', onMouseMove)
+    window.removeEventListener('mouseup', stopResize)
+  }
+}
+
+function startResize(e: MouseEvent) {
+  e.preventDefault()
+  isResizing.value = true
+  if (typeof document !== 'undefined') {
+    document.body.style.cursor = 'col-resize'
+    document.body.style.userSelect = 'none'
+  }
+  if (typeof window !== 'undefined') {
+    window.addEventListener('mousemove', onMouseMove)
+    window.addEventListener('mouseup', stopResize)
+  }
+}
+
+function handleResetSidebarWidth() {
+  resetSidebarWidth()
+  if (!sidebarOpen.value) {
+    sidebarOpen.value = true
+  }
+}
 
 function toggleSecondary() {
   if (!hasTargetFolder.value) return
@@ -93,6 +164,10 @@ onMounted(() => {
   }
 })
 
+onBeforeUnmount(() => {
+  stopResize()
+})
+
 async function handleUnlock() {
   const pwd = String(unlockFormData.password || '')
   if (!pwd) return
@@ -103,9 +178,37 @@ async function handleUnlock() {
 
 async function handleNewChat() {
   chatStore.startNewChat()
+  ensureChatTabActive(language('chat.nav.new_chat'))
   mobileDrawerOpen.value = false
   if (route.path !== '/') {
     await router.push('/')
+  }
+}
+
+async function handleAddChatTab() {
+  chatStore.startNewChat()
+  addChatTab(language('chat.nav.new_chat'))
+  if (route.path !== '/') {
+    await router.push('/')
+  }
+}
+
+async function handlePickFolder() {
+  if (pickingFolder.value) return
+  pickingFolder.value = true
+  try {
+    const res = await workspaceService.pickNativeFolder()
+    if (res.unsupported) {
+      folderPickerOpen.value = true
+      return
+    }
+    if (!res.cancelled && res.path) {
+      await handleFolderSelected(res.path)
+    }
+  } catch {
+    folderPickerOpen.value = true
+  } finally {
+    pickingFolder.value = false
   }
 }
 
@@ -113,6 +216,7 @@ async function handleFolderSelected(folderPath: string) {
   folderPickerOpen.value = false
   mobileDrawerOpen.value = false
   chatStore.startFolderChat(folderPath)
+  ensureChatTabActive(folderBasename(folderPath))
   secondaryOpen.value = true
   if (typeof localStorage !== 'undefined') {
     localStorage.setItem('kancil-secondary-open', '1')
@@ -124,7 +228,23 @@ async function handleFolderSelected(folderPath: string) {
 
 async function handleSelectSession(id: string) {
   chatStore.selectSession(id)
+  const session = chatStore.sessions.find((s) => s.id === id)
+  ensureChatTabActive(session?.title || language('chat.nav.new_chat'), id)
   mobileDrawerOpen.value = false
+  if (route.path !== '/') {
+    await router.push('/')
+  }
+}
+
+function handleSelectTab(tab: WorkspaceTab) {
+  setActiveTab(tab.id)
+  if (tab.kind === 'chat' && tab.sessionId) {
+    chatStore.selectSession(tab.sessionId)
+  }
+}
+
+async function handleOpenFile(payload: { path: string; name: string }) {
+  openFileTab(chatStore.currentFolder || '', payload.path, payload.name)
   if (route.path !== '/') {
     await router.push('/')
   }
@@ -218,15 +338,16 @@ function folderBasename(p?: string): string {
       @click="mobileDrawerOpen = false"
     />
 
-    <!-- Left Sidebar -->
+    <!-- Left Sidebar (Resizable) -->
     <aside
-      class="fixed inset-y-0 left-0 z-50 flex w-68 flex-col border-r border-slate-200/90 bg-[#f8fafc] transition-transform duration-200 lg:static lg:translate-x-0 dark:border-slate-800/80 dark:bg-[#0b1120]"
+      class="fixed inset-y-0 left-0 z-50 flex shrink-0 flex-col border-r border-slate-200/90 bg-[#f8fafc] transition-transform duration-200 lg:static lg:translate-x-0 dark:border-slate-800/80 dark:bg-[#0b1120]"
       :class="[
-        mobileDrawerOpen ? 'translate-x-0' : '-translate-x-full',
-        sidebarOpen ? 'lg:w-68' : 'lg:hidden',
+        mobileDrawerOpen ? 'w-68 translate-x-0' : '-translate-x-full',
+        sidebarOpen ? '' : 'lg:hidden',
       ]"
+      :style="sidebarOpen ? { width: `${sidebarWidth}px` } : undefined"
     >
-      <div class="flex h-14 items-center justify-between border-b border-slate-200/80 px-3.5 dark:border-slate-800/80">
+      <div class="flex h-12 items-center justify-between border-b border-slate-200/80 px-3.5 dark:border-slate-800/80">
         <button
           type="button"
           class="flex items-center gap-2 text-left"
@@ -273,21 +394,21 @@ function folderBasename(p?: string): string {
           <button
             type="button"
             class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold transition"
-            :class="route.path === '/agents' ? activeNavClass : inactiveNavClass"
-            @click="navigateTo('/agents')"
+            :class="route.path === '/skills' ? activeNavClass : inactiveNavClass"
+            @click="navigateTo('/skills')"
           >
-            <Bot class="size-4" />
-            <span>{{ language('chat.nav.agents') }}</span>
+            <Sparkles class="size-4" />
+            <span>{{ language('chat.nav.skills') }}</span>
           </button>
 
           <button
             type="button"
             class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold transition"
-            :class="route.path === '/tools-skills' ? activeNavClass : inactiveNavClass"
-            @click="navigateTo('/tools-skills')"
+            :class="route.path === '/tools' ? activeNavClass : inactiveNavClass"
+            @click="navigateTo('/tools')"
           >
             <Wrench class="size-4" />
-            <span>{{ language('chat.nav.tools_skills') }}</span>
+            <span>{{ language('chat.nav.tools') }}</span>
           </button>
 
           <button
@@ -308,10 +429,11 @@ function folderBasename(p?: string): string {
             </p>
             <button
               type="button"
+              :disabled="pickingFolder"
               :title="language('workspace.folder_picker.add_folder_chat')"
               :aria-label="language('workspace.folder_picker.add_folder_chat')"
-              class="rounded-md p-0.5 text-slate-400 transition hover:bg-slate-200/70 hover:text-[#1d63dc] dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-sky-400"
-              @click="folderPickerOpen = true"
+              class="rounded-md p-0.5 text-slate-400 transition hover:bg-slate-200/70 hover:text-[#1d63dc] disabled:opacity-40 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-sky-400"
+              @click="handlePickFolder"
             >
               <Plus class="size-3.5" />
             </button>
@@ -357,17 +479,42 @@ function folderBasename(p?: string): string {
           <span>{{ language('chat.nav.settings') }}</span>
         </button>
       </div>
+
+      <!-- Sidebar Resize Handle -->
+      <div
+        v-if="sidebarOpen"
+        role="separator"
+        aria-orientation="vertical"
+        :aria-label="language('workspace.sidebar.resize_hint')"
+        :title="language('workspace.sidebar.resize_hint')"
+        class="group absolute top-0 -right-1.5 bottom-0 z-40 hidden w-3 cursor-col-resize items-center justify-center transition-colors select-none lg:flex"
+        :class="isResizing ? 'bg-[#1d63dc]/15' : 'hover:bg-[#1d63dc]/10'"
+        @mousedown="startResize"
+        @dblclick="handleResetSidebarWidth"
+      >
+        <div
+          class="h-full w-[2px] transition-colors"
+          :class="isResizing ? 'bg-[#1d63dc] dark:bg-sky-400' : 'bg-transparent group-hover:bg-[#1d63dc]/60 dark:group-hover:bg-sky-400/60'"
+        />
+        <div
+          class="absolute top-16 flex h-6 w-2.5 -translate-y-1/2 flex-col items-center justify-center gap-0.5 rounded-full border border-slate-300 bg-white opacity-0 shadow-xs transition-opacity group-hover:opacity-100 dark:border-slate-700 dark:bg-slate-800"
+          :class="isResizing ? 'border-[#1d63dc] opacity-100 dark:border-sky-400' : ''"
+        >
+          <span class="h-0.5 w-1 rounded-full bg-slate-400" />
+          <span class="h-0.5 w-1 rounded-full bg-slate-400" />
+        </div>
+      </div>
     </aside>
 
     <!-- Main Content Area -->
     <div class="flex min-w-0 flex-1 flex-col bg-[#f1f5f9] dark:bg-[#0f172a]">
-      <!-- Top Bar -->
-      <header class="flex h-14 shrink-0 items-center justify-between border-b border-slate-200/90 bg-[#f8fafc]/80 px-4 dark:border-slate-800/80 dark:bg-[#0b1120]/70">
-        <div class="flex items-center gap-2">
+      <!-- Top Bar with Scrollable Workspace Tabs -->
+      <header class="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-slate-200/90 bg-[#f8fafc]/80 px-2.5 dark:border-slate-800/80 dark:bg-[#0b1120]/70">
+        <div class="flex min-w-0 flex-1 items-center gap-1.5">
           <button
             type="button"
             :aria-label="language('chat.aria.open_menu')"
-            class="flex size-9 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-200/70 lg:hidden dark:text-slate-300 dark:hover:bg-slate-800"
+            class="flex size-8 shrink-0 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-200/70 lg:hidden dark:text-slate-300 dark:hover:bg-slate-800"
             @click="mobileDrawerOpen = true"
           >
             <Menu class="size-5" />
@@ -377,35 +524,95 @@ function folderBasename(p?: string): string {
             v-if="!sidebarOpen"
             type="button"
             :aria-label="language('chat.aria.open_sidebar')"
-            class="hidden size-9 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-200/70 lg:flex dark:text-slate-300 dark:hover:bg-slate-800"
+            class="hidden size-8 shrink-0 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-200/70 lg:flex dark:text-slate-300 dark:hover:bg-slate-800"
             @click="sidebarOpen = true"
           >
             <PanelLeftOpen class="size-4" />
           </button>
 
-          <span
-            v-if="props.topTitle"
-            class="max-w-[320px] truncate text-sm font-bold text-slate-800 dark:text-slate-200"
-          >
-            {{ props.topTitle }}
-          </span>
+          <!-- Workspace Tabs Strip (on /) -->
+          <template v-if="showWorkspaceTabs">
+            <button
+              type="button"
+              :title="language('workspace.tabs.new_chat_tab')"
+              :aria-label="language('workspace.tabs.new_chat_tab')"
+              class="flex size-7 shrink-0 items-center justify-center rounded-lg border border-slate-200/80 bg-white text-slate-600 transition hover:border-[#1d63dc]/40 hover:text-[#1d63dc] dark:border-slate-700/80 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-sky-500/40 dark:hover:text-sky-400"
+              @click="handleAddChatTab"
+            >
+              <Plus class="size-3.5" />
+            </button>
+
+            <div class="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto">
+              <div
+                v-for="tab in tabs"
+                :key="tab.id"
+                class="group flex h-9 shrink-0 cursor-pointer items-center gap-2 border-t-2 px-3 text-xs transition select-none"
+                :class="
+                  activeTabId === tab.id
+                    ? 'border-[#1d63dc] bg-[#f1f5f9] font-semibold text-slate-900 dark:border-sky-400 dark:bg-[#0f172a] dark:text-slate-100'
+                    : 'border-transparent text-slate-500 hover:bg-slate-200/50 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-200'
+                "
+                @click="handleSelectTab(tab)"
+              >
+                <MessageSquarePlus
+                  v-if="tab.kind === 'chat'"
+                  class="size-3.5 shrink-0 text-[#1d63dc] dark:text-sky-400"
+                />
+                <Photo
+                  v-else-if="tab.kind === 'image'"
+                  class="size-3.5 shrink-0 text-emerald-500"
+                />
+                <DocumentText
+                  v-else-if="tab.kind === 'markdown'"
+                  class="size-3.5 shrink-0 text-sky-500"
+                />
+                <CodeBracket
+                  v-else
+                  class="size-3.5 shrink-0 text-amber-500"
+                />
+                <span class="max-w-[160px] truncate">{{ tab.title }}</span>
+                <span
+                  v-if="tab.dirty"
+                  class="size-1.5 shrink-0 rounded-full bg-amber-500"
+                />
+                <button
+                  type="button"
+                  :aria-label="language('common.action.close')"
+                  class="rounded p-0.5 text-slate-400 opacity-60 transition hover:bg-slate-300/60 hover:text-slate-800 group-hover:opacity-100 dark:hover:bg-slate-700 dark:hover:text-slate-100"
+                  @click.stop="closeTab(tab.id)"
+                >
+                  <X class="size-3" />
+                </button>
+              </div>
+            </div>
+          </template>
+
+          <template v-else>
+            <span
+              v-if="props.topTitle"
+              class="max-w-[320px] truncate px-1 text-sm font-bold text-slate-800 dark:text-slate-200"
+            >
+              {{ props.topTitle }}
+            </span>
+          </template>
+
           <span
             v-if="chatStore.currentFolder"
-            class="hidden items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-0.5 font-mono text-[11px] text-slate-600 sm:inline-flex dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+            class="hidden shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-0.5 font-mono text-[11px] text-slate-600 sm:inline-flex dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
           >
             <Folder class="size-3 text-[#1d63dc] dark:text-sky-400" />
             {{ folderBasename(chatStore.currentFolder) }}
           </span>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex shrink-0 items-center gap-2">
           <ThemeToggleButton />
           <button
             v-if="hasTargetFolder"
             type="button"
             :aria-label="language('workspace.secondary.toggle')"
             :title="language('workspace.secondary.toggle')"
-            class="inline-flex size-9 items-center justify-center rounded-xl border transition"
+            class="inline-flex size-8 items-center justify-center rounded-xl border transition"
             :class="
               secondaryOpen
                 ? 'border-[#1d63dc]/50 bg-sky-50 text-[#1d63dc] dark:border-sky-500/50 dark:bg-slate-800 dark:text-sky-400'
@@ -418,7 +625,28 @@ function folderBasename(p?: string): string {
         </div>
       </header>
 
-      <slot />
+      <!-- Active Non-Chat Workspace Tab Viewer -->
+      <template v-if="showWorkspaceTabs && activeTab && activeTab.kind !== 'chat'">
+        <ImageViewerTab
+          v-if="activeTab.kind === 'image'"
+          :root-path="activeTab.rootPath || ''"
+          :file-path="activeTab.filePath || ''"
+        />
+        <MarkdownMermaidTab
+          v-else-if="activeTab.kind === 'markdown'"
+          :tab-id="activeTab.id"
+          :root-path="activeTab.rootPath || ''"
+          :file-path="activeTab.filePath || ''"
+        />
+        <CodeEditorTab
+          v-else
+          :tab-id="activeTab.id"
+          :root-path="activeTab.rootPath || ''"
+          :file-path="activeTab.filePath || ''"
+        />
+      </template>
+
+      <slot v-else />
     </div>
 
     <SecondarySidebar
@@ -427,6 +655,7 @@ function folderBasename(p?: string): string {
       :root-path="chatStore.currentFolder || ''"
       @update:active-tab="setSecondaryTab"
       @close="toggleSecondary"
+      @open-file="handleOpenFile"
     />
 
     <FolderPickerModal

@@ -1,4 +1,4 @@
-// Kancil (SWCS Foundation) — Database Schema
+// Kancil (SWCS Foundation) — Database Schema (storage/master.db)
 // Keep in sync with GORM models in server/modules/*/model/*.model.go
 
 Table settings {
@@ -25,6 +25,43 @@ Table agent_customizations {
   name varchar(255) [not null]
   filename varchar(512) [not null]
   content text
+  created_at datetime
+  updated_at datetime
+}
+
+Table skills {
+  id integer [pk, increment]
+  slug varchar(128) [unique, not null]
+  name varchar(255) [not null]
+  description text
+  category varchar(64)
+  tags varchar(512)
+  storage_path varchar(512) [not null]
+  entry_file varchar(512) [not null]
+  file_count integer [not null, default: 1]
+  vector_namespace varchar(64) [not null, default: 'skills']
+  vector_source_id varchar(128) [not null]
+  vector_dim integer [not null, default: 0]
+  vector_model_id varchar(256)
+  vector_synced boolean [not null, default: false]
+  created_at datetime
+  updated_at datetime
+}
+
+Table mcp_servers {
+  id integer [pk, increment]
+  name varchar(128) [unique, not null]
+  transport varchar(32) [not null, default: 'stdio'] // stdio | http
+  command varchar(512)
+  args_json text
+  env_json text
+  url varchar(512)
+  headers_json text
+  enabled boolean [not null, default: true]
+  tools_count integer [not null, default: 0]
+  tools_json text
+  last_status varchar(32) // connected | error | untested
+  last_error text
   created_at datetime
   updated_at datetime
 }

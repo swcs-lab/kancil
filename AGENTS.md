@@ -65,7 +65,7 @@ Project guidelines and architecture rules for AI agents and contributors working
 - **GoFiber v2 Only**: Never import `github.com/gofiber/fiber/v3`.
 
 ### 4. Frontend Modular Structure (`web/src/`)
-- **`web/src/views/`**: Feature pages (`home/`, `chat/`, `agents/`, `tools/`, `providers/`, `settings/`, `auth/`).
+- **`web/src/views/`**: Feature pages (`chat/`, `skills/`, `tools/`, `providers/`, `settings/`).
 - **`web/src/services/`**: Typed HTTP client (`http.ts`) and per-module API services.
 - **`web/src/stores/`**: Pinia stores (`authStore.ts`, `themeStore.ts`, `chatStore.ts`).
 - **`web/src/components/`**: Reusable UI components (chat messages, tool-call trace cards, markdown renderer, modals).
@@ -75,6 +75,8 @@ Project guidelines and architecture rules for AI agents and contributors working
 - **English Identifiers**: All code symbols, DB tables/columns, and API fields must use English.
 - **Pinia Store Destructuring**: Never chain store calls directly (`useLanguageStore().setLanguage(...)`). Always destructure actions/helpers (`const { setLanguage, language } = useLanguageStore()`) and use `storeToRefs(...)` when destructuring reactive state.
 - **Pure Frontend i18n & Chain Keys**: All user-facing UI text MUST be localized on the frontend by destructuring `const { language } = useLanguageStore()` and calling `language(key, params)` using `web/src/languages/locales/*.json`. The Go backend and `web/public/*.json` catalogs MUST NEVER embed `*_i18n` translation maps or return hardcoded localized UI sentences — return only structured booleans/metrics (`connected`, `latency_ms`, `reply`) or i18n chain keys (`notes_key`, `error_key`) that the frontend resolves via `language(...)`.
+- **Mandatory `erd.dbml` Synchronization**: Whenever any GORM model table, column, type, or relation is added, revised, or removed in `server/modules/*/model/*.model.go`, `erd.dbml` at the project root MUST be updated in the same change (see `.agents/rules/dbml-sync.md`).
+- **Implementation Plan Alignment**: Whenever creating or revising `implementation_plan.md`, `Goal Description` and `Proposed Changes` MUST match 1-to-1 in scope and context—never add items to `Proposed Changes` without a matching entry in `Goal Description`, and vice versa.
 
 ---
 

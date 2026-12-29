@@ -29,6 +29,9 @@
     "theme": {
       "to_light": "Ubah ke mode terang",
       "to_dark": "Ubah ke mode gelap"
+    },
+    "validation": {
+      "required": "Kolom ini wajib diisi."
     }
   },
   "onboarding": {
@@ -288,7 +291,9 @@
       "providers": "Penyedia",
       "settings": "Pengaturan",
       "recent_chats": "Obrolan Terakhir",
-      "no_conversations": "Belum ada percakapan"
+      "no_conversations": "Belum ada percakapan",
+      "skills": "Keterampilan",
+      "tools": "Alat & MCP"
     },
     "welcome": {
       "title": "Apa yang ingin dikerjakan hari ini?"
@@ -342,7 +347,22 @@
       "title": "Alat & Keterampilan",
       "subtitle": "Keterampilan, alur kerja, dan aturan yang tersimpan lokal serta terindeks di basis data vektor.",
       "empty": "Belum ada keterampilan atau aturan yang diimpor.",
-      "upload_hint": "Unggah paket .zip atau .md"
+      "upload_hint": "Unggah paket .zip atau .md",
+      "mcp_title": "Alat MCP",
+      "mcp_subtitle": "Kelola server Model Context Protocol (MCP) yang tersimpan di master.db.",
+      "add_mcp": "Tambah MCP",
+      "edit_mcp": "Ubah MCP",
+      "test_mcp": "Uji Koneksi",
+      "connected": "Terhubung",
+      "tools_count": "{count} alat",
+      "mcp_empty": "Belum ada server MCP yang dikonfigurasi.",
+      "field_name": "Nama Server",
+      "field_transport": "Transpor",
+      "field_command": "Perintah",
+      "field_args": "Argumen (pisahkan dengan spasi)",
+      "field_env": "Variabel Lingkungan (KUNCI=NILAI per baris)",
+      "field_url": "URL Server",
+      "field_headers": "Header (Kunci=Nilai per baris)"
     },
     "providers": {
       "title": "Penyedia",
@@ -386,7 +406,9 @@
       "subtab_changes": "Changes",
       "subtab_graph": "Graph",
       "graph_empty": "Belum ada riwayat commit",
-      "files_changed_summary": "{files} file berubah, +{add}, -{del}"
+      "files_changed_summary": "{files} file berubah, +{add}, -{del}",
+      "no_git_repo": "Folder ini belum memiliki repositori Git.",
+      "binary_notice": "File biner tidak dapat ditampilkan di editor teks."
     },
     "folder_picker": {
       "title": "Pilih Folder Proyek",
@@ -394,6 +416,25 @@
       "up": "Folder induk",
       "empty": "Tidak ada subfolder",
       "add_folder_chat": "Obrolan baru dengan folder"
+    },
+    "tabs": {
+      "new_chat_tab": "Tab Obrolan Baru",
+      "preview": "Pratinjau",
+      "source": "Sumber"
+    },
+    "sidebar": {
+      "resize_hint": "Geser untuk mengubah lebar sidebar (Klik 2x untuk reset)"
+    },
+    "skills": {
+      "title": "Keterampilan",
+      "nav_explorer": "Penjelajah",
+      "nav_installed": "Terpasang",
+      "explorer_title": "Penjelajah Keterampilan",
+      "explorer_subtitle": "Impor paket keterampilan .zip atau .md ke ruang kerja lokal.",
+      "installed_title": "Keterampilan Terpasang",
+      "installed_subtitle": "Keterampilan tersimpan di storage/skills dan terindeks di vector.db.",
+      "package_drop_title": "Impor Paket Keterampilan",
+      "package_drop_desc": "Unggah arsip .zip atau file .md. Slug yang sama akan otomatis diperbarui."
     }
   }
 }

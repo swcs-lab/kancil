@@ -1,0 +1,38 @@
+import { ref } from 'vue'
+import { defineStore } from 'pinia'
+
+export const DEFAULT_SIDEBAR_WIDTH = 272
+export const MIN_SIDEBAR_WIDTH = 200
+export const MAX_SIDEBAR_WIDTH = 480
+export const SIDEBAR_COLLAPSE_THRESHOLD = 140
+
+function getInitialSidebarWidth(): number {
+  if (typeof localStorage === 'undefined') return DEFAULT_SIDEBAR_WIDTH
+  const raw = Number(localStorage.getItem('kancil-sidebar-width'))
+  if (!Number.isFinite(raw) || raw < MIN_SIDEBAR_WIDTH || raw > MAX_SIDEBAR_WIDTH) {
+    return DEFAULT_SIDEBAR_WIDTH
+  }
+  return raw
+}
+
+export const useSidebarStore = defineStore('sidebar', () => {
+  const sidebarWidth = ref<number>(getInitialSidebarWidth())
+
+  function setSidebarWidth(width: number) {
+    const clamped = Math.max(MIN_SIDEBAR_WIDTH, Math.min(MAX_SIDEBAR_WIDTH, Math.round(width)))
+    sidebarWidth.value = clamped
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('kancil-sidebar-width', String(clamped))
+    }
+  }
+
+  function resetSidebarWidth() {
+    setSidebarWidth(DEFAULT_SIDEBAR_WIDTH)
+  }
+
+  return {
+    sidebarWidth,
+    setSidebarWidth,
+    resetSidebarWidth,
+  }
+})

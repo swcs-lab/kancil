@@ -84,3 +84,17 @@ type GitGraphDTO struct {
 	IsRepo  bool                `json:"is_repo"`
 	Commits []GitGraphCommitDTO `json:"commits"`
 }
+
+// PickFolderResultDTO carries the result of the native OS folder dialog.
+type PickFolderResultDTO struct {
+	Path        string `json:"path"`
+	Cancelled   bool   `json:"cancelled"`
+	Unsupported bool   `json:"unsupported"`
+}
+
+// SaveFileRequest writes updated text/code content to a workspace file.
+type SaveFileRequest struct {
+	Root    string `json:"root"`
+	Path    string `json:"path" validate:"required"`
+	Content string `json:"content"`
+}

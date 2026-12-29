@@ -24,6 +24,18 @@
         "schemaName": "public",
         "x": 293.2392578125,
         "y": 12
+      },
+      {
+        "name": "skills",
+        "schemaName": "public",
+        "x": 12,
+        "y": 382
+      },
+      {
+        "name": "mcp_servers",
+        "schemaName": "public",
+        "x": 366.44677734375,
+        "y": 382
       }
     ],
     "tableGroupCollapseStates": [],

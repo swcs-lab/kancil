@@ -44,6 +44,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'update:activeTab', tab: SecondaryTab): void
   (e: 'close'): void
+  (e: 'openFile', payload: { path: string; name: string }): void
 }>()
 
 const { language } = useLanguageStore()
@@ -150,15 +151,7 @@ async function toggleEntry(entry: TreeEntry) {
     return
   }
 
-  loadingFile.value = true
-  explorerError.value = ''
-  try {
-    previewFile.value = await workspaceService.readFile(props.rootPath, entry.path)
-  } catch (err) {
-    explorerError.value = err instanceof Error ? err.message : language('common.status.error')
-  } finally {
-    loadingFile.value = false
-  }
+  emit('openFile', { path: entry.path, name: entry.name })
 }
 
 function collapseAll() {
@@ -459,8 +452,28 @@ onMounted(() => {
 
     <!-- TAB 2: SOURCE CONTROL -->
     <div v-else class="flex min-h-0 flex-1 flex-col">
-      <!-- Text-Only Sub-Tabs: Changes | Graph -->
-      <div class="flex items-center gap-4 border-b border-slate-200/80 px-3 pt-1.5 dark:border-slate-800/80">
+      <!-- No .git repository initialized -->
+      <div
+        v-if="gitStatus && !gitStatus.is_repo && !loadingGit"
+        class="flex flex-1 flex-col items-center justify-center gap-3 px-5 text-center"
+      >
+        <GitBranch class="size-6 text-slate-400 dark:text-slate-500" />
+        <p class="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+          {{ language('workspace.secondary.no_git_repo') }}
+        </p>
+        <button
+          type="button"
+          class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+          @click="loadGitStatus"
+        >
+          <RefreshCw class="size-3.5" />
+          <span>{{ language('workspace.secondary.refresh') }}</span>
+        </button>
+      </div>
+
+      <template v-else>
+        <!-- Text-Only Sub-Tabs: Changes | Graph -->
+        <div class="flex items-center gap-4 border-b border-slate-200/80 px-3 pt-1.5 dark:border-slate-800/80">
         <button
           type="button"
           class="border-b-2 pb-1.5 text-xs font-semibold transition"
@@ -567,10 +580,12 @@ onMounted(() => {
 
         <div class="min-h-0 flex-1 overflow-y-auto px-1.5 py-2">
           <template v-if="filteredChanges.length">
-            <div
+            <button
               v-for="ch in filteredChanges"
               :key="ch.path"
-              class="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs hover:bg-slate-200/60 dark:hover:bg-slate-800/70"
+              type="button"
+              class="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs hover:bg-slate-200/60 dark:hover:bg-slate-800/70"
+              @click="emit('openFile', { path: ch.path, name: ch.name })"
             >
               <div class="flex min-w-0 flex-1 items-center gap-1.5">
                 <FileIcon class="size-3.5 shrink-0 text-slate-400" />
@@ -595,7 +610,7 @@ onMounted(() => {
                   {{ ch.status }}
                 </span>
               </div>
-            </div>
+            </button>
           </template>
           <p v-else-if="!loadingGit" class="px-3 py-4 text-center text-xs text-slate-400">
             {{ language('workspace.secondary.empty_changes') }}
@@ -705,6 +720,7 @@ onMounted(() => {
             </button>
           </div>
         </div>
+      </template>
       </template>
     </div>
   </aside>
