@@ -139,3 +139,16 @@ func (h *Handler) DeleteSession(c *fiber.Ctx) error {
 	}
 	return response.Success(c, fiber.Map{"deleted": true})
 }
+
+// ResolveToolApproval unblocks a waiting tool call in Review/Auto execution mode.
+func (h *Handler) ResolveToolApproval(c *fiber.Ctx) error {
+	var req model.ToolApprovalRequest
+	if err := c.BodyParser(&req); err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "invalid request body", "invalid_body")
+	}
+	if strings.TrimSpace(req.ApprovalID) == "" {
+		return response.Error(c, fiber.StatusBadRequest, "approval_id is required", "invalid_body")
+	}
+	resolved := h.svc.ResolveToolApproval(req.ApprovalID, req.Approved)
+	return response.Success(c, fiber.Map{"resolved": resolved})
+}

@@ -8,5 +8,5 @@ import (
 
 // Migrate runs GORM auto-migration for workspace tables in master.db.
 func Migrate(db *gorm.DB) error {
-	return db.AutoMigrate(&model.WorkspaceTab{})
+	return db.AutoMigrate(&model.Project{}, &model.WorkspaceTab{})
 }

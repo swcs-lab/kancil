@@ -5,6 +5,7 @@ import {
   parseTraceJSON,
   type ChatTracePayload,
 } from '@/services/chat.service'
+import { workspaceService } from '@/services/workspace.service'
 import { useLanguageStore } from '@/stores/languageStore'
 import { useTabStore } from '@/stores/tabStore'
 import type { AgentToolCall, AgentTraceData } from '@/components/chat/AgentTraceBlock.vue'
@@ -33,13 +34,26 @@ export interface ChatSession {
 const INITIAL_SESSIONS: ChatSession[] = []
 
 export interface ProjectEntry {
+  id: string
   path: string
   name: string
 }
 
-const PROJECTS_STORAGE_KEY = 'kancil-projects'
+export type ExecutionMode = 'review' | 'auto' | 'turbo'
 
-function loadStoredProjects(): ProjectEntry[] {
+export interface PendingToolApproval {
+  sessionId: string
+  approvalId: string
+  toolName: string
+  toolInput: string
+  reason: string
+  resolving?: boolean
+}
+
+const PROJECTS_STORAGE_KEY = 'kancil-projects'
+const EXECUTION_MODE_KEY = 'kancil-execution-mode'
+
+function loadLegacyStoredProjects(): Array<{ path: string; name: string }> {
   if (typeof localStorage === 'undefined') return []
   try {
     const raw = localStorage.getItem(PROJECTS_STORAGE_KEY)
@@ -52,14 +66,11 @@ function loadStoredProjects(): ProjectEntry[] {
   }
 }
 
-function saveStoredProjects(items: ProjectEntry[]) {
-  if (typeof localStorage === 'undefined') return
-  localStorage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify(items))
-}
-
-function extractFolderName(folderPath: string): string {
-  const parts = folderPath.replace(/\\/g, '/').split('/').filter(Boolean)
-  return parts[parts.length - 1] || folderPath
+function loadExecutionMode(): ExecutionMode {
+  if (typeof localStorage === 'undefined') return 'auto'
+  const val = localStorage.getItem(EXECUTION_MODE_KEY)
+  if (val === 'review' || val === 'auto' || val === 'turbo') return val
+  return 'auto'
 }
 
 export function formatTraceDuration(ms: number): string {
@@ -78,10 +89,30 @@ export function formatTraceDuration(ms: number): string {
 
 export const useChatStore = defineStore('chat', () => {
   const sessions = ref<ChatSession[]>(INITIAL_SESSIONS)
-  const projects = ref<ProjectEntry[]>(loadStoredProjects())
+  const projects = ref<ProjectEntry[]>([])
   const activeSessionId = ref<string | null>(null)
   const activeTargetFolder = ref<string | null>(null)
   const isResponding = ref(false)
+  const executionMode = ref<ExecutionMode>(loadExecutionMode())
+  const pendingApproval = ref<PendingToolApproval | null>(null)
+
+  function setExecutionMode(mode: ExecutionMode) {
+    executionMode.value = mode
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(EXECUTION_MODE_KEY, mode)
+    }
+  }
+
+  async function resolvePendingApproval(approved: boolean) {
+    const current = pendingApproval.value
+    if (!current || current.resolving) return
+    current.resolving = true
+    try {
+      await chatService.submitToolApproval(current.sessionId, current.approvalId, approved)
+    } finally {
+      pendingApproval.value = null
+    }
+  }
 
   const activeSession = computed(
     () => sessions.value.find((s) => s.id === activeSessionId.value) ?? null,
@@ -144,42 +175,85 @@ export const useChatStore = defineStore('chat', () => {
     activeTargetFolder.value = null
   }
 
-  function addProject(folderPath: string) {
-    const clean = folderPath.trim()
-    if (!clean) return
-    const existing = projects.value.find((p) => p.path === clean)
-    if (!existing) {
-      projects.value.unshift({
-        path: clean,
-        name: extractFolderName(clean),
-      })
-      saveStoredProjects(projects.value)
+  async function loadProjects() {
+    try {
+      const list = await workspaceService.listProjects()
+      const legacy = loadLegacyStoredProjects()
+      if (legacy.length > 0) {
+        const existingPaths = new Set(list.map((p) => p.path))
+        for (const item of legacy) {
+          if (!existingPaths.has(item.path)) {
+            try {
+              const created = await workspaceService.registerProject(item.path, item.name)
+              list.push(created)
+            } catch {
+              // ignore invalid legacy path
+            }
+          }
+        }
+        if (typeof localStorage !== 'undefined') {
+          localStorage.removeItem(PROJECTS_STORAGE_KEY)
+        }
+      }
+      projects.value = list.map((p) => ({ id: p.id, path: p.path, name: p.name }))
+    } catch {
+      // ignore non-blocking load error
     }
   }
 
-  function removeProject(folderPath: string) {
+  async function addProject(folderPath: string): Promise<ProjectEntry | null> {
+    const clean = folderPath.trim()
+    if (!clean) return null
+    const existing = projects.value.find((p) => p.path === clean)
+    if (existing) return existing
+    try {
+      const created = await workspaceService.registerProject(clean)
+      const entry: ProjectEntry = { id: created.id, path: created.path, name: created.name }
+      if (!projects.value.some((p) => p.id === entry.id)) {
+        projects.value.push(entry)
+      }
+      return entry
+    } catch {
+      return null
+    }
+  }
+
+  async function removeProject(folderPath: string) {
+    const target = projects.value.find((p) => p.path === folderPath)
     projects.value = projects.value.filter((p) => p.path !== folderPath)
-    saveStoredProjects(projects.value)
     if (activeTargetFolder.value === folderPath) {
       activeTargetFolder.value = null
     }
+    if (target?.id) {
+      try {
+        await workspaceService.deleteProject(target.id)
+      } catch {
+        // ignore non-blocking error
+      }
+    }
   }
 
-  function selectProject(folderPath: string) {
+  function getProjectById(id: string): ProjectEntry | undefined {
+    return projects.value.find((p) => p.id === id)
+  }
+
+  async function selectProject(folderPath: string): Promise<ProjectEntry | null> {
     const clean = folderPath.trim()
-    if (!clean) return
-    addProject(clean)
+    if (!clean) return null
+    const entry = await addProject(clean)
     activeSessionId.value = null
     activeTargetFolder.value = clean
+    return entry
   }
 
-  function startFolderChat(folderPath: string) {
+  async function startFolderChat(folderPath: string): Promise<ProjectEntry | null> {
     const clean = folderPath.trim()
     activeSessionId.value = null
     activeTargetFolder.value = clean || null
     if (clean) {
-      addProject(clean)
+      return await addProject(clean)
     }
+    return null
   }
 
   async function loadSessions(projectPath = '') {
@@ -360,6 +434,7 @@ export const useChatStore = defineStore('chat', () => {
 
     const replyPromise = chatService
       .streamMessage(target.id, text, languageCode, {
+        executionMode: executionMode.value,
         onDelta: (ev) => {
           const current = getMsg()
           if (!current) return
@@ -407,6 +482,26 @@ export const useChatStore = defineStore('chat', () => {
         onTrace: (ev) => {
           const current = getMsg()
           if (!current) return
+          if (ev.item_type === 'approval_required') {
+            try {
+              const info = JSON.parse(ev.content || '{}') as {
+                approval_id?: string
+                tool_name?: string
+                tool_input?: string
+                reason?: string
+              }
+              pendingApproval.value = {
+                sessionId: target.id,
+                approvalId: info.approval_id || ev.title || '',
+                toolName: info.tool_name || '',
+                toolInput: info.tool_input || '',
+                reason: info.reason || '',
+              }
+            } catch {
+              // ignore malformed approval payload
+            }
+            return
+          }
           if (!current.trace) {
             current.trace = {
               thinkingStatus: 'thinking',
@@ -539,6 +634,12 @@ export const useChatStore = defineStore('chat', () => {
     currentFolder,
     hasActiveMessages,
     isResponding,
+    executionMode,
+    pendingApproval,
+    setExecutionMode,
+    resolvePendingApproval,
+    loadProjects,
+    getProjectById,
     addProject,
     removeProject,
     selectProject,

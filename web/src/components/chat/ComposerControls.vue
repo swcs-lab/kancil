@@ -1,7 +1,15 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
-import { HiOutlineArrowUp as ArrowUp, HiOutlineMicrophone as Mic } from 'vue-icons-plus/hi2'
-import { useChatStore } from '@/stores/chatStore'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import {
+  HiOutlineArrowUp as ArrowUp,
+  HiOutlineCheck as Check,
+  HiOutlineChevronDown as ChevronDown,
+  HiOutlineLockClosed as Lock,
+  HiOutlineMicrophone as Mic,
+  HiOutlineShieldCheck as Shield,
+  HiOutlineShieldExclamation as ShieldAlert,
+} from 'vue-icons-plus/hi2'
+import { useChatStore, type ExecutionMode } from '@/stores/chatStore'
 import { useLanguageStore } from '@/stores/languageStore'
 
 defineProps<{
@@ -16,7 +24,46 @@ const chatStore = useChatStore()
 const { language, languageCode } = useLanguageStore()
 
 const showMeterPopover = ref(false)
+const showModeMenu = ref(false)
+const modeMenuRef = ref<HTMLElement | null>(null)
 const isListening = ref(false)
+
+const executionModes: Array<{
+  id: ExecutionMode
+  titleKey: string
+  descKey: string
+}> = [
+  {
+    id: 'review',
+    titleKey: 'chat.execution_mode.review_title',
+    descKey: 'chat.execution_mode.review_desc',
+  },
+  {
+    id: 'auto',
+    titleKey: 'chat.execution_mode.auto_title',
+    descKey: 'chat.execution_mode.auto_desc',
+  },
+  {
+    id: 'turbo',
+    titleKey: 'chat.execution_mode.turbo_title',
+    descKey: 'chat.execution_mode.turbo_desc',
+  },
+]
+
+function selectMode(mode: ExecutionMode) {
+  chatStore.setExecutionMode(mode)
+  showModeMenu.value = false
+}
+
+function handleDocumentClick(e: MouseEvent) {
+  if (showModeMenu.value && modeMenuRef.value && !modeMenuRef.value.contains(e.target as Node)) {
+    showModeMenu.value = false
+  }
+}
+
+onMounted(() => {
+  document.addEventListener('click', handleDocumentClick)
+})
 
 interface SpeechRecognitionLike {
   lang: string
@@ -74,6 +121,7 @@ function toggleMic() {
 }
 
 onBeforeUnmount(() => {
+  document.removeEventListener('click', handleDocumentClick)
   if (recognition) {
     try {
       recognition.stop()
@@ -87,6 +135,66 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="relative flex shrink-0 items-center gap-1">
+    <!-- 0. Execution Security Mode Selector -->
+    <div ref="modeMenuRef" class="relative">
+      <button
+        type="button"
+        :title="language('chat.execution_mode.label')"
+        :aria-label="language('chat.execution_mode.label')"
+        class="flex h-8 items-center gap-1 rounded-full border border-slate-200/80 bg-white/80 px-2.5 text-[11px] font-semibold text-slate-600 transition hover:border-slate-300 hover:text-slate-900 dark:border-slate-700/80 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:border-slate-600 dark:hover:text-white"
+        @click.stop="showModeMenu = !showModeMenu"
+      >
+        <Lock v-if="chatStore.executionMode === 'review'" class="size-3.5 text-amber-500" />
+        <ShieldAlert
+          v-else-if="chatStore.executionMode === 'turbo'"
+          class="size-3.5 text-rose-500"
+        />
+        <Shield v-else class="size-3.5 text-[#1d63dc] dark:text-sky-400" />
+        <span class="hidden sm:inline">
+          {{
+            chatStore.executionMode === 'review'
+              ? language('chat.execution_mode.review_title')
+              : chatStore.executionMode === 'turbo'
+                ? language('chat.execution_mode.turbo_title')
+                : language('chat.execution_mode.auto_title')
+          }}
+        </span>
+        <ChevronDown class="size-3 opacity-60" />
+      </button>
+
+      <div
+        v-if="showModeMenu"
+        class="absolute end-0 bottom-full z-50 mb-2 w-72 rounded-2xl border border-slate-200 bg-white p-1.5 text-xs shadow-xl dark:border-slate-700 dark:bg-slate-900"
+      >
+        <button
+          v-for="item in executionModes"
+          :key="item.id"
+          type="button"
+          class="flex w-full items-start gap-2.5 rounded-xl px-2.5 py-2 text-start transition hover:bg-slate-100 dark:hover:bg-slate-800"
+          @click="selectMode(item.id)"
+        >
+          <Lock v-if="item.id === 'review'" class="mt-0.5 size-4 shrink-0 text-amber-500" />
+          <ShieldAlert
+            v-else-if="item.id === 'turbo'"
+            class="mt-0.5 size-4 shrink-0 text-rose-500"
+          />
+          <Shield v-else class="mt-0.5 size-4 shrink-0 text-[#1d63dc] dark:text-sky-400" />
+          <div class="min-w-0 flex-1">
+            <div class="font-bold text-slate-800 dark:text-slate-100">
+              {{ language(item.titleKey) }}
+            </div>
+            <div class="mt-0.5 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
+              {{ language(item.descKey) }}
+            </div>
+          </div>
+          <Check
+            v-if="chatStore.executionMode === item.id"
+            class="mt-0.5 size-4 shrink-0 text-[#1d63dc] dark:text-sky-400"
+          />
+        </button>
+      </div>
+    </div>
+
     <!-- 1. Circular Session Telemetry Meter -->
     <div
       class="relative"

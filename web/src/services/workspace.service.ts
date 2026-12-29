@@ -139,7 +139,26 @@ export type GitStatus = z.infer<typeof gitStatusSchema>['data']
 export type GitGraphCommit = z.infer<typeof gitGraphCommitSchema>
 export type GitGraph = z.infer<typeof gitGraphSchema>['data']
 export type PickFolderResult = z.infer<typeof pickFolderSchema>['data']
+export const projectSchema = z.object({
+  id: z.string(),
+  path: z.string(),
+  name: z.string(),
+  created_at: z.string().optional().default(''),
+  updated_at: z.string().optional().default(''),
+})
+
+export const projectListSchema = z.object({
+  success: z.boolean(),
+  data: z.array(projectSchema).nullable().optional().transform((v) => v ?? []),
+})
+
+export const projectResponseSchema = z.object({
+  success: z.boolean(),
+  data: projectSchema,
+})
+
 export type PersistedTab = z.infer<typeof persistedTabSchema>
+export type BackendProject = z.infer<typeof projectSchema>
 
 export const workspaceService = {
   async pickNativeFolder(): Promise<PickFolderResult> {
@@ -274,5 +293,30 @@ export const workspaceService = {
 
   async deleteTab(id: string): Promise<void> {
     await http.delete(`workspace/tabs/${encodeURIComponent(id)}`).json()
+  },
+
+  async listProjects(): Promise<BackendProject[]> {
+    const res = await parseResponse(http.get('workspace/projects').json(), projectListSchema)
+    return res.data
+  },
+
+  async getProject(id: string): Promise<BackendProject> {
+    const res = await parseResponse(
+      http.get(`workspace/projects/${encodeURIComponent(id)}`).json(),
+      projectResponseSchema,
+    )
+    return res.data
+  },
+
+  async registerProject(path: string, name = ''): Promise<BackendProject> {
+    const res = await parseResponse(
+      http.post('workspace/projects', { json: { path, name } }).json(),
+      projectResponseSchema,
+    )
+    return res.data
+  },
+
+  async deleteProject(id: string): Promise<void> {
+    await http.delete(`workspace/projects/${encodeURIComponent(id)}`).json()
   },
 }

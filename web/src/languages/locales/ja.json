@@ -357,6 +357,20 @@
     "mic": {
       "label": "音声入力"
     },
+    "execution_mode": {
+      "label": "実行モード",
+      "review_title": "レビューを要求",
+      "review_desc": "ファイル変更やターミナルコマンドに承認を求めます。",
+      "auto_title": "自動",
+      "auto_desc": "安全な操作は自動実行し、ファイルやDBの削除前に確認します。",
+      "turbo_title": "ターボ",
+      "turbo_desc": "すべてのファイル・ターミナル操作を制限なしで実行します。"
+    },
+    "approval": {
+      "title": "承認が必要です: {tool}",
+      "approve": "承認",
+      "deny": "拒否"
+    },
     "response": {
       "stats": "{tps} tok/s · {duration}"
     }

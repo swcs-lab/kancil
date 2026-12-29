@@ -12,6 +12,7 @@ type Config struct {
 	Port               string
 	DBPath             string
 	VectorDBPath       string
+	SessionDBPath      string
 	JWTSecret          string
 	HotReload          bool
 	EmbeddingModelPath string
@@ -30,6 +31,7 @@ func Load() Config {
 		Port:               getEnv("PORT", "3000"),
 		DBPath:             getEnv("KANCIL_DB_PATH", "storage/master.db"),
 		VectorDBPath:       getEnv("KANCIL_VECTOR_DB_PATH", "storage/vector.db"),
+		SessionDBPath:      getEnv("KANCIL_SESSION_DB_PATH", "storage/session.db"),
 		JWTSecret:          getEnv("JWT_SECRET", "kancil-dev-secret-change-me"),
 		HotReload:          hotReload,
 		EmbeddingModelPath: getEnv("EMBEDDING_MODEL_PATH", "storage/models/all-MiniLM-L6-v2"),

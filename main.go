@@ -61,12 +61,23 @@ func main() {
 	}()
 	log.Printf("SQLite Vector (viant/sqlite-vec): %s (%d-dim, model: %s)", cfg.VectorDBPath, vectorStore.VectorDim(), vectorStore.ModelID())
 
+	sessionVectorStore, err := vector.NewSQLiteVectorStore(cfg.SessionDBPath, embedder.Dimensions(), embedder.ModelID())
+	if err != nil {
+		log.Fatalf("failed to initialize session sqlite-vec store: %v", err)
+	}
+	defer func() {
+		if closeErr := sessionVectorStore.Close(); closeErr != nil {
+			log.Printf("warning: failed to close session sqlite-vec store: %v", closeErr)
+		}
+	}()
+	log.Printf("Session Vector (viant/sqlite-vec): %s (%d-dim)", cfg.SessionDBPath, sessionVectorStore.VectorDim())
+
 	webFS, err := fs.Sub(embeddedFrontend, "web/dist")
 	if err != nil {
 		log.Fatalf("failed to load embedded frontend: %v", err)
 	}
 
-	app := router.NewApp(db, embedder, vectorStore, webFS, Version, cfg.HotReload)
+	app := router.NewApp(db, embedder, vectorStore, sessionVectorStore, webFS, Version, cfg.HotReload)
 
 	fmt.Printf("Kancil v%s (SWCS Foundation)\n", Version)
 	log.Printf("Main SQLite (Pure Go): %s", cfg.DBPath)

@@ -105,7 +105,9 @@ const pendingRemoveProject = ref<ProjectEntry | null>(null)
 const pendingDeleteSession = ref<{ id: string; title: string } | null>(null)
 
 const hasTargetFolder = computed(() => Boolean(chatStore.currentFolder))
-const showWorkspaceTabs = computed(() => route.path === '/' && !props.topTitle)
+const showWorkspaceTabs = computed(
+  () => (route.name === 'home' || route.name === 'project') && !props.topTitle,
+)
 
 const secondaryOpen = ref(
   typeof localStorage !== 'undefined' && localStorage.getItem('kancil-secondary-open') === '1',
@@ -222,15 +224,73 @@ watch(sidebarOpen, (open) => {
   }
 })
 
+async function syncRouteWorkspace() {
+  if (route.name === 'project') {
+    const pid = String(route.params.projectId || '').trim()
+    if (!pid) return
+    let proj = chatStore.getProjectById(pid)
+    if (!proj) {
+      try {
+        const fetched = await workspaceService.getProject(pid)
+        proj = { id: fetched.id, path: fetched.path, name: fetched.name }
+        if (!chatStore.projects.some((p) => p.id === proj!.id)) {
+          chatStore.projects.push(proj)
+        }
+      } catch {
+        await router.replace('/')
+        return
+      }
+    }
+    chatStore.activeTargetFolder = proj.path
+    switchScope(proj.path)
+    await loadTabsForScope(proj.path)
+    await chatStore.loadSessions(proj.path)
+    if (tabs.value.length === 0) {
+      ensureChatTabActive('')
+    } else if (activeTab.value?.kind === 'chat' && activeTab.value.sessionId) {
+      await chatStore.selectSession(activeTab.value.sessionId)
+    } else if (activeTab.value?.kind === 'chat' && !activeTab.value.sessionId) {
+      chatStore.activeSessionId = null
+    }
+    secondaryOpen.value = true
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('kancil-secondary-open', '1')
+    }
+    return
+  }
+
+  if (route.name === 'home') {
+    chatStore.activeTargetFolder = null
+    switchScope(null)
+    await loadTabsForScope(null)
+    await chatStore.loadSessions('')
+    if (activeTab.value?.kind === 'chat' && activeTab.value.sessionId) {
+      await chatStore.selectSession(activeTab.value.sessionId)
+    } else if (activeTab.value?.kind === 'chat' && !activeTab.value.sessionId) {
+      chatStore.activeSessionId = null
+    }
+    secondaryOpen.value = false
+  }
+}
+
 watch(
   () => setupStore.initialized && !setupStore.needsUnlock,
   async (ready) => {
-    if (ready && !chatStore.currentFolder) {
-      await tabStore.loadTabsForScope(null)
-      await chatStore.loadSessions('')
+    if (ready) {
+      await chatStore.loadProjects()
+      await syncRouteWorkspace()
     }
   },
   { immediate: true },
+)
+
+watch(
+  () => [route.name, route.params.projectId] as const,
+  () => {
+    if (setupStore.initialized && !setupStore.needsUnlock) {
+      void syncRouteWorkspace()
+    }
+  },
 )
 
 onMounted(() => {
@@ -256,7 +316,8 @@ async function handleNewChat() {
   switchScope(null)
   await loadTabsForScope(null)
   await chatStore.loadSessions('')
-  ensureChatTabActive('')
+  addChatTab('')
+  chatStore.activeSessionId = null
   mobileDrawerOpen.value = false
   if (route.path !== '/') {
     await router.push('/')
@@ -266,7 +327,7 @@ async function handleNewChat() {
 async function handleAddChatTab() {
   chatStore.activeSessionId = null
   addChatTab('')
-  if (route.path !== '/') {
+  if (route.name !== 'home' && route.name !== 'project') {
     await router.push('/')
   }
 }
@@ -293,33 +354,25 @@ async function handlePickFolder() {
 async function handleFolderSelected(folderPath: string) {
   folderPickerOpen.value = false
   mobileDrawerOpen.value = false
-  chatStore.startFolderChat(folderPath)
-  switchScope(folderPath)
-  await loadTabsForScope(folderPath)
-  await chatStore.loadSessions(folderPath)
-  ensureChatTabActive('')
-  secondaryOpen.value = true
-  if (typeof localStorage !== 'undefined') {
-    localStorage.setItem('kancil-secondary-open', '1')
-  }
-  if (route.path !== '/') {
-    await router.push('/')
+  const proj = await chatStore.startFolderChat(folderPath)
+  if (proj?.id) {
+    if (route.path !== `/project/${proj.id}`) {
+      await router.push(`/project/${proj.id}`)
+      return
+    }
+    await syncRouteWorkspace()
   }
 }
 
 async function handleSelectProject(folderPath: string) {
-  chatStore.selectProject(folderPath)
-  switchScope(folderPath)
-  await loadTabsForScope(folderPath)
-  await chatStore.loadSessions(folderPath)
-  ensureChatTabActive('')
-  secondaryOpen.value = true
-  if (typeof localStorage !== 'undefined') {
-    localStorage.setItem('kancil-secondary-open', '1')
-  }
+  const proj = await chatStore.selectProject(folderPath)
   mobileDrawerOpen.value = false
-  if (route.path !== '/') {
-    await router.push('/')
+  if (proj?.id) {
+    if (route.path !== `/project/${proj.id}`) {
+      await router.push(`/project/${proj.id}`)
+      return
+    }
+    await syncRouteWorkspace()
   }
 }
 
@@ -440,7 +493,7 @@ function openTabContextMenu(e: MouseEvent, tab: WorkspaceTab) {
 
 async function handleOpenFile(payload: { path: string; name: string }) {
   openFileTab(chatStore.currentFolder || '', payload.path, payload.name)
-  if (route.path !== '/') {
+  if (route.name !== 'home' && route.name !== 'project') {
     await router.push('/')
   }
 }
@@ -574,7 +627,7 @@ async function navigateTo(path: string) {
           <button
             type="button"
             class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold transition"
-            :class="route.path === '/' && !chatStore.currentFolder ? activeNavClass : inactiveNavClass"
+            :class="inactiveNavClass"
             @click="handleNewChat"
           >
             <MessageSquarePlus class="size-4" />

@@ -6,4 +6,9 @@ export const chatRoutes: RouteRecordRaw[] = [
     name: 'home',
     component: () => import('@/views/chat/ChatView.vue'),
   },
+  {
+    path: '/project/:projectId',
+    name: 'project',
+    component: () => import('@/views/chat/ChatView.vue'),
+  },
 ]

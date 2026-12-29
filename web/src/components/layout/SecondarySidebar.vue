@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import gsap from 'gsap'
 import {
   HiOutlineArrowLeft as ArrowLeft,
@@ -10,8 +10,6 @@ import {
   HiOutlineDocument as FileIcon,
   HiOutlineDocumentDuplicate as Files,
   HiOutlineDocumentDuplicate as Copy,
-  HiOutlineFolder as Folder,
-  HiOutlineFolderOpen as FolderOpen,
   HiOutlineMagnifyingGlass as Search,
   HiOutlineSparkles as Sparkles,
   HiOutlineXMark as X,
@@ -19,6 +17,7 @@ import {
 import { RiGitBranchLine as GitBranch } from 'vue-icons-plus/ri'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import SkeletonShimmer from '@/components/common/SkeletonShimmer.vue'
+import { getMaterialFileIconUrl, getMaterialFolderIconUrl } from '@/utils/materialIcons'
 import {
   workspaceService,
   type FileContent,
@@ -152,7 +151,7 @@ async function toggleEntry(entry: TreeEntry) {
   if (entry.is_dir) {
     const next = !expandedDirs.value[entry.path]
     expandedDirs.value = { ...expandedDirs.value, [entry.path]: next }
-    if (next && !treeByDir.value[entry.path]) {
+    if (next) {
       await loadDir(entry.path)
     }
     return
@@ -420,6 +419,69 @@ function statusLetterClass(status: string): string {
   }
 }
 
+let workspaceWs: WebSocket | null = null
+let workspaceWsTimer: number | null = null
+
+function closeWorkspaceSocket() {
+  if (workspaceWsTimer !== null) {
+    window.clearTimeout(workspaceWsTimer)
+    workspaceWsTimer = null
+  }
+  if (workspaceWs) {
+    workspaceWs.onclose = null
+    workspaceWs.close()
+    workspaceWs = null
+  }
+}
+
+function sendWatchRoot() {
+  if (workspaceWs && workspaceWs.readyState === WebSocket.OPEN) {
+    workspaceWs.send(JSON.stringify({ type: 'watch', root: props.rootPath || '' }))
+  }
+}
+
+function syncWorkspaceSocket() {
+  if (!props.rootPath) {
+    closeWorkspaceSocket()
+    return
+  }
+  if (workspaceWs && workspaceWs.readyState === WebSocket.OPEN) {
+    sendWatchRoot()
+    return
+  }
+  if (workspaceWs && workspaceWs.readyState === WebSocket.CONNECTING) {
+    return
+  }
+  const proto = window.location.protocol === 'https:' ? 'wss' : 'ws'
+  const url = `${proto}://${window.location.host}/ws/workspace?root=${encodeURIComponent(props.rootPath)}`
+  const ws = new WebSocket(url)
+  workspaceWs = ws
+  ws.onopen = () => {
+    sendWatchRoot()
+  }
+  ws.onmessage = (ev) => {
+    try {
+      const data = JSON.parse(ev.data) as { type?: string; root?: string }
+      if (data.type === 'workspace:changed') {
+        void reloadVisibleTreeDirs()
+        void loadGitStatus()
+      }
+    } catch {
+      // ignore malformed ws frame
+    }
+  }
+  ws.onclose = () => {
+    if (workspaceWs === ws) {
+      workspaceWs = null
+    }
+    if (props.rootPath) {
+      workspaceWsTimer = window.setTimeout(() => {
+        syncWorkspaceSocket()
+      }, 2000)
+    }
+  }
+}
+
 watch(
   () => props.rootPath,
   () => {
@@ -428,6 +490,7 @@ watch(
     previewFile.value = null
     graphCommits.value = []
     selectedCommit.value = null
+    syncWorkspaceSocket()
     if (props.open && props.rootPath) {
       void loadDir('')
       void loadGitStatus()
@@ -455,10 +518,15 @@ watch(
 )
 
 onMounted(() => {
+  syncWorkspaceSocket()
   if (props.open && props.rootPath) {
     void loadDir('')
     void loadGitStatus()
   }
+})
+
+onBeforeUnmount(() => {
+  closeWorkspaceSocket()
 })
 function onSecondaryEnter(el: Element, done: () => void) {
   const target = el as HTMLElement
@@ -648,15 +716,19 @@ function onSecondaryLeave(el: Element, done: () => void) {
                   class="size-3.5 shrink-0 text-slate-400"
                 />
                 <ChevronRight v-else class="size-3.5 shrink-0 text-slate-400 rtl:rotate-180" />
-                <FolderOpen
-                  v-if="expandedDirs[row.entry.path]"
-                  class="size-3.5 shrink-0 text-[#1d63dc] dark:text-sky-400"
+                <img
+                  :src="getMaterialFolderIconUrl(row.entry.name, Boolean(expandedDirs[row.entry.path]))"
+                  alt=""
+                  class="size-4 shrink-0"
                 />
-                <Folder v-else class="size-3.5 shrink-0 text-slate-400" />
               </template>
               <template v-else>
                 <span class="w-3.5 shrink-0" />
-                <FileIcon class="size-3.5 shrink-0 text-slate-400" />
+                <img
+                  :src="getMaterialFileIconUrl(row.entry.name)"
+                  alt=""
+                  class="size-4 shrink-0"
+                />
               </template>
               <span class="truncate">{{ row.entry.name }}</span>
             </button>

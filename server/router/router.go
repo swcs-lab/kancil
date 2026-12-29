@@ -47,8 +47,8 @@ type embedRequest struct {
 	Texts []string `json:"texts"`
 }
 
-// NewApp configures Fiber v2 routes, /ws/hot-reload, /api/v1 endpoints, and embedded Vue SPA serving.
-func NewApp(db *gorm.DB, embedder embedding.Embedder, vectorStore *vector.SQLiteVectorStore, webFS fs.FS, version string, hotReload bool) *fiber.App {
+// NewApp configures Fiber v2 routes, /ws/hot-reload, /ws/workspace, /api/v1 endpoints, and embedded Vue SPA serving.
+func NewApp(db *gorm.DB, embedder embedding.Embedder, vectorStore *vector.SQLiteVectorStore, sessionVectorStore *vector.SQLiteVectorStore, webFS fs.FS, version string, hotReload bool) *fiber.App {
 	app := fiber.New(fiber.Config{
 		AppName:               "Kancil",
 		DisableStartupMessage: true,
@@ -80,6 +80,7 @@ func NewApp(db *gorm.DB, embedder embedding.Embedder, vectorStore *vector.SQLite
 		}
 		return realtime.HotReloadWebSocketHandler(bootID)(c)
 	})
+	app.Get("/ws/workspace", realtime.WorkspaceWebSocketHandler(realtime.DefaultWorkspaceHub))
 
 	v1 := app.Group("/api/v1")
 	v1.Get("/health", func(c *fiber.Ctx) error {
@@ -116,7 +117,7 @@ func NewApp(db *gorm.DB, embedder embedding.Embedder, vectorStore *vector.SQLite
 	workspace.Routes(v1, db)
 	mcp.Routes(v1, db)
 	memory.Routes(v1, db, embedder, vectorStore)
-	chat.Routes(v1, db)
+	chat.Routes(v1, db, embedder, sessionVectorStore)
 
 	// Never fall back to SPA index.html for unknown API routes.
 	app.Use("/api/*", func(c *fiber.Ctx) error {

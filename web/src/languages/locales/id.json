@@ -357,6 +357,20 @@
     "mic": {
       "label": "Input suara"
     },
+    "execution_mode": {
+      "label": "Mode Eksekusi",
+      "review_title": "Request Review",
+      "review_desc": "Wajib persetujuan untuk perubahan file dan perintah terminal.",
+      "auto_title": "Auto",
+      "auto_desc": "Otomatis untuk aksi aman; minta izin sebelum menghapus file atau data database.",
+      "turbo_title": "Turbo",
+      "turbo_desc": "Jalankan semua perintah file dan terminal tanpa pembatasan."
+    },
+    "approval": {
+      "title": "Persetujuan diperlukan: {tool}",
+      "approve": "Setujui",
+      "deny": "Tolak"
+    },
     "response": {
       "stats": "{tps} tok/s · {duration}"
     }

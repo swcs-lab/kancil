@@ -6,13 +6,17 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/tmc/langchaingo/llms"
 	"gorm.io/gorm"
 
 	"kancil/server/core/agent"
+	"kancil/server/core/embedding"
 	"kancil/server/core/tools"
+	"kancil/server/core/vector"
 	"kancil/server/modules/chat/model"
 	settingsModel "kancil/server/modules/settings/model"
 	setupModel "kancil/server/modules/setup/model"
@@ -21,14 +25,77 @@ import (
 // StreamEventFunc receives live streaming events during an assistant turn.
 type StreamEventFunc func(kind, title, content string)
 
-// Service manages chat sessions, messages, and LLM-powered title generation in master.db.
+type approvalManager struct {
+	mu      sync.Mutex
+	pending map[string]chan bool
+}
+
+func newApprovalManager() *approvalManager {
+	return &approvalManager{pending: make(map[string]chan bool)}
+}
+
+func (m *approvalManager) register(id string) chan bool {
+	ch := make(chan bool, 1)
+	m.mu.Lock()
+	m.pending[id] = ch
+	m.mu.Unlock()
+	return ch
+}
+
+func (m *approvalManager) unregister(id string) {
+	m.mu.Lock()
+	delete(m.pending, id)
+	m.mu.Unlock()
+}
+
+func (m *approvalManager) resolve(id string, approved bool) bool {
+	m.mu.Lock()
+	ch, ok := m.pending[id]
+	if ok {
+		delete(m.pending, id)
+	}
+	m.mu.Unlock()
+	if ok {
+		select {
+		case ch <- approved:
+		default:
+		}
+	}
+	return ok
+}
+
+// Service manages chat sessions, messages, vector history in session.db, and LLM-powered title generation.
 type Service struct {
-	db *gorm.DB
+	db         *gorm.DB
+	embedder   embedding.Embedder
+	sessionVec *vector.SQLiteVectorStore
+	approvals  *approvalManager
 }
 
 // New creates a chat Service.
 func New(db *gorm.DB) *Service {
-	return &Service{db: db}
+	return &Service{
+		db:        db,
+		approvals: newApprovalManager(),
+	}
+}
+
+// NewWithDependencies creates a chat Service wired with embedding and session.db vector history storage.
+func NewWithDependencies(db *gorm.DB, embedder embedding.Embedder, sessionVec *vector.SQLiteVectorStore) *Service {
+	return &Service{
+		db:         db,
+		embedder:   embedder,
+		sessionVec: sessionVec,
+		approvals:  newApprovalManager(),
+	}
+}
+
+// ResolveToolApproval delivers the user's Approve/Deny choice to a blocked tool call.
+func (s *Service) ResolveToolApproval(approvalID string, approved bool) bool {
+	if s.approvals == nil {
+		return false
+	}
+	return s.approvals.resolve(strings.TrimSpace(approvalID), approved)
 }
 
 // ListSessions returns registered sessions for a given project_path ("" for no-project sessions).
@@ -44,11 +111,15 @@ func (s *Service) ListSessions(ctx context.Context, projectPath string) ([]model
 	return rows, nil
 }
 
-// CreateSession registers a new chat session in master.db.
+// CreateSession registers a new chat session in master.db with a UUIDv7 ID.
 func (s *Service) CreateSession(ctx context.Context, req model.CreateSessionRequest) (model.ChatSession, error) {
 	id := strings.TrimSpace(req.ID)
 	if id == "" {
-		id = fmt.Sprintf("chat-%d", time.Now().UnixNano())
+		if u, err := uuid.NewV7(); err == nil {
+			id = u.String()
+		} else {
+			id = uuid.NewString()
+		}
 	}
 	title := strings.TrimSpace(req.Title)
 	if title == "" {
@@ -105,7 +176,8 @@ func (s *Service) SendMessageStream(ctx context.Context, sessionID string, req m
 	}
 
 	history, _ := s.ListMessages(ctx, sid)
-	replyText, tracePayload := s.generateAssistantTurn(ctx, session.ProjectPath, req.Language, history, onEvent)
+	historyWithRecall := s.buildHistoryWithVectorRecall(ctx, sid, content, history)
+	replyText, tracePayload := s.generateAssistantTurn(ctx, session.ProjectPath, req.Language, req.ExecutionMode, historyWithRecall, onEvent)
 
 	traceBytes, _ := json.Marshal(tracePayload)
 	assistantMsg := model.ChatMessage{
@@ -119,11 +191,64 @@ func (s *Service) SendMessageStream(ctx context.Context, sessionID string, req m
 	}
 
 	_ = s.db.WithContext(ctx).Model(&session).Update("updated_at", time.Now()).Error
+	s.indexTurnToSessionVector(ctx, sid, assistantMsg.ID, content, replyText)
 
 	return model.SendMessageResponse{
 		UserMessage:      userMsg,
 		AssistantMessage: assistantMsg,
 	}, nil
+}
+
+func (s *Service) indexTurnToSessionVector(ctx context.Context, sessionID string, msgID uint, userText, assistantText string) {
+	if s.embedder == nil || !s.embedder.IsReady() || s.sessionVec == nil {
+		return
+	}
+	turnText := fmt.Sprintf("User: %s\nAssistant: %s", strings.TrimSpace(userText), strings.TrimSpace(assistantText))
+	vecs, err := s.embedder.Embed(ctx, []string{turnText})
+	if err != nil || len(vecs) == 0 {
+		return
+	}
+	_, _ = s.sessionVec.Upsert(ctx, vector.UpsertInput{
+		Namespace: sessionID,
+		SourceID:  fmt.Sprintf("%s:%d", sessionID, msgID),
+		Content:   turnText,
+		Vector:    vecs[0],
+	})
+}
+
+func (s *Service) buildHistoryWithVectorRecall(ctx context.Context, sessionID, query string, history []model.ChatMessage) []model.ChatMessage {
+	const recentWindow = 10
+	if len(history) <= recentWindow {
+		return history
+	}
+	recent := history[len(history)-recentWindow:]
+	if s.embedder == nil || !s.embedder.IsReady() || s.sessionVec == nil {
+		return recent
+	}
+	vecs, err := s.embedder.Embed(ctx, []string{query})
+	if err != nil || len(vecs) == 0 {
+		return recent
+	}
+	matches, err := s.sessionVec.Search(ctx, sessionID, vecs[0], 4)
+	if err != nil || len(matches) == 0 {
+		return recent
+	}
+	var recalled []string
+	for _, m := range matches {
+		if strings.TrimSpace(m.Document.Content) != "" {
+			recalled = append(recalled, m.Document.Content)
+		}
+	}
+	if len(recalled) == 0 {
+		return recent
+	}
+	out := make([]model.ChatMessage, 0, len(recent)+1)
+	out = append(out, model.ChatMessage{
+		Role:    "assistant",
+		Content: "Relevant earlier conversation context:\n" + strings.Join(recalled, "\n---\n"),
+	})
+	out = append(out, recent...)
+	return out
 }
 
 // GenerateTitle creates a concise 3-6 word title from the first user prompt and saves it to the session.
@@ -191,7 +316,7 @@ func (s *Service) DeleteSession(ctx context.Context, sessionID string) error {
 	})
 }
 
-func (s *Service) generateAssistantTurn(ctx context.Context, projectPath, reqLang string, history []model.ChatMessage, onEvent StreamEventFunc) (string, model.ChatTracePayload) {
+func (s *Service) generateAssistantTurn(ctx context.Context, projectPath, reqLang, executionMode string, history []model.ChatMessage, onEvent StreamEventFunc) (string, model.ChatTracePayload) {
 	started := time.Now()
 	trace := model.ChatTracePayload{
 		ThinkingSteps: []string{},
@@ -240,7 +365,7 @@ func (s *Service) generateAssistantTurn(ctx context.Context, projectPath, reqLan
 	var llmTools []llms.Tool
 	var toolExecutors map[string]tools.WorkspaceToolExecutor
 	if strings.TrimSpace(projectPath) != "" {
-		sysPrompt += fmt.Sprintf("\nActive project folder: %s. You have workspace file & folder tools (list_files, read_file, write_file, edit_file, delete_path, rename_or_move, create_folder, search_files) sandboxed to this project. Use them directly when asked about project files.", projectPath)
+		sysPrompt += fmt.Sprintf("\nActive project folder: %s. You have workspace file, folder, and terminal tools (list_files, read_file, write_file, edit_file, delete_path, rename_or_move, create_folder, search_files, execute_command) sandboxed to this project. Use them directly when asked to inspect, edit, or run commands in the project.", projectPath)
 		llmTools, toolExecutors = tools.BuildWorkspaceTools(projectPath)
 	}
 
@@ -394,12 +519,37 @@ func (s *Service) generateAssistantTurn(ctx context.Context, projectPath, reqLan
 			var out string
 			status := "completed"
 			if execFn, ok := toolExecutors[toolName]; ok {
-				res, execErr := execFn(llmCtx, toolArgs)
-				if execErr != nil {
+				approved := true
+				if needsApproval, reason := tools.RequiresApproval(executionMode, toolName, toolArgs); needsApproval && s.approvals != nil {
+					approvalID := uuid.NewString()
+					ch := s.approvals.register(approvalID)
+					payloadBytes, _ := json.Marshal(map[string]string{
+						"approval_id": approvalID,
+						"tool_name":   toolName,
+						"tool_input":  toolArgs,
+						"reason":      reason,
+					})
+					if onEvent != nil {
+						onEvent("approval_required", approvalID, string(payloadBytes))
+					}
+					select {
+					case approved = <-ch:
+					case <-llmCtx.Done():
+						s.approvals.unregister(approvalID)
+						approved = false
+					}
+				}
+				if !approved {
 					status = "error"
-					out = fmt.Sprintf("Error: %v", execErr)
+					out = "Action denied by user."
 				} else {
-					out = res
+					res, execErr := execFn(llmCtx, toolArgs)
+					if execErr != nil {
+						status = "error"
+						out = fmt.Sprintf("Error: %v", execErr)
+					} else {
+						out = res
+					}
 				}
 			} else {
 				status = "error"

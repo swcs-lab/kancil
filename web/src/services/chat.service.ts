@@ -122,11 +122,16 @@ export const chatService = {
     return res.data
   },
 
-  async sendMessage(sessionId: string, content: string, language?: string) {
+  async sendMessage(
+    sessionId: string,
+    content: string,
+    language?: string,
+    executionMode: 'review' | 'auto' | 'turbo' = 'auto',
+  ) {
     const res = await parseResponse(
       http
         .post(`chats/${encodeURIComponent(sessionId)}/messages`, {
-          json: { content, language },
+          json: { content, language, execution_mode: executionMode },
           timeout: 65000,
         })
         .json(),
@@ -140,6 +145,7 @@ export const chatService = {
     content: string,
     language: string | undefined,
     callbacks: {
+      executionMode?: 'review' | 'auto' | 'turbo'
       onDelta?: (ev: StreamDeltaEvent) => void
       onTrace?: (ev: StreamDeltaEvent) => void
       onDone?: (res: { user_message: BackendChatMessage; assistant_message: BackendChatMessage }) => void
@@ -149,7 +155,11 @@ export const chatService = {
     const resp = await fetch(`/api/v1/chats/${encodeURIComponent(sessionId)}/messages/stream`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ content, language }),
+      body: JSON.stringify({
+        content,
+        language,
+        execution_mode: callbacks.executionMode ?? 'auto',
+      }),
     })
     if (!resp.ok || !resp.body) {
       throw new Error(`Stream request failed (${resp.status})`)
@@ -218,5 +228,17 @@ export const chatService = {
 
   async deleteSession(sessionId: string): Promise<void> {
     await http.delete(`chats/${encodeURIComponent(sessionId)}`).json()
+  },
+
+  async submitToolApproval(
+    sessionId: string,
+    approvalId: string,
+    approved: boolean,
+  ): Promise<void> {
+    await http
+      .post(`chats/${encodeURIComponent(sessionId)}/tool-approval`, {
+        json: { approval_id: approvalId, approved },
+      })
+      .json()
   },
 }

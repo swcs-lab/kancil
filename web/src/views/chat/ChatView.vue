@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from 'vue'
 import {
+  HiOutlineCheck as Check,
   HiOutlineCircleStack as Database,
   HiOutlineCommandLine as Terminal,
   HiOutlineDocumentDuplicate as Copy,
@@ -158,9 +159,23 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
           >
             <div
               v-if="msg.role === 'user'"
-              class="max-w-[85%] rounded-2xl bg-[#1d63dc] px-4 py-3 text-sm leading-relaxed text-white shadow-xs sm:max-w-[75%]"
+              class="flex max-w-[85%] flex-col items-end gap-1 sm:max-w-[75%]"
             >
-              {{ msg.text }}
+              <div
+                class="rounded-2xl bg-[#1d63dc] px-4 py-3 text-sm leading-relaxed text-white shadow-xs"
+              >
+                {{ msg.text }}
+              </div>
+              <button
+                type="button"
+                :title="copiedMessageId === msg.id ? language('common.status.copied') : language('common.action.copy')"
+                :aria-label="language('common.action.copy')"
+                class="inline-flex size-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-200/60 hover:text-slate-800 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                @click="copyText(msg.id, msg.text)"
+              >
+                <Check v-if="copiedMessageId === msg.id" class="size-3.5 text-emerald-500" />
+                <Copy v-else class="size-3.5" />
+              </button>
             </div>
 
             <div v-else class="w-full space-y-4">
@@ -228,16 +243,16 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
                 </div>
               </div>
 
-              <div class="flex flex-wrap items-center gap-3 pt-1">
+              <div class="flex flex-wrap items-center gap-2 pt-1">
                 <button
                   type="button"
-                  class="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-500 transition hover:bg-slate-200/60 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-                  @click="copyText(msg.id, `${msg.heading ?? ''}\n${msg.text}`)"
+                  :title="copiedMessageId === msg.id ? language('common.status.copied') : language('common.action.copy')"
+                  :aria-label="language('common.action.copy')"
+                  class="inline-flex size-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-200/60 hover:text-slate-800 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                  @click="copyText(msg.id, `${msg.heading ? `${msg.heading}\n` : ''}${msg.text}`)"
                 >
-                  <Copy class="size-3.5" />
-                  <span>
-                    {{ copiedMessageId === msg.id ? language('common.status.copied') : language('common.action.copy') }}
-                  </span>
+                  <Check v-if="copiedMessageId === msg.id" class="size-3.5 text-emerald-500" />
+                  <Copy v-else class="size-3.5" />
                 </button>
                 <span
                   v-if="msg.traceMeta && msg.traceMeta.duration_ms > 0"
@@ -256,6 +271,45 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
 
           <div v-if="chatStore.isResponding" class="text-xs font-semibold text-slate-500 dark:text-slate-400">
             {{ language('chat.status.responding') }}
+          </div>
+
+          <!-- Inline Tool Approval Card (Review / Auto Destructive Guard) -->
+          <div
+            v-if="chatStore.pendingApproval"
+            class="rounded-2xl border border-s-4 border-slate-300 border-s-[#1d63dc] bg-white p-3.5 text-xs shadow-xs dark:border-slate-700 dark:border-s-sky-400 dark:bg-slate-900"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="min-w-0 flex-1">
+                <p class="font-bold text-slate-800 dark:text-slate-100">
+                  {{ language('chat.approval.title', { tool: chatStore.pendingApproval.toolName }) }}
+                </p>
+                <p class="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                  {{ chatStore.pendingApproval.reason }}
+                </p>
+              </div>
+              <div class="flex items-center gap-2">
+                <button
+                  type="button"
+                  :disabled="chatStore.pendingApproval.resolving"
+                  class="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-[11px] font-bold text-slate-700 transition hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                  @click="chatStore.resolvePendingApproval(false)"
+                >
+                  {{ language('chat.approval.deny') }}
+                </button>
+                <button
+                  type="button"
+                  :disabled="chatStore.pendingApproval.resolving"
+                  class="rounded-xl bg-[#1d63dc] px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-[#1552bc] disabled:opacity-50"
+                  @click="chatStore.resolvePendingApproval(true)"
+                >
+                  {{ language('chat.approval.approve') }}
+                </button>
+              </div>
+            </div>
+            <pre
+              v-if="chatStore.pendingApproval.toolInput"
+              class="mt-2 max-h-28 overflow-auto rounded-lg bg-slate-900 p-2 font-mono text-[11px] text-slate-200"
+            >{{ chatStore.pendingApproval.toolInput }}</pre>
           </div>
         </div>
       </div>

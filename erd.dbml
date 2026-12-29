@@ -138,3 +138,11 @@ Table workspace_tabs {
   created_at datetime
   updated_at datetime
 }
+
+Table projects {
+  id varchar(64) [pk] // UUIDv7
+  path varchar(512) [unique, not null]
+  name varchar(255) [not null]
+  created_at datetime
+  updated_at datetime
+}

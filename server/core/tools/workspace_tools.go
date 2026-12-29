@@ -1,16 +1,21 @@
 package tools
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/tmc/langchaingo/llms"
+
+	"kancil/server/core/realtime"
 )
 
 // WorkspaceToolExecutor executes a sandboxed project tool and returns a string output for the LLM.
@@ -85,17 +90,26 @@ func BuildWorkspaceTools(projectRoot string) ([]llms.Tool, map[string]WorkspaceT
 			},
 			"required": []string{"query"},
 		}),
+		makeTool("execute_command", "Execute a shell command inside the active project folder.", map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"command":         map[string]any{"type": "string", "description": "Shell command to execute inside the project directory."},
+				"timeout_seconds": map[string]any{"type": "integer", "description": "Optional timeout in seconds (default 30, max 60)."},
+			},
+			"required": []string{"command"},
+		}),
 	}
 
 	executors := map[string]WorkspaceToolExecutor{
-		"list_files":     func(_ context.Context, args string) (string, error) { return execListFiles(absRoot, args) },
-		"read_file":      func(_ context.Context, args string) (string, error) { return execReadFile(absRoot, args) },
-		"write_file":     func(_ context.Context, args string) (string, error) { return execWriteFile(absRoot, args) },
-		"edit_file":      func(_ context.Context, args string) (string, error) { return execEditFile(absRoot, args) },
-		"delete_path":    func(_ context.Context, args string) (string, error) { return execDeletePath(absRoot, args) },
-		"rename_or_move": func(_ context.Context, args string) (string, error) { return execRenameOrMove(absRoot, args) },
-		"create_folder":  func(_ context.Context, args string) (string, error) { return execCreateFolder(absRoot, args) },
-		"search_files":   func(_ context.Context, args string) (string, error) { return execSearchFiles(absRoot, args) },
+		"list_files":      func(_ context.Context, args string) (string, error) { return execListFiles(absRoot, args) },
+		"read_file":       func(_ context.Context, args string) (string, error) { return execReadFile(absRoot, args) },
+		"write_file":      func(_ context.Context, args string) (string, error) { return notifyAfter(absRoot, func() (string, error) { return execWriteFile(absRoot, args) }) },
+		"edit_file":       func(_ context.Context, args string) (string, error) { return notifyAfter(absRoot, func() (string, error) { return execEditFile(absRoot, args) }) },
+		"delete_path":     func(_ context.Context, args string) (string, error) { return notifyAfter(absRoot, func() (string, error) { return execDeletePath(absRoot, args) }) },
+		"rename_or_move":  func(_ context.Context, args string) (string, error) { return notifyAfter(absRoot, func() (string, error) { return execRenameOrMove(absRoot, args) }) },
+		"create_folder":   func(_ context.Context, args string) (string, error) { return notifyAfter(absRoot, func() (string, error) { return execCreateFolder(absRoot, args) }) },
+		"search_files":    func(_ context.Context, args string) (string, error) { return execSearchFiles(absRoot, args) },
+		"execute_command": func(ctx context.Context, args string) (string, error) { return notifyAfter(absRoot, func() (string, error) { return execCommand(ctx, absRoot, args) }) },
 	}
 
 	return defs, executors
@@ -340,4 +354,128 @@ func execSearchFiles(absRoot, argsJSON string) (string, error) {
 		return "No matches found.", nil
 	}
 	return strings.Join(matches, "\n"), nil
+}
+
+func notifyAfter(absRoot string, fn func() (string, error)) (string, error) {
+	out, err := fn()
+	if err == nil {
+		realtime.NotifyWorkspaceChanged(absRoot)
+	}
+	return out, err
+}
+
+func execCommand(ctx context.Context, absRoot, argsJSON string) (string, error) {
+	var p struct {
+		Command        string `json:"command"`
+		TimeoutSeconds int    `json:"timeout_seconds"`
+	}
+	if err := json.Unmarshal([]byte(argsJSON), &p); err != nil {
+		return "", err
+	}
+	cmdStr := strings.TrimSpace(p.Command)
+	if cmdStr == "" {
+		return "", errors.New("command is required")
+	}
+	timeout := 30 * time.Second
+	if p.TimeoutSeconds > 0 {
+		if p.TimeoutSeconds > 60 {
+			p.TimeoutSeconds = 60
+		}
+		timeout = time.Duration(p.TimeoutSeconds) * time.Second
+	}
+
+	runCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+
+	cmd := exec.CommandContext(runCtx, "sh", "-c", cmdStr)
+	cmd.Dir = absRoot
+	var buf bytes.Buffer
+	cmd.Stdout = &buf
+	cmd.Stderr = &buf
+
+	err := cmd.Run()
+	output := buf.String()
+	const maxOut = 16 * 1024
+	if len(output) > maxOut {
+		output = output[:maxOut] + "\n...[truncated]"
+	}
+	if err != nil {
+		return fmt.Sprintf("Exit error: %v\n%s", err, output), nil
+	}
+	if strings.TrimSpace(output) == "" {
+		return "Command completed with exit code 0 (no output).", nil
+	}
+	return output, nil
+}
+
+// RequiresApproval evaluates whether a workspace tool call needs explicit user approval
+// under the active execution mode: "review", "auto" (default), or "turbo".
+func RequiresApproval(executionMode, toolName, argsJSON string) (bool, string) {
+	mode := strings.ToLower(strings.TrimSpace(executionMode))
+	if mode == "" {
+		mode = "auto"
+	}
+	if mode == "turbo" {
+		return false, ""
+	}
+
+	isMutating := toolName == "write_file" ||
+		toolName == "edit_file" ||
+		toolName == "delete_path" ||
+		toolName == "rename_or_move" ||
+		toolName == "create_folder" ||
+		toolName == "execute_command"
+
+	if !isMutating {
+		return false, ""
+	}
+
+	if mode == "review" {
+		return true, fmt.Sprintf("Review mode requires approval for %s", toolName)
+	}
+
+	// Auto mode: allow non-destructive actions, require approval for deletions/destructive commands.
+	if toolName == "delete_path" {
+		return true, "Deleting files or directories requires approval in Auto mode"
+	}
+	if toolName == "execute_command" {
+		var p struct {
+			Command string `json:"command"`
+		}
+		_ = json.Unmarshal([]byte(argsJSON), &p)
+		if isDestructiveCommand(p.Command) {
+			return true, "Destructive or deletion command requires approval in Auto mode"
+		}
+	}
+	return false, ""
+}
+
+func isDestructiveCommand(cmd string) bool {
+	lower := " " + strings.ToLower(strings.TrimSpace(cmd)) + " "
+	patterns := []string{
+		" rm ",
+		"\trm ",
+		";rm ",
+		"&&rm ",
+		"|rm ",
+		" rmdir ",
+		" unlink ",
+		" shred ",
+		" srm ",
+		"drop table",
+		"drop database",
+		"drop index",
+		"drop schema",
+		"delete from",
+		"truncate ",
+		"mkfs",
+		" dd ",
+		"> /dev/",
+	}
+	for _, pat := range patterns {
+		if strings.Contains(lower, pat) {
+			return true
+		}
+	}
+	return false
 }

@@ -357,6 +357,20 @@
     "mic": {
       "label": "Voice input"
     },
+    "execution_mode": {
+      "label": "Execution Mode",
+      "review_title": "Request Review",
+      "review_desc": "Require approval for file changes and terminal commands.",
+      "auto_title": "Auto",
+      "auto_desc": "Auto-run safe actions; ask before deleting files or database data.",
+      "turbo_title": "Turbo",
+      "turbo_desc": "Run all file and terminal commands without restrictions."
+    },
+    "approval": {
+      "title": "Approval required: {tool}",
+      "approve": "Approve",
+      "deny": "Deny"
+    },
     "response": {
       "stats": "{tps} tok/s · {duration}"
     }

@@ -19,6 +19,7 @@ import (
 	"gorm.io/gorm"
 
 	"kancil/server/core/agent"
+	"kancil/server/core/realtime"
 	setupModel "kancil/server/modules/setup/model"
 	"kancil/server/modules/workspace/model"
 )
@@ -301,7 +302,11 @@ func (s *Service) SaveFile(root, relPath, content string) error {
 	if cleanRel == "" {
 		return errors.New("file path is required")
 	}
-	return os.WriteFile(absFile, []byte(content), 0o600)
+	if err := os.WriteFile(absFile, []byte(content), 0o600); err != nil {
+		return err
+	}
+	realtime.NotifyWorkspaceChanged(baseRoot)
+	return nil
 }
 
 // CreateEntry creates a new file or directory inside root.
@@ -318,7 +323,11 @@ func (s *Service) CreateEntry(root, relPath string, isDir bool) error {
 		return errors.New("path is required")
 	}
 	if isDir {
-		return os.MkdirAll(absTarget, 0o755)
+		if err := os.MkdirAll(absTarget, 0o755); err != nil {
+			return err
+		}
+		realtime.NotifyWorkspaceChanged(baseRoot)
+		return nil
 	}
 	if err := os.MkdirAll(filepath.Dir(absTarget), 0o755); err != nil {
 		return err
@@ -326,7 +335,11 @@ func (s *Service) CreateEntry(root, relPath string, isDir bool) error {
 	if _, err := os.Stat(absTarget); err == nil {
 		return errors.New("file already exists")
 	}
-	return os.WriteFile(absTarget, []byte(""), 0o600)
+	if err := os.WriteFile(absTarget, []byte(""), 0o600); err != nil {
+		return err
+	}
+	realtime.NotifyWorkspaceChanged(baseRoot)
+	return nil
 }
 
 // RenameOrMoveEntry renames or moves a file/folder inside root.
@@ -346,7 +359,11 @@ func (s *Service) RenameOrMoveEntry(root, sourceRel, destRel string) error {
 	if err := os.MkdirAll(filepath.Dir(absDst), 0o755); err != nil {
 		return err
 	}
-	return os.Rename(absSrc, absDst)
+	if err := os.Rename(absSrc, absDst); err != nil {
+		return err
+	}
+	realtime.NotifyWorkspaceChanged(baseRoot)
+	return nil
 }
 
 // DeleteEntry removes a file or directory inside root.
@@ -359,7 +376,11 @@ func (s *Service) DeleteEntry(root, relPath string) error {
 	if err != nil || cleanRel == "" {
 		return errors.New("cannot delete project root")
 	}
-	return os.RemoveAll(absTarget)
+	if err := os.RemoveAll(absTarget); err != nil {
+		return err
+	}
+	realtime.NotifyWorkspaceChanged(baseRoot)
+	return nil
 }
 
 // GitStatus returns branch, ahead/behind, and changed file stats for the selected root.

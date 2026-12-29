@@ -31,4 +31,8 @@ func Routes(v1 fiber.Router, db *gorm.DB) {
 	grp.Post("/tabs", h.UpsertTab)
 	grp.Put("/tabs/reorder", h.ReorderTabs)
 	grp.Delete("/tabs/:id", h.DeleteTab)
+	grp.Get("/projects", h.ListProjects)
+	grp.Get("/projects/:id", h.GetProject)
+	grp.Post("/projects", h.RegisterProject)
+	grp.Delete("/projects/:id", h.DeleteProject)
 }

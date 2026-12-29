@@ -65,8 +65,15 @@ type CreateSessionRequest struct {
 
 // SendMessageRequest sends a user prompt to an existing session.
 type SendMessageRequest struct {
-	Content  string `json:"content" validate:"required"`
-	Language string `json:"language"`
+	Content       string `json:"content" validate:"required"`
+	Language      string `json:"language"`
+	ExecutionMode string `json:"execution_mode"` // review | auto | turbo
+}
+
+// ToolApprovalRequest submits a user decision for a pending tool approval prompt.
+type ToolApprovalRequest struct {
+	ApprovalID string `json:"approval_id" validate:"required"`
+	Approved   bool   `json:"approved"`
 }
 
 // SendMessageResponse returns both saved messages for the turn.

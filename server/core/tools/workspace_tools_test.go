@@ -11,8 +11,8 @@ import (
 func TestWorkspaceToolsCRUDAndSandbox(t *testing.T) {
 	root := t.TempDir()
 	defs, execs := tools.BuildWorkspaceTools(root)
-	if len(defs) != 8 {
-		t.Fatalf("expected 8 tools, got %d", len(defs))
+	if len(defs) != 9 {
+		t.Fatalf("expected 9 tools, got %d", len(defs))
 	}
 
 	ctx := context.Background()
@@ -42,5 +42,25 @@ func TestWorkspaceToolsCRUDAndSandbox(t *testing.T) {
 	}
 	if _, err := execs["delete_path"](ctx, `{"path":"sub/greet.txt"}`); err != nil {
 		t.Fatalf("delete_path: %v", err)
+	}
+	cmdOut, err := execs["execute_command"](ctx, `{"command":"echo ok"}`)
+	if err != nil || !strings.Contains(cmdOut, "ok") {
+		t.Fatalf("execute_command got %q (err=%v)", cmdOut, err)
+	}
+
+	if req, _ := tools.RequiresApproval("review", "write_file", `{}`); !req {
+		t.Fatalf("expected review mode to require approval for write_file")
+	}
+	if req, _ := tools.RequiresApproval("auto", "write_file", `{}`); req {
+		t.Fatalf("expected auto mode to allow write_file")
+	}
+	if req, _ := tools.RequiresApproval("auto", "delete_path", `{}`); !req {
+		t.Fatalf("expected auto mode to require approval for delete_path")
+	}
+	if req, _ := tools.RequiresApproval("auto", "execute_command", `{"command":"rm -rf foo"}`); !req {
+		t.Fatalf("expected auto mode to require approval for rm command")
+	}
+	if req, _ := tools.RequiresApproval("turbo", "delete_path", `{}`); req {
+		t.Fatalf("expected turbo mode to allow delete_path without approval")
 	}
 }

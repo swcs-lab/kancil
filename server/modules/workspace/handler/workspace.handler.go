@@ -209,3 +209,42 @@ func (h *Handler) DeleteTab(c *fiber.Ctx) error {
 	}
 	return response.Success(c, fiber.Map{"deleted": true})
 }
+
+// ListProjects returns registered projects with UUIDv7 IDs.
+func (h *Handler) ListProjects(c *fiber.Ctx) error {
+	items, err := h.svc.ListProjects(c.UserContext())
+	if err != nil {
+		return response.Error(c, fiber.StatusInternalServerError, err.Error(), "workspace_projects_failed")
+	}
+	return response.Success(c, items)
+}
+
+// GetProject returns a single project by UUIDv7 ID.
+func (h *Handler) GetProject(c *fiber.Ctx) error {
+	item, err := h.svc.GetProjectByID(c.UserContext(), c.Params("id"))
+	if err != nil {
+		return response.Error(c, fiber.StatusNotFound, err.Error(), "workspace_project_not_found")
+	}
+	return response.Success(c, item)
+}
+
+// RegisterProject finds or creates a project record with UUIDv7 ID.
+func (h *Handler) RegisterProject(c *fiber.Ctx) error {
+	var req model.RegisterProjectRequest
+	if err := c.BodyParser(&req); err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "invalid request body", "invalid_body")
+	}
+	item, err := h.svc.RegisterProject(c.UserContext(), req)
+	if err != nil {
+		return response.Error(c, fiber.StatusUnprocessableEntity, err.Error(), "workspace_project_register_failed")
+	}
+	return response.Success(c, item)
+}
+
+// DeleteProject removes a registered project record.
+func (h *Handler) DeleteProject(c *fiber.Ctx) error {
+	if err := h.svc.DeleteProject(c.UserContext(), c.Params("id")); err != nil {
+		return response.Error(c, fiber.StatusInternalServerError, err.Error(), "workspace_project_delete_failed")
+	}
+	return response.Success(c, fiber.Map{"deleted": true})
+}

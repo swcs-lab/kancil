@@ -2,6 +2,26 @@ package model
 
 import "time"
 
+// Project persists registered workspace project folders with a UUIDv7 primary key in master.db.
+type Project struct {
+	ID        string    `gorm:"primaryKey;size:64" json:"id"`
+	Path      string    `gorm:"uniqueIndex;size:512;not null" json:"path"`
+	Name      string    `gorm:"size:255;not null" json:"name"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// TableName sets the SQLite table name.
+func (Project) TableName() string {
+	return "projects"
+}
+
+// RegisterProjectRequest registers a local project folder by path.
+type RegisterProjectRequest struct {
+	Path string `json:"path" validate:"required"`
+	Name string `json:"name"`
+}
+
 // WorkspaceTab persists open header tabs (file tabs and registered chat tabs) and their drag-and-drop sort order in master.db.
 // project_path == "" indicates a "no folder" / "no project" tab.
 type WorkspaceTab struct {

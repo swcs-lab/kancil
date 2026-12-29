@@ -357,6 +357,20 @@
     "mic": {
       "label": "语音输入"
     },
+    "execution_mode": {
+      "label": "执行模式",
+      "review_title": "请求审核",
+      "review_desc": "修改文件或执行终端命令前需要确认。",
+      "auto_title": "自动",
+      "auto_desc": "安全操作自动执行；删除文件或数据库数据时请求确认。",
+      "turbo_title": "极速",
+      "turbo_desc": "无限制运行所有文件和终端命令。"
+    },
+    "approval": {
+      "title": "需要确认：{tool}",
+      "approve": "允许",
+      "deny": "拒绝"
+    },
     "response": {
       "stats": "{tps} tok/s · {duration}"
     }
