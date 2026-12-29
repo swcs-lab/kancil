@@ -42,6 +42,11 @@ RULES = [
         "Neon/candy-tinted micro-badge detected (antislop-ui: Neon / Candy-Tinted Micro-Badges).",
     ),
     (
+        "cramped_card_padding",
+        re.compile(r"rounded-2xl[^\n]*\bborder\b[^\n]*\b(?:p-[23](?:\.5)?|px-[1234]\s+py-[123](?:\.5)?)\b"),
+        "Cramped padding on rounded-2xl card detected (antislop-ui: Cramped Card Padding). Use at least px-5 py-4 or p-5.",
+    ),
+    (
         "no_lucide_icons",
         re.compile(r"""from\s+['"]lucide-vue-next['"]"""),
         "Lucide Icons are forbidden (antislop-ui: No Lucide Icons). Use vue-icons-plus instead.",

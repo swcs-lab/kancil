@@ -239,7 +239,7 @@ onMounted(() => {
               <div
                 v-for="sk in exploreResults"
                 :key="sk.id"
-                class="flex items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-[#f8fafc] px-4 py-3 dark:border-slate-800 dark:bg-slate-900/75"
+                class="flex items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-[#f8fafc] px-5 py-4 dark:border-slate-800 dark:bg-slate-900/75"
               >
                 <div class="min-w-0 flex-1 space-y-0.5">
                   <div class="flex flex-wrap items-center gap-2">
@@ -345,7 +345,7 @@ onMounted(() => {
               <div
                 v-for="(item, idx) in filteredInstalled"
                 :key="`${item.slug || item.filename}-${idx}`"
-                class="flex items-start justify-between gap-3 rounded-2xl border border-slate-200/90 bg-[#f8fafc] px-4 py-3 dark:border-slate-800 dark:bg-slate-900/75"
+                class="flex items-start justify-between gap-3 rounded-2xl border border-slate-200/90 bg-[#f8fafc] px-5 py-4 dark:border-slate-800 dark:bg-slate-900/75"
               >
                 <div class="min-w-0 flex-1 space-y-1">
                   <div class="flex flex-wrap items-center gap-1.5">

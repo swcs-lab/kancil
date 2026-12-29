@@ -76,6 +76,12 @@ Direction is not optional for shippable UI. Check for `DESIGN.md` or `design.md`
 - **Why:** glowing candy-colored pills scatter competing accents across the UI and clash with restrained, neutral hierarchy.
 - **Fix:** style informational tags as crisp, neutral monochrome pills (`border border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300`) with concise labels (e.g., `RTL`). Reserve semantic color strictly for real errors or primary actions.
 
+### Cramped Card Padding
+
+- **Tell:** `rounded-2xl` surface cards with tight inner padding (`p-2`, `p-3`, `px-3 py-2`, `px-4 py-3`, `px-4 py-3.5`) where text, status dots, or action buttons sit cramped against the card border.
+- **Why:** large border radius paired with shallow vertical/horizontal padding makes cards look like squished pills or unpolished AI boilerplate instead of intentional surfaces.
+- **Fix:** give `rounded-2xl` content cards at least `px-5 py-4` (`20px` horizontal, `16px` vertical) or `p-5` (`20px` all around), and generous padding (`p-8`–`p-12`) on empty-state cards.
+
 ### Background Grid
 
 - **Tell:** grid squares, blueprint lines, graph paper, dot grids, or thin repeating lines behind content.

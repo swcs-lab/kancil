@@ -313,7 +313,7 @@ onMounted(() => {
               <div
                 v-for="b in banks"
                 :key="b.id"
-                class="flex items-start justify-between gap-3 rounded-2xl border border-slate-200/90 bg-[#f8fafc] px-4 py-3 dark:border-slate-800 dark:bg-slate-900/75"
+                class="flex items-start justify-between gap-3 rounded-2xl border border-slate-200/90 bg-[#f8fafc] px-5 py-4 dark:border-slate-800 dark:bg-slate-900/75"
               >
                 <div class="min-w-0 flex-1 space-y-1">
                   <button
@@ -414,7 +414,7 @@ onMounted(() => {
               <div
                 v-for="m in memories"
                 :key="m.id"
-                class="flex items-start justify-between gap-3 rounded-2xl border border-slate-200/90 bg-[#f8fafc] px-4 py-3 dark:border-slate-800 dark:bg-slate-900/75"
+                class="flex items-start justify-between gap-3 rounded-2xl border border-slate-200/90 bg-[#f8fafc] px-5 py-4 dark:border-slate-800 dark:bg-slate-900/75"
               >
                 <div class="min-w-0 flex-1 space-y-1">
                   <div class="flex flex-wrap items-center gap-1.5">
@@ -591,7 +591,7 @@ onMounted(() => {
               <div
                 v-for="d in directives"
                 :key="d.id"
-                class="flex items-start justify-between gap-3 rounded-2xl border border-slate-200/90 bg-[#f8fafc] px-4 py-3 dark:border-slate-800 dark:bg-slate-900/75"
+                class="flex items-start justify-between gap-3 rounded-2xl border border-slate-200/90 bg-[#f8fafc] px-5 py-4 dark:border-slate-800 dark:bg-slate-900/75"
               >
                 <div class="min-w-0 flex-1 space-y-1">
                   <h3 class="text-xs font-bold text-slate-800 dark:text-slate-100">{{ d.name }}</h3>

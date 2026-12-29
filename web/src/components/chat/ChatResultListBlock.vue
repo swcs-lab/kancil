@@ -71,7 +71,7 @@ function getItemIcon(kind: AgentResultItem['kind']) {
       <div
         v-for="idx in 4"
         :key="idx"
-        class="flex gap-3 rounded-2xl border border-slate-200 bg-[#f8fafc] p-2.5 dark:border-slate-800 dark:bg-slate-900"
+        class="flex gap-3 rounded-2xl border border-slate-200 bg-[#f8fafc] p-4 dark:border-slate-800 dark:bg-slate-900"
       >
         <div class="h-16 w-22 shrink-0 animate-pulse rounded-xl bg-slate-200 dark:bg-slate-800" />
         <div class="min-w-0 flex-1 space-y-2 py-0.5">
@@ -88,7 +88,7 @@ function getItemIcon(kind: AgentResultItem['kind']) {
       <div
         v-for="item in props.items"
         :key="item.id"
-        class="group flex gap-3 rounded-2xl border border-slate-200 bg-[#f8fafc] p-2.5 transition hover:border-[#1d63dc]/40 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-sky-500/40"
+        class="group flex gap-3 rounded-2xl border border-slate-200 bg-[#f8fafc] p-4 transition hover:border-[#1d63dc]/40 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-sky-500/40"
       >
         <div
           class="flex h-16 w-22 shrink-0 items-center justify-center rounded-xl bg-slate-200/70 text-[#1d63dc] transition group-hover:bg-sky-50 dark:bg-slate-800 dark:text-sky-400 dark:group-hover:bg-sky-950/60"

@@ -636,7 +636,7 @@ function getCardIcon(kind: 'tool' | 'sqlite' | 'web' | 'agent') {
           <!-- Inline Tool Approval Card (Review / Auto Destructive Guard) -->
           <div
             v-if="chatStore.pendingApproval"
-            class="rounded-2xl border border-s-4 border-slate-300 border-s-[#1d63dc] bg-white p-3.5 text-xs shadow-xs dark:border-slate-700 dark:border-s-sky-400 dark:bg-slate-900"
+            class="rounded-2xl border border-s-4 border-slate-300 border-s-[#1d63dc] bg-white px-5 py-4 text-xs shadow-xs dark:border-slate-700 dark:border-s-sky-400 dark:bg-slate-900"
           >
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="min-w-0 flex-1">

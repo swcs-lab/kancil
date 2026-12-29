@@ -235,7 +235,7 @@ onBeforeUnmount(() => {
       <!-- Telemetry Popover -->
       <div
         v-if="showMeterPopover"
-        class="absolute end-0 bottom-full z-50 mb-2 w-64 rounded-2xl border border-slate-200 bg-white p-3.5 text-xs shadow-xl dark:border-slate-700 dark:bg-slate-900"
+        class="absolute end-0 bottom-full z-50 mb-2 w-64 rounded-2xl border border-slate-200 bg-white p-4 text-xs shadow-xl dark:border-slate-700 dark:bg-slate-900"
       >
         <p class="mb-2 text-[11px] font-bold tracking-wide text-slate-500 uppercase dark:text-slate-400">
           {{ language('chat.meter.title') }}
