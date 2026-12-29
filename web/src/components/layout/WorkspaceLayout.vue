@@ -494,12 +494,19 @@ function openProjectContextMenu(e: MouseEvent, proj: ProjectEntry) {
   ])
 }
 
-function openSessionContextMenu(e: MouseEvent, sess: { id: string; title: string }) {
+function openSessionContextMenu(
+  e: MouseEvent,
+  sess: { id: string; title: string },
+  project?: ProjectEntry,
+) {
   showMenu(e, [
     {
       id: 'open',
       label: language('workspace.context_menu.open'),
-      action: () => void handleOpenNoProjectSession(sess.id, sess.title),
+      action: () =>
+        project
+          ? void handleOpenProjectSession(project, sess.id, sess.title)
+          : void handleOpenNoProjectSession(sess.id, sess.title),
     },
     { id: 'div-1', label: '', divider: true },
     {
@@ -779,21 +786,38 @@ async function navigateTo(path: string) {
                 v-if="expandedProjectIds.has(proj.id)"
                 class="ms-5 space-y-0.5 border-s border-slate-200/80 ps-2 dark:border-slate-800"
               >
-                <button
+                <div
                   v-for="sess in chatStore.sessionsForProject(proj.id)"
                   :key="sess.id"
-                  type="button"
-                  class="flex w-full items-center gap-1.5 rounded-lg px-2 py-1.5 text-left text-[11px] transition"
+                  class="group flex items-center justify-between gap-1 rounded-lg px-2 py-1.5 text-[11px] transition"
                   :class="
                     chatStore.activeSessionId === sess.id && route.name === 'project'
                       ? 'bg-sky-100/70 font-semibold text-[#1d63dc] dark:bg-slate-800 dark:text-sky-300'
                       : 'text-slate-500 hover:bg-slate-200/50 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-200'
                   "
-                  @click="handleOpenProjectSession(proj, sess.id, sess.title)"
+                  @contextmenu.prevent.stop="
+                    openSessionContextMenu($event, { id: sess.id, title: sess.title }, proj)
+                  "
                 >
-                  <MessageSquare class="size-3 shrink-0 opacity-70" />
-                  <span class="truncate">{{ sess.title }}</span>
-                </button>
+                  <button
+                    type="button"
+                    class="flex min-w-0 flex-1 items-center gap-1.5 text-left"
+                    :title="sess.title"
+                    @click="handleOpenProjectSession(proj, sess.id, sess.title)"
+                  >
+                    <MessageSquare class="size-3 shrink-0 opacity-70" />
+                    <span class="truncate">{{ sess.title }}</span>
+                  </button>
+                  <button
+                    type="button"
+                    :title="language('common.action.delete')"
+                    :aria-label="language('common.action.delete')"
+                    class="shrink-0 rounded p-0.5 text-slate-400 opacity-0 transition group-hover:opacity-100 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                    @click.stop="pendingDeleteSession = { id: sess.id, title: sess.title }"
+                  >
+                    <Trash2 class="size-3" />
+                  </button>
+                </div>
                 <p
                   v-if="!chatStore.sessionsForProject(proj.id).length"
                   class="px-2 py-1 text-[10px] text-slate-400 dark:text-slate-500"
