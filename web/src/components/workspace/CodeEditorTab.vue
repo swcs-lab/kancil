@@ -10,7 +10,6 @@ import { oneDark } from '@codemirror/theme-one-dark'
 import {
   HiOutlineArrowPath as Loader2,
   HiOutlineCheck as Check,
-  HiOutlineDocumentText as FileText,
 } from 'vue-icons-plus/hi2'
 import { workspaceService } from '@/services/workspace.service'
 import { useContextMenuStore } from '@/stores/contextMenuStore'
@@ -18,6 +17,7 @@ import { useLanguageStore } from '@/stores/languageStore'
 import { useTabStore } from '@/stores/tabStore'
 import { useThemeStore } from '@/stores/themeStore'
 import { useToastStore } from '@/stores/toastStore'
+import { getMaterialFileIconUrl } from '@/utils/materialIcons'
 
 const props = defineProps<{
   tabId: string
@@ -298,7 +298,11 @@ onBeforeUnmount(() => {
       class="flex h-9 shrink-0 items-center justify-between border-b border-slate-200/80 px-4 text-xs dark:border-slate-800/80"
     >
       <div class="flex min-w-0 items-center gap-2">
-        <FileText class="size-3.5 shrink-0 text-slate-400" />
+        <img
+          :src="getMaterialFileIconUrl(props.filePath)"
+          alt=""
+          class="size-4 shrink-0"
+        />
         <button
           type="button"
           :title="language('common.action.copy_path')"

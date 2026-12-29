@@ -6,13 +6,10 @@ import { useRoute, useRouter } from 'vue-router'
 import {
   HiOutlineBars3 as Menu,
   HiOutlineChatBubbleLeftRight as MessageSquarePlus,
-  HiOutlineCodeBracket as CodeBracket,
   HiOutlineCog6Tooth as Settings,
   HiOutlineCpuChip as Cpu,
-  HiOutlineDocumentText as DocumentText,
   HiOutlineFolder as Folder,
   HiOutlineLockClosed as Lock,
-  HiOutlinePhoto as Photo,
   HiOutlinePlus as Plus,
   HiOutlineSparkles as Sparkles,
   HiOutlineTrash as Trash2,
@@ -50,6 +47,7 @@ import {
   useSidebarStore,
 } from '@/stores/sidebarStore'
 import { useTabStore, type WorkspaceTab } from '@/stores/tabStore'
+import { getMaterialFileIconUrl } from '@/utils/materialIcons'
 import kancilLogoUrl from '@/assets/kancil-logo.svg'
 
 const props = defineProps<{
@@ -858,17 +856,11 @@ async function navigateTo(path: string) {
                   v-if="tab.kind === 'chat'"
                   class="size-3.5 shrink-0 text-[#1d63dc] dark:text-sky-400"
                 />
-                <Photo
-                  v-else-if="tab.kind === 'image'"
-                  class="size-3.5 shrink-0 text-emerald-500"
-                />
-                <DocumentText
-                  v-else-if="tab.kind === 'markdown'"
-                  class="size-3.5 shrink-0 text-sky-500"
-                />
-                <CodeBracket
+                <img
                   v-else
-                  class="size-3.5 shrink-0 text-amber-500"
+                  :src="getMaterialFileIconUrl(tab.filePath || tab.title)"
+                  alt=""
+                  class="size-4 shrink-0"
                 />
                 <SkeletonShimmer
                   v-if="tab.titleGenerating"

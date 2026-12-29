@@ -3,11 +3,11 @@ import { computed, ref } from 'vue'
 import {
   HiOutlineMagnifyingGlassMinus as ZoomOut,
   HiOutlineMagnifyingGlassPlus as ZoomIn,
-  HiOutlinePhoto as PhotoIcon,
 } from 'vue-icons-plus/hi2'
 import { workspaceService } from '@/services/workspace.service'
 import { useLanguageStore } from '@/stores/languageStore'
 import { useToastStore } from '@/stores/toastStore'
+import { getMaterialFileIconUrl } from '@/utils/materialIcons'
 
 const props = defineProps<{
   rootPath: string
@@ -51,7 +51,11 @@ function onImageLoad(event: Event) {
       class="flex h-9 shrink-0 items-center justify-between border-b border-slate-200/80 px-4 text-xs dark:border-slate-800/80"
     >
       <div class="flex min-w-0 items-center gap-2">
-        <PhotoIcon class="size-3.5 shrink-0 text-slate-400" />
+        <img
+          :src="getMaterialFileIconUrl(props.filePath)"
+          alt=""
+          class="size-4 shrink-0"
+        />
         <button
           type="button"
           :title="language('common.action.copy_path')"
