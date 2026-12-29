@@ -176,9 +176,11 @@ func (s *Service) SendMessageStream(ctx context.Context, sessionID string, req m
 		return model.SendMessageResponse{}, err
 	}
 
+	sessionLang := s.resolveAndPersistSessionLanguage(ctx, &session, req.Language, content)
+
 	history, _ := s.ListMessages(ctx, sid)
 	historyWithRecall := s.buildHistoryWithVectorRecall(ctx, sid, content, history)
-	replyText, tracePayload := s.generateAssistantTurn(ctx, session.ProjectPath, req.Language, req.ExecutionMode, historyWithRecall, onEvent)
+	replyText, tracePayload := s.generateAssistantTurn(ctx, session.ProjectPath, sessionLang, req.ExecutionMode, historyWithRecall, onEvent)
 
 	traceBytes, _ := json.Marshal(tracePayload)
 	assistantMsg := model.ChatMessage{
@@ -198,6 +200,71 @@ func (s *Service) SendMessageStream(ctx context.Context, sessionID string, req m
 		UserMessage:      userMsg,
 		AssistantMessage: assistantMsg,
 	}, nil
+}
+
+// DetectRequestedLanguage detects explicit in-session language switch requests.
+func DetectRequestedLanguage(content string) string {
+	lower := strings.ToLower(strings.TrimSpace(content))
+	if lower == "" {
+		return ""
+	}
+	hasIntent := false
+	for _, kw := range []string{
+		"bahasa ", "speak ", "use ", "switch", "reply in", "respond in",
+		"pakai", "gunakan", "ganti", "ubah", "jawab", "ngomong", "bisa ", "in ", "ke ",
+	} {
+		if strings.Contains(lower, kw) {
+			hasIntent = true
+			break
+		}
+	}
+	if !hasIntent {
+		return ""
+	}
+
+	targets := []struct {
+		code  string
+		terms []string
+	}{
+		{"id", []string{"bahasa indonesia", "indonesian", "bhs indo", "bhs indonesia", "ke indonesia"}},
+		{"en", []string{"bahasa inggris", "english", "inggris"}},
+		{"ja", []string{"bahasa jepang", "japanese", "nihongo", "日本語"}},
+		{"zh", []string{"bahasa china", "bahasa mandarin", "mandarin", "chinese", "中文"}},
+		{"ar", []string{"bahasa arab", "arabic", "العربية"}},
+		{"ru", []string{"bahasa rusia", "russian", "русский"}},
+	}
+	for _, t := range targets {
+		for _, term := range t.terms {
+			if strings.Contains(lower, term) {
+				return t.code
+			}
+		}
+	}
+	return ""
+}
+
+func (s *Service) resolveAndPersistSessionLanguage(ctx context.Context, session *model.ChatSession, reqLang, content string) string {
+	lang := strings.TrimSpace(session.Language)
+	if lang == "" {
+		lang = strings.TrimSpace(reqLang)
+		if lang == "" {
+			var langSetting settingsModel.Setting
+			if err := s.db.WithContext(ctx).First(&langSetting, "key = ?", "default_language").Error; err == nil {
+				lang = strings.TrimSpace(langSetting.Value)
+			}
+		}
+	}
+	if switched := DetectRequestedLanguage(content); switched != "" {
+		lang = switched
+	}
+	if lang != "" && lang != session.Language {
+		session.Language = lang
+		_ = s.db.WithContext(ctx).
+			Model(&model.ChatSession{}).
+			Where("id = ?", session.ID).
+			Update("language", lang).Error
+	}
+	return lang
 }
 
 func (s *Service) indexTurnToSessionVector(ctx context.Context, sessionID string, msgID uint, userText, assistantText string) {
@@ -443,7 +510,7 @@ func (s *Service) generateAssistantTurn(ctx context.Context, projectPath, reqLan
 		}
 	}
 	if activeLang != "" {
-		sysPrompt += fmt.Sprintf("\n\nDefault response language: %s. Always respond in this language unless the user explicitly asks to switch languages during the conversation.", languageDisplayName(activeLang))
+		sysPrompt += fmt.Sprintf("\n\nActive session language: %s. Respond in this language. If the user asks to switch to another language, respond in that requested language.", languageDisplayName(activeLang))
 	}
 
 	var llmTools []llms.Tool

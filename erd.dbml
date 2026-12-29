@@ -113,6 +113,7 @@ Table chat_sessions {
   id varchar(64) [pk]
   title varchar(255) [not null]
   project_path varchar(512) [not null, default: '']
+  language varchar(32) [not null, default: '']
   created_at datetime
   updated_at datetime
 }

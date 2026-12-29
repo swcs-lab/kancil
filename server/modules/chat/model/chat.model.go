@@ -8,6 +8,7 @@ type ChatSession struct {
 	ID          string    `gorm:"primaryKey;size:64" json:"id"`
 	Title       string    `gorm:"size:255;not null" json:"title"`
 	ProjectPath string    `gorm:"size:512;not null;default:'';index" json:"project_path"`
+	Language    string    `gorm:"size:32;not null;default:''" json:"language"`
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`
 }

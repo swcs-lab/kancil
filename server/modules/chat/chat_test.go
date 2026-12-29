@@ -47,3 +47,56 @@ func TestChatSessionScopingAndTitleFallback(t *testing.T) {
 		t.Fatalf("expected generated fallback title, got %q (err=%v)", title, err)
 	}
 }
+
+func TestSessionLanguagePersistenceAndSwitch(t *testing.T) {
+	db, err := config.NewDatabase(":memory:")
+	if err != nil {
+		t.Fatalf("open memory db: %v", err)
+	}
+	ctx := context.Background()
+	svc := service.New(db)
+
+	sess, err := svc.CreateSession(ctx, model.CreateSessionRequest{
+		Title: "Lang Test",
+	})
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+
+	// Turn 1: starts in Settings language ("en")
+	if _, err := svc.SendMessage(ctx, sess.ID, model.SendMessageRequest{
+		Content:  "hello there",
+		Language: "en",
+	}); err != nil {
+		t.Fatalf("send turn 1: %v", err)
+	}
+
+	var stored model.ChatSession
+	if err := db.First(&stored, "id = ?", sess.ID).Error; err != nil || stored.Language != "en" {
+		t.Fatalf("expected session language 'en', got %q (err=%v)", stored.Language, err)
+	}
+
+	// Turn 2: user asks to speak Indonesian -> switches session language to "id"
+	if _, err := svc.SendMessage(ctx, sess.ID, model.SendMessageRequest{
+		Content:  "kamu bisa bahasa indonesia?",
+		Language: "en",
+	}); err != nil {
+		t.Fatalf("send turn 2: %v", err)
+	}
+
+	if err := db.First(&stored, "id = ?", sess.ID).Error; err != nil || stored.Language != "id" {
+		t.Fatalf("expected switched session language 'id', got %q (err=%v)", stored.Language, err)
+	}
+
+	// Turn 3: global setting/request still passes "en", session stays "id"
+	if _, err := svc.SendMessage(ctx, sess.ID, model.SendMessageRequest{
+		Content:  "lanjutkan sekarang",
+		Language: "en",
+	}); err != nil {
+		t.Fatalf("send turn 3: %v", err)
+	}
+
+	if err := db.First(&stored, "id = ?", sess.ID).Error; err != nil || stored.Language != "id" {
+		t.Fatalf("expected session language to remain 'id', got %q (err=%v)", stored.Language, err)
+	}
+}
