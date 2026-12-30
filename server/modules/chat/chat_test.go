@@ -213,3 +213,41 @@ func TestOrchestratorSelectionAndFailoverChain(t *testing.T) {
 		t.Fatalf("expected fallback general router 'General', got %+v", fb)
 	}
 }
+
+func TestEmptyRoutingAutoSelectsOrchestrator(t *testing.T) {
+	ctx := context.Background()
+	prov := setupModel.AIProvider{
+		ID:           1,
+		ProviderType: "command_code",
+		ModelName:    "",
+		IsActive:     true,
+	}
+	providers := []setupModel.AIProvider{prov}
+
+	// 1. No routers exist + saved orchestrator setting -> executes directly on Orchestrator Model
+	orchProv, orchModel, orchEff := service.ResolveOrchestratorFromData(
+		providers, nil, 1, "command_code", "deepseek/deepseek-v4.1-flash", "low",
+	)
+	if orchProv == nil || orchModel != "deepseek/deepseek-v4.1-flash" || orchEff != "low" {
+		t.Fatalf("expected saved orchestrator model, got prov=%+v model=%q eff=%q", orchProv, orchModel, orchEff)
+	}
+	candsEmpty := service.BuildExecutionCandidates(providers, nil, nil, orchProv, orchModel, orchEff)
+	if len(candsEmpty) != 1 || candsEmpty[0].RouterName != "Orchestrator" || candsEmpty[0].ModelName != "deepseek/deepseek-v4.1-flash" {
+		t.Fatalf("expected 1 Orchestrator candidate when routers are empty, got %+v", candsEmpty)
+	}
+
+	// 2. Router matched whose entries reference deleted/inactive provider -> auto-falls back to Orchestrator Model
+	unbackedRouter := modelsModel.ModelRouter{
+		ID:           "r-stale",
+		Name:         "Stale",
+		FallbackMode: "error",
+		Entries: []modelsModel.ModelRouterEntry{
+			{ID: "e-stale", RouterID: "r-stale", ProviderID: 999, ProviderType: "removed_provider", ModelName: "old-model", EffortLevel: "high"},
+		},
+	}
+	candsStale := service.BuildExecutionCandidates(providers, []modelsModel.ModelRouter{unbackedRouter}, &unbackedRouter, orchProv, orchModel, orchEff)
+	if len(candsStale) != 1 || candsStale[0].RouterName != "Orchestrator" || candsStale[0].ModelName != "deepseek/deepseek-v4.1-flash" {
+		t.Fatalf("expected unbacked router fallback to Orchestrator candidate, got %+v", candsStale)
+	}
+	_ = ctx
+}

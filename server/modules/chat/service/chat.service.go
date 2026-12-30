@@ -576,16 +576,17 @@ func (s *Service) GenerateTitle(ctx context.Context, sessionID string, req model
 	fallback := fallbackTitleFromPrompt(prompt)
 	title := fallback
 
-	var provider setupModel.AIProvider
-	if err := s.db.WithContext(ctx).Where("is_active = ?", true).First(&provider).Error; err == nil {
+	activeProviders, _, validRouters := s.loadProvidersAndRouters(ctx)
+	orchProv, orchModelName, _ := s.resolveOrchestratorWithSettings(ctx, activeProviders, validRouters)
+	if orchProv != nil && orchModelName != "" {
 		llmCtx, cancel := context.WithTimeout(ctx, 12*time.Second)
 		defer cancel()
 
 		if llm, lErr := agent.NewLLM(llmCtx, agent.ProviderConfig{
-			ProviderType: provider.ProviderType,
-			APIKey:       provider.APIKey,
-			BaseURL:      provider.BaseURL,
-			ModelName:    provider.ModelName,
+			ProviderType: orchProv.ProviderType,
+			APIKey:       orchProv.APIKey,
+			BaseURL:      orchProv.BaseURL,
+			ModelName:    orchModelName,
 		}); lErr == nil {
 			langHint := strings.TrimSpace(req.Language)
 			if langHint == "" {
@@ -596,12 +597,12 @@ func (s *Service) GenerateTitle(ctx context.Context, sessionID string, req model
 				langHint,
 				prompt,
 			)
-			if resp, gErr := llms.GenerateFromSinglePrompt(
+			if resp, gErr := agent.GeneratePromptWithRetry(
 				llmCtx,
 				llm,
 				instruction,
-				llms.WithMaxTokens(32),
-				llms.WithTemperature(0.2),
+				agent.FastCallOptions(128, llms.WithTemperature(0.2)),
+				[]llms.CallOption{llms.WithMaxTokens(256), llms.WithTemperature(0.2)},
 			); gErr == nil {
 				cleaned := cleanGeneratedTitle(resp)
 				if cleaned != "" {
@@ -777,17 +778,24 @@ func BuildExecutionCandidates(
 		}
 	}
 
-	if matched == nil {
+	buildDirectFallback := func() []ModelCandidate {
 		if oc := buildOrchCandidate(); oc != nil {
 			return []ModelCandidate{*oc}
 		}
 		def := activeProviders[0]
+		if strings.TrimSpace(def.ModelName) == "" {
+			return nil
+		}
 		return []ModelCandidate{{
 			Provider:    def,
 			ModelName:   def.ModelName,
 			EffortLevel: "medium",
 			RouterName:  "Default",
 		}}
+	}
+
+	if matched == nil {
+		return buildDirectFallback()
 	}
 
 	routerByID := make(map[string]modelsModel.ModelRouter, len(allRouters))
@@ -837,6 +845,9 @@ func BuildExecutionCandidates(
 		}
 	}
 	appendRouterEntries(*matched)
+	if len(cands) == 0 {
+		return buildDirectFallback()
+	}
 	return cands
 }
 
@@ -931,11 +942,17 @@ func FindFallbackGeneralRouter(validRouters []modelsModel.ModelRouter) *modelsMo
 	return nil
 }
 
-func (s *Service) resolveExecutionPlan(ctx context.Context, userPrompt string, usages *[]model.ChatModelUsage) []ModelCandidate {
+func (s *Service) loadProvidersAndRouters(ctx context.Context) ([]setupModel.AIProvider, []modelsModel.ModelRouter, []modelsModel.ModelRouter) {
 	var activeProviders []setupModel.AIProvider
 	_ = s.db.WithContext(ctx).Where("is_active = ?", true).Order("id asc").Find(&activeProviders).Error
 	if len(activeProviders) == 0 {
-		return nil
+		return nil, nil, nil
+	}
+	provByID := make(map[uint]setupModel.AIProvider, len(activeProviders))
+	provByType := make(map[string]setupModel.AIProvider, len(activeProviders))
+	for _, p := range activeProviders {
+		provByID[p.ID] = p
+		provByType[p.ProviderType] = p
 	}
 
 	var routers []modelsModel.ModelRouter
@@ -946,13 +963,35 @@ func (s *Service) resolveExecutionPlan(ctx context.Context, userPrompt string, u
 		Order("sort_order asc, created_at asc").
 		Find(&routers).Error
 
+	hasActiveEntry := func(r modelsModel.ModelRouter) bool {
+		for _, e := range r.Entries {
+			if strings.TrimSpace(e.ModelName) == "" {
+				continue
+			}
+			if _, ok := provByID[e.ProviderID]; ok {
+				return true
+			}
+			if _, ok := provByType[e.ProviderType]; ok {
+				return true
+			}
+		}
+		return false
+	}
+
 	var validRouters []modelsModel.ModelRouter
 	for _, r := range routers {
-		if len(r.Entries) > 0 {
+		if hasActiveEntry(r) {
 			validRouters = append(validRouters, r)
 		}
 	}
+	return activeProviders, routers, validRouters
+}
 
+func (s *Service) resolveOrchestratorWithSettings(
+	ctx context.Context,
+	activeProviders []setupModel.AIProvider,
+	validRouters []modelsModel.ModelRouter,
+) (*setupModel.AIProvider, string, string) {
 	var orchIDSetting, orchType, orchModel, orchEffort settingsModel.Setting
 	_ = s.db.WithContext(ctx).First(&orchIDSetting, "key = ?", "orchestrator_provider_id").Error
 	_ = s.db.WithContext(ctx).First(&orchType, "key = ?", "orchestrator_provider_type").Error
@@ -960,7 +999,7 @@ func (s *Service) resolveExecutionPlan(ctx context.Context, userPrompt string, u
 	_ = s.db.WithContext(ctx).First(&orchEffort, "key = ?", "orchestrator_effort").Error
 	orchPID, _ := strconv.ParseUint(strings.TrimSpace(orchIDSetting.Value), 10, 64)
 
-	orchProvPtr, orchModelName, resolvedEffort := ResolveOrchestratorFromData(
+	return ResolveOrchestratorFromData(
 		activeProviders,
 		validRouters,
 		uint(orchPID),
@@ -968,6 +1007,27 @@ func (s *Service) resolveExecutionPlan(ctx context.Context, userPrompt string, u
 		orchModel.Value,
 		orchEffort.Value,
 	)
+}
+
+func (s *Service) resolveExecutionPlan(ctx context.Context, userPrompt string, usages *[]model.ChatModelUsage) []ModelCandidate {
+	activeProviders, routers, validRouters := s.loadProvidersAndRouters(ctx)
+	if len(activeProviders) == 0 {
+		return nil
+	}
+
+	orchProvPtr, orchModelName, resolvedEffort := s.resolveOrchestratorWithSettings(ctx, activeProviders, validRouters)
+	if orchProvPtr != nil && orchModelName == "" {
+		listCtx, listCancel := context.WithTimeout(ctx, 8*time.Second)
+		modelsList, _ := agent.ListProviderModels(listCtx, agent.ProviderConfig{
+			ProviderType: orchProvPtr.ProviderType,
+			APIKey:       orchProvPtr.APIKey,
+			BaseURL:      orchProvPtr.BaseURL,
+		})
+		listCancel()
+		if len(modelsList) > 0 {
+			orchModelName = strings.TrimSpace(modelsList[0])
+		}
+	}
 
 	var matched *modelsModel.ModelRouter
 	if len(validRouters) > 0 {
